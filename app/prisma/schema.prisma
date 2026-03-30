@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String?
+  avatar       String?
+  passwordHash String
+  role               String        @default("USER")
+  canAccessKnowledge Boolean       @default(true)
+  aiEnabled          Boolean       @default(true)
+  aiModelAllowlist   String        @default("")
+  aiBudgetOverride   Float?
+  sessions           ChatSession[]
+  chatFolders        ChatFolder[]
+  tasks              KanbanTask[]
+  agents             Agent[]
+  documentVersions   DocumentVersion[]  @relation("DocumentVersions")
+  auditLogs          DocumentAuditLog[] @relation("AuditLogs")
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+}
+
+model ChatSession {
+  id        String    @id @default(cuid())
+  title     String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  messages  Message[]
+  model     String    @default("openai/gpt-4o")
+  metadata  String?
+  pinned    Boolean   @default(false)
+  archived  Boolean   @default(false)
+  shared    Boolean   @default(false)
+  shareId   String?   @unique
+  tags      String    @default("")
+  folderId  String?
+  folder    ChatFolder? @relation(fields: [folderId], references: [id])
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model ChatFolder {
+  id         String        @id @default(cuid())
+  name       String
+  parentId   String?
+  parent     ChatFolder?   @relation("FolderTree", fields: [parentId], references: [id])
+  children   ChatFolder[]  @relation("FolderTree")
+  userId     String
+  user       User          @relation(fields: [userId], references: [id])
+  isExpanded Boolean       @default(true)
+  order      Int           @default(0)
+  chats      ChatSession[]
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+model Message {
+  id           String              @id @default(cuid())
+  sessionId    String
+  session      ChatSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role         String
+  content      String
+  tokens       Int?
+  model        String?
+  metadata     String?
+  documentTags MessageDocumentTag[]
+  createdAt    DateTime            @default(now())
+}
+
+model Agent {
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  systemPrompt String
+  model        String   @default("openai/gpt-4o")
+  tools        String?
+  parentId     String?
+  parent       Agent?   @relation("AgentHierarchy", fields: [parentId], references: [id])
+  children     Agent[]  @relation("AgentHierarchy")
+  status       String   @default("IDLE")
+  maxTokens    Int      @default(4096)
+  temperature  Float    @default(0.7)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model KanbanBoard {
+  id        String         @id @default(cuid())
+  name      String
+  columns   KanbanColumn[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model KanbanColumn {
+  id      String       @id @default(cuid())
+  name    String
+  order   Int
+  boardId String
+  board   KanbanBoard  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  tasks   KanbanTask[]
+}
+
+model KanbanTask {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  order       Int
+  priority    String       @default("MEDIUM")
+  labels      String       @default("")
+  columnId    String
+  column      KanbanColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  assigneeId  String?
+  assignee    User?        @relation(fields: [assigneeId], references: [id])
+  agentId     String?
+  dueDate     DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model KnowledgeFile {
+  id          String               @id @default(cuid())
+  name        String
+  path        String
+  type        String
+  parentId    String?
+  parent      KnowledgeFile?       @relation("FileTree", fields: [parentId], references: [id])
+  children    KnowledgeFile[]      @relation("FileTree")
+  content     String?
+  tags        String               @default("")
+  metadata    String?
+  versions    DocumentVersion[]
+  auditLogs   DocumentAuditLog[]
+  messageTags MessageDocumentTag[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model BrandConfig {
+  id             String   @id @default(cuid())
+  companyName    String
+  logo           String?
+  primaryColor   String   @default("#0066FF")
+  secondaryColor String   @default("#1A1A2E")
+  favicon        String?
+  toneOfVoice    String?
+  scrapedData    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model UsageLog {
+  id               String   @id @default(cuid())
+  userId           String
+  model            String
+  tokens           Int
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  cost             Float
+  endpoint         String
+  agentId          String?
+  latencyMs        Int?
+  status           String   @default("SUCCESS")
+  createdAt        DateTime @default(now())
+}
+
+model AppSettings {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+model ModelConfig {
+  id                 String   @id @default(cuid())
+  modelId            String   @unique
+  enabled            Boolean  @default(true)
+  isDefault          Boolean  @default(false)
+  displayName        String?
+  maxTokensLimit     Int?
+  temperatureDefault Float?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model DocumentVersion {
+  id              String        @id @default(cuid())
+  knowledgeFileId String
+  knowledgeFile   KnowledgeFile @relation(fields: [knowledgeFileId], references: [id], onDelete: Cascade)
+  version         Int
+  content         String
+  name            String
+  tags            String        @default("")
+  editedById      String
+  editedBy        User          @relation("DocumentVersions", fields: [editedById], references: [id])
+  source          String        // "CHAT" | "KNOWLEDGE_PAGE"
+  sessionId       String?
+  changeNote      String?
+  createdAt       DateTime      @default(now())
+}
+
+model DocumentAuditLog {
+  id              String        @id @default(cuid())
+  action          String        // "VIEW" | "EDIT" | "TAG_IN_CHAT" | "DISCUSS"
+  knowledgeFileId String
+  knowledgeFile   KnowledgeFile @relation(fields: [knowledgeFileId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User          @relation("AuditLogs", fields: [userId], references: [id])
+  sessionId       String?
+  messageId       String?
+  source          String        // "CHAT" | "KNOWLEDGE_PAGE"
+  details         String?
+  createdAt       DateTime      @default(now())
+}
+
+model MessageDocumentTag {
+  id              String        @id @default(cuid())
+  messageId       String
+  message         Message       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  knowledgeFileId String
+  knowledgeFile   KnowledgeFile @relation(fields: [knowledgeFileId], references: [id], onDelete: Cascade)
+  createdAt       DateTime      @default(now())
+
+  @@unique([messageId, knowledgeFileId])
+}

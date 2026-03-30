@@ -1,0 +1,132 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/auth';
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json({ error: 'id query parameter is required' }, { status: 400 });
+    }
+
+    const doc = await prisma.knowledgeFile.findUnique({
+      where: { id },
+      select: {
+        id: true, name: true, path: true, type: true,
+        content: true, tags: true, metadata: true,
+        createdAt: true, updatedAt: true,
+      },
+    });
+
+    if (!doc) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+    if (doc.type !== 'FILE') return NextResponse.json({ error: 'Requested item is a folder' }, { status: 400 });
+
+    // Log VIEW action
+    const session = await auth();
+    if (session?.user?.id) {
+      await prisma.documentAuditLog.create({
+        data: {
+          action: 'VIEW',
+          knowledgeFileId: id,
+          userId: session.user.id,
+          source: 'KNOWLEDGE_PAGE',
+        },
+      }).catch(() => {});
+    }
+
+    return NextResponse.json(doc);
+  } catch (error) {
+    console.error('[knowledge/documents] GET error:', error);
+    return NextResponse.json({ error: 'Failed to fetch document' }, { status: 500 });
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+
+    const body = await req.json();
+    const { id, content, tags, name, source, sessionId } = body as {
+      id: string;
+      content?: string;
+      tags?: string;
+      name?: string;
+      source?: string;
+      sessionId?: string;
+    };
+
+    if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+
+    const existing = await prisma.knowledgeFile.findUnique({ where: { id } });
+    if (!existing) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+    if (existing.type !== 'FILE') return NextResponse.json({ error: 'Cannot update a folder' }, { status: 400 });
+
+    // Snapshot current version before updating (backlog)
+    if (userId && (content !== undefined || name !== undefined)) {
+      const lastVersion = await prisma.documentVersion.findFirst({
+        where: { knowledgeFileId: id },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+
+      await prisma.documentVersion.create({
+        data: {
+          knowledgeFileId: id,
+          version: (lastVersion?.version ?? 0) + 1,
+          content: existing.content || '',
+          name: existing.name,
+          tags: existing.tags,
+          editedById: userId,
+          source: source || 'KNOWLEDGE_PAGE',
+          sessionId: sessionId || null,
+        },
+      });
+    }
+
+    // Build update payload
+    const data: Record<string, unknown> = {};
+    if (content !== undefined) data.content = content;
+    if (tags !== undefined) data.tags = tags;
+    if (name !== undefined) {
+      data.name = name;
+      const segments = existing.path.split('/');
+      segments[segments.length - 1] = name;
+      data.path = segments.join('/');
+    }
+
+    const updated = await prisma.knowledgeFile.update({
+      where: { id },
+      data,
+      select: {
+        id: true, name: true, path: true, type: true,
+        content: true, tags: true, metadata: true,
+        createdAt: true, updatedAt: true,
+      },
+    });
+
+    // Write audit log
+    if (userId) {
+      await prisma.documentAuditLog.create({
+        data: {
+          action: 'EDIT',
+          knowledgeFileId: id,
+          userId,
+          sessionId: sessionId || null,
+          source: source || 'KNOWLEDGE_PAGE',
+          details: JSON.stringify({
+            fieldsChanged: Object.keys(data),
+            ...(name !== undefined && { oldName: existing.name, newName: name }),
+          }),
+        },
+      }).catch(() => {});
+    }
+
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error('[knowledge/documents] PUT error:', error);
+    return NextResponse.json({ error: 'Failed to update document' }, { status: 500 });
+  }
+}

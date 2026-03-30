@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-background: hsl(0 0% 100%);
+  --color-foreground: hsl(240 10% 3.9%);
+  --color-card: hsl(0 0% 100%);
+  --color-card-foreground: hsl(240 10% 3.9%);
+  --color-popover: hsl(0 0% 100%);
+  --color-popover-foreground: hsl(240 10% 3.9%);
+  --color-primary: hsl(217 91% 60%);
+  --color-primary-foreground: hsl(0 0% 98%);
+  --color-secondary: hsl(240 4.8% 95.9%);
+  --color-secondary-foreground: hsl(240 5.9% 10%);
+  --color-muted: hsl(240 4.8% 95.9%);
+  --color-muted-foreground: hsl(240 3.8% 46.1%);
+  --color-accent: hsl(240 4.8% 95.9%);
+  --color-accent-foreground: hsl(240 5.9% 10%);
+  --color-destructive: hsl(0 84.2% 60.2%);
+  --color-destructive-foreground: hsl(0 0% 98%);
+  --color-border: hsl(240 5.9% 90%);
+  --color-input: hsl(240 5.9% 90%);
+  --color-ring: hsl(217 91% 60%);
+  --color-sidebar: hsl(240 5.9% 97%);
+  --color-sidebar-foreground: hsl(240 5.9% 10%);
+  --color-sidebar-border: hsl(240 5.9% 90%);
+  --color-sidebar-accent: hsl(240 4.8% 95.9%);
+  --color-sidebar-accent-foreground: hsl(240 5.9% 10%);
+  --color-chart-1: hsl(217 91% 60%);
+  --color-chart-2: hsl(160 60% 45%);
+  --color-chart-3: hsl(30 80% 55%);
+  --color-chart-4: hsl(280 65% 60%);
+  --color-chart-5: hsl(340 75% 55%);
+  --radius: 0.5rem;
+
+  --color-dark-background: hsl(240 10% 3.9%);
+  --color-dark-foreground: hsl(0 0% 98%);
+  --color-dark-card: hsl(240 10% 5.5%);
+  --color-dark-card-foreground: hsl(0 0% 98%);
+  --color-dark-popover: hsl(240 10% 5.5%);
+  --color-dark-popover-foreground: hsl(0 0% 98%);
+  --color-dark-primary: hsl(217 91% 60%);
+  --color-dark-primary-foreground: hsl(0 0% 98%);
+  --color-dark-secondary: hsl(240 3.7% 15.9%);
+  --color-dark-secondary-foreground: hsl(0 0% 98%);
+  --color-dark-muted: hsl(240 3.7% 15.9%);
+  --color-dark-muted-foreground: hsl(240 5% 64.9%);
+  --color-dark-accent: hsl(240 3.7% 15.9%);
+  --color-dark-accent-foreground: hsl(0 0% 98%);
+  --color-dark-destructive: hsl(0 62.8% 30.6%);
+  --color-dark-destructive-foreground: hsl(0 0% 98%);
+  --color-dark-border: hsl(240 3.7% 15.9%);
+  --color-dark-input: hsl(240 3.7% 15.9%);
+  --color-dark-ring: hsl(217 91% 60%);
+  --color-dark-sidebar: hsl(240 10% 5.5%);
+  --color-dark-sidebar-foreground: hsl(0 0% 98%);
+  --color-dark-sidebar-border: hsl(240 3.7% 15.9%);
+  --color-dark-sidebar-accent: hsl(240 3.7% 15.9%);
+  --color-dark-sidebar-accent-foreground: hsl(0 0% 98%);
+}
+
+:root {
+  --radius: 0.5rem;
+}
+
+.dark {
+  --color-background: var(--color-dark-background);
+  --color-foreground: var(--color-dark-foreground);
+  --color-card: var(--color-dark-card);
+  --color-card-foreground: var(--color-dark-card-foreground);
+  --color-popover: var(--color-dark-popover);
+  --color-popover-foreground: var(--color-dark-popover-foreground);
+  --color-primary: var(--color-dark-primary);
+  --color-primary-foreground: var(--color-dark-primary-foreground);
+  --color-secondary: var(--color-dark-secondary);
+  --color-secondary-foreground: var(--color-dark-secondary-foreground);
+  --color-muted: var(--color-dark-muted);
+  --color-muted-foreground: var(--color-dark-muted-foreground);
+  --color-accent: var(--color-dark-accent);
+  --color-accent-foreground: var(--color-dark-accent-foreground);
+  --color-destructive: var(--color-dark-destructive);
+  --color-destructive-foreground: var(--color-dark-destructive-foreground);
+  --color-border: var(--color-dark-border);
+  --color-input: var(--color-dark-input);
+  --color-ring: var(--color-dark-ring);
+  --color-sidebar: var(--color-dark-sidebar);
+  --color-sidebar-foreground: var(--color-dark-sidebar-foreground);
+  --color-sidebar-border: var(--color-dark-sidebar-border);
+  --color-sidebar-accent: var(--color-dark-sidebar-accent);
+  --color-sidebar-accent-foreground: var(--color-dark-sidebar-accent-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
