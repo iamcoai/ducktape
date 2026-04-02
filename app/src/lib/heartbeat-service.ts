@@ -1,8 +1,12 @@
 import { prisma } from '@/lib/prisma';
-import { generateText } from 'ai';
+import { generateText, tool, jsonSchema } from 'ai';
+import { readFile } from 'fs/promises';
+import { exec } from 'child_process';
+import { promisify } from 'util';
 import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
 import { getModelForUser } from '@/lib/provider-routing';
 import { nextCronTickFromExpression } from '@/lib/cron';
+import { getToolRegistry } from '@/lib/tool-registry';
 
 /**
  * Build the WHY chain for a task's goalId.
@@ -42,6 +46,82 @@ async function buildGoalAncestryContext(goalId: string): Promise<string> {
  * - Budget enforcement: pause agent when spentMonthlyCents >= budgetMonthlyCents
  * - CostEvent logging after each execution
  */
+
+const execAsync = promisify(exec);
+
+// ---------------------------------------------------------------------------
+// Tool execute handlers — copied from claw-code ExecutionRegistry pattern.
+// execute_tool() dispatches by name; heartbeat-service provides the real impls.
+// Only tools with a handler here are available to agents in heartbeats.
+// ---------------------------------------------------------------------------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyArgs = any;
+
+const TOOL_HANDLERS: Record<string, (args: AnyArgs) => Promise<string>> = {
+  read_file: async (args: AnyArgs) => {
+    const content = await readFile(String(args.path), 'utf-8');
+    const lines = content.split('\n');
+    const start = Number(args.offset ?? 0);
+    const end = start + Number(args.limit ?? lines.length);
+    return lines.slice(start, end).join('\n').slice(0, 12000);
+  },
+  bash: async (args: AnyArgs) => {
+    const { stdout, stderr } = await execAsync(String(args.command), {
+      timeout: Number(args.timeout ?? 30) * 1000,
+      cwd: process.cwd(),
+    });
+    return (stdout + (stderr ? '\nSTDERR: ' + stderr : '')).slice(0, 6000);
+  },
+  dbQuery: async (args: AnyArgs) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result: any = await (prisma as any).$queryRawUnsafe(String(args.query));
+    return JSON.stringify(result).slice(0, 6000);
+  },
+  listFiles: async (args: AnyArgs) => {
+    const { stdout } = await execAsync(`ls -la "${String(args.path ?? '.')}"`, { timeout: 5000 });
+    return stdout.slice(0, 3000);
+  },
+  glob_search: async (args: AnyArgs) => {
+    const { stdout } = await execAsync(
+      `find ${String(args.path ?? '.')} -name "${String(args.pattern)}" 2>/dev/null | head -50`,
+      { timeout: 10000 }
+    );
+    return stdout.slice(0, 3000);
+  },
+};
+
+/**
+ * buildHeartbeatTools — Registry-driven tool builder.
+ *
+ * Pattern: claw-code-main/src/execution_registry.py :: build_execution_registry()
+ * Looks up each allowed tool name in GlobalToolRegistry, then combines the
+ * registry's schema metadata with heartbeat-local execute handlers.
+ * Tools not in TOOL_HANDLERS are silently skipped — no hardcoded tool list here.
+ */
+function buildHeartbeatTools(allowedToolNames: string[]) {
+  const registry = getToolRegistry();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tools: Record<string, any> = {};
+
+  for (const rawName of allowedToolNames) {
+    const canonical = registry.resolveToolName(rawName);
+    const spec = registry.getTool(canonical);
+    if (!spec) continue;
+
+    const handler = TOOL_HANDLERS[canonical];
+    if (!handler) continue; // tool exists in registry but no heartbeat handler yet
+
+    tools[canonical] = tool({
+      description: spec.description,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      parameters: jsonSchema(spec.inputSchema as any),
+      execute: handler,
+    });
+  }
+
+  return Object.keys(tools).length > 0 ? tools : undefined;
+}
 
 const COST_RATES: Record<string, number> = {
   'openai/gpt-4o': 0.000005,
@@ -388,23 +468,43 @@ async function _executeHeartbeatRun(agentId: string, runId: string): Promise<voi
 
     const { model: aiModel } = await getModelForUser(agent.userId, agent.model);
 
+    // Reference: claw-code ExecutionRegistry — agent config determines allowed tools,
+    // registry provides specs, heartbeat provides execute handlers.
+    const allowedToolNames: string[] = agentTools.allowedTools ?? [];
+    const heartbeatTools = allowedToolNames.length > 0
+      ? buildHeartbeatTools(allowedToolNames)
+      : undefined;
+
     const aiResult = await generateText({
       model: aiModel,
       system: systemPrompt,
       prompt: task.input || task.task,
       temperature: agent.temperature,
       maxTokens: agent.maxTokens,
+      ...(heartbeatTools && { tools: heartbeatTools, maxSteps: 5 }),
     });
 
     const inputTokens = aiResult.usage?.promptTokens ?? 0;
     const outputTokens = aiResult.usage?.completionTokens ?? 0;
     const costCents = estimateCostCents(agent.model, inputTokens, outputTokens);
 
+    // Count tool calls across all steps — included in task output and CostEvent tokens.
+    // Each tool call consumes tokens tracked via aiResult.usage (all steps aggregated).
+    const toolCallCount = aiResult.steps?.reduce(
+      (n, step) => n + (step.toolCalls?.length ?? 0), 0
+    ) ?? 0;
+    if (toolCallCount > 0) {
+      console.info(`[HEARTBEAT] Run ${runId}: ${toolCallCount} tool call(s) executed`);
+    }
+    const taskOutput = toolCallCount > 0
+      ? `${aiResult.text}\n\n---\n_${toolCallCount} tool call(s) executed_`
+      : aiResult.text;
+
     // Persist results atomically
     await prisma.$transaction([
       prisma.agentTask.update({
         where: { id: task.id },
-        data: { status: 'SUCCEEDED', output: aiResult.text, progress: 100, completedAt: new Date() },
+        data: { status: 'SUCCEEDED', output: taskOutput, progress: 100, completedAt: new Date() },
       }),
       prisma.agent.update({
         where: { id: agentId },
