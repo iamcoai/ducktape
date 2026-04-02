@@ -133,6 +133,32 @@ Gebruik voor:
 - `packages/adapters/` — Claude, Codex, Cursor, Gemini, OpenClaw, Pi adapters
 - `packages/shared/src/types/` — 70+ TypeScript interfaces
 
+### Claw-Code (`claw-code-main/`)
+**Domein:** Commands, tools, plugins, MCP, hooks, session compaction, agent memory
+
+Gebruik voor:
+- Command registry (141 slash commands voor admin chat)
+- Tool registry uitbreiding (184 tools incl. agents, memory, subagents)
+- Plugin ecosystem (manifest, marketplace, install, hooks, permissions)
+- MCP protocol (stdio/remote transport, tool/resource discovery)
+- Hook pipeline (PreToolUse/PostToolUse — filter/mutate/block/log)
+- Session compaction (token budget, auto-summarize lange gesprekken)
+- Agent memory (persistent across sessions)
+- Permission policies (per-tool allow/deny/ask)
+- Cost tracking per tool call
+
+**Key directories:**
+- `rust/crates/tools/src/` — Tool registry en definitie patterns
+- `rust/crates/plugins/src/` — Plugin manifest, hooks, lifecycle
+- `rust/crates/runtime/src/mcp*.rs` — MCP protocol implementatie
+- `rust/crates/runtime/src/hooks.rs` — Hook pipeline
+- `rust/crates/runtime/src/compact.rs` — Session compaction
+- `rust/crates/runtime/src/permissions.rs` — Permission policies
+- `rust/crates/commands/` — Command registry
+- `src/reference_data/commands_snapshot.json` — 141 commands inventaris
+- `src/reference_data/tools_snapshot.json` — 184 tools inventaris
+- `src/execution_registry.py` — Tool/command execution patterns
+
 ---
 
 ## Wanneer je GEEN reference nodig hebt

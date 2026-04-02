@@ -39,6 +39,7 @@ Als er reference code beschikbaar is, gebruik je die. Punt. Je bedenkt geen eige
 | **OpenViking** | `openviking-reference/` | AI agent harness, agent orchestratie, agent context DB |
 | **Cowork** | `cowork-reference/` | Collaborative workspace patterns, real-time features |
 | **Paperclip** | `paperclip-reference/` | Autonome agent orchestratie: org chart, heartbeat scheduling, budget per agent, atomic task checkout, goal ancestry (CEO→dept→team→task), approval gates, routines (cron), cost events per token, session persistence, request coalescing |
+| **Claw-Code** | `claw-code-main/` | 141 CLI commands, 184 tools (agents, memory, subagents, verification), plugin ecosystem (manifest, marketplace, hooks), MCP protocol (stdio/remote/SDK transport), hook pipeline (PreToolUse/PostToolUse), session compaction, permission policies, cost tracking per tool call |
 
 Volledige architectuur: `docs/architecture/SOLARIF-ORGANOGRAM.md`
 
