@@ -200,23 +200,83 @@ function executeToolCall(name, input) {
   }
 }
 
-// Pi-ai tool definitions
+// Pi-ai tool definitions — pi-ai Tool interface uses `parameters` (not `inputSchema`)
+// See: @mariozechner/pi-ai/dist/types.d.ts → Tool.parameters
+// See: openai-responses-shared.js → convertResponsesTools reads tool.parameters
 const TOOLS = [
-  { name: 'readFile', description: 'Read a file from the project', inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'File path relative to project root' } }, required: ['path'] } },
-  { name: 'writeFile', description: 'Write content to a file', inputSchema: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] } },
-  { name: 'editFile', description: 'Replace a string in a file', inputSchema: { type: 'object', properties: { path: { type: 'string' }, oldString: { type: 'string' }, newString: { type: 'string' } }, required: ['path', 'oldString', 'newString'] } },
-  { name: 'bash', description: 'Execute a bash command', inputSchema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } },
-  { name: 'glob', description: 'Find files by pattern', inputSchema: { type: 'object', properties: { pattern: { type: 'string' } }, required: ['pattern'] } },
-  { name: 'grep', description: 'Search code for a pattern', inputSchema: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string' } }, required: ['pattern'] } },
-  { name: 'listFiles', description: 'List directory contents', inputSchema: { type: 'object', properties: { path: { type: 'string' } } } },
-  { name: 'dbQuery', description: 'Query the SQLite database', inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'SQL query' } }, required: ['query'] } },
+  { name: 'readFile', description: 'Read a file from the project', parameters: { type: 'object', properties: { path: { type: 'string', description: 'File path relative to project root' } }, required: ['path'] } },
+  { name: 'writeFile', description: 'Write content to a file', parameters: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] } },
+  { name: 'editFile', description: 'Replace a string in a file', parameters: { type: 'object', properties: { path: { type: 'string' }, oldString: { type: 'string' }, newString: { type: 'string' } }, required: ['path', 'oldString', 'newString'] } },
+  { name: 'bash', description: 'Execute a bash command', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } },
+  { name: 'glob', description: 'Find files by pattern', parameters: { type: 'object', properties: { pattern: { type: 'string' } }, required: ['pattern'] } },
+  { name: 'grep', description: 'Search code for a pattern', parameters: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string' } }, required: ['pattern'] } },
+  { name: 'listFiles', description: 'List directory contents', parameters: { type: 'object', properties: { path: { type: 'string' } } } },
+  { name: 'dbQuery', description: 'Query the SQLite database', parameters: { type: 'object', properties: { query: { type: 'string', description: 'SQL query' } }, required: ['query'] } },
 ];
+
+// ═══════════════════════════════════════════════════
+//  Platform Context — live snapshot from SQLite
+// ═══════════════════════════════════════════════════
+
+function queryDb(sql) {
+  try {
+    const dbPath = path.join(SOLARIF_ROOT, 'prisma', 'dev.db');
+    if (!fs.existsSync(dbPath)) return [];
+    const raw = execSync(`sqlite3 -json "${dbPath}" "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8', timeout: 5000 }).trim();
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function buildPlatformContext() {
+  try {
+    const projects = queryDb("SELECT name, status FROM Project WHERE status = 'ACTIVE' ORDER BY name LIMIT 10");
+    const agents = queryDb("SELECT name, status FROM Agent ORDER BY name LIMIT 10");
+    const activeTasks = queryDb("SELECT a.name as agent, at.status, at.task FROM AgentTask at JOIN Agent a ON a.id = at.agentId WHERE at.status IN ('RUNNING', 'QUEUED') ORDER BY at.createdAt DESC LIMIT 5");
+    const knowledgeStats = queryDb("SELECT category, COUNT(*) as count FROM KnowledgeFile WHERE type = 'file' GROUP BY category ORDER BY count DESC LIMIT 8");
+    const users = queryDb("SELECT role, COUNT(*) as count FROM User GROUP BY role");
+
+    const lines = ['## Platform Status (live)'];
+
+    if (projects.length > 0) {
+      lines.push(`**Projecten (actief):** ${projects.map(p => p.name).join(', ')}`);
+    } else {
+      lines.push('**Projecten:** geen actieve projecten');
+    }
+
+    if (agents.length > 0) {
+      const agentSummary = agents.map(a => `${a.name} (${a.status || 'IDLE'})`).join(', ');
+      lines.push(`**Agents:** ${agentSummary}`);
+    } else {
+      lines.push('**Agents:** geen agents geconfigureerd');
+    }
+
+    if (activeTasks.length > 0) {
+      lines.push(`**Actieve taken:** ${activeTasks.map(t => `${t.agent}: ${t.task?.slice(0, 60)}`).join(' | ')}`);
+    }
+
+    if (knowledgeStats.length > 0) {
+      const totalDocs = knowledgeStats.reduce((s, r) => s + Number(r.count), 0);
+      const categories = knowledgeStats.map(r => `${r.category} (${r.count})`).join(', ');
+      lines.push(`**Knowledge Base:** ${totalDocs} documenten — ${categories}`);
+    }
+
+    if (users.length > 0) {
+      const userSummary = users.map(u => `${u.role}: ${u.count}`).join(', ');
+      lines.push(`**Gebruikers:** ${userSummary}`);
+    }
+
+    return lines.join('\n');
+  } catch (e) {
+    console.error('[admin-chat] buildPlatformContext error:', e.message);
+    return '';
+  }
+}
 
 // ═══════════════════════════════════════════════════
 //  System Prompt
 // ═══════════════════════════════════════════════════
 
-const SYSTEM_PROMPT = `You are Admin Chat, the AI workspace assistant for the SOLARIF platform.
+const SYSTEM_PROMPT_BASE = `You are Admin Chat, the AI workspace assistant for the SOLARIF platform.
 You have full access to project files, terminal, and database via tools.
 Project root: ${SOLARIF_ROOT}
 Framework: Next.js 15, TypeScript, Tailwind, Prisma (SQLite)
@@ -246,9 +306,14 @@ io.on('connection', (socket) => {
     console.log(`[admin-chat] Message: "${content.slice(0, 80)}"`);
     console.log('[admin-chat] --- Response ---');
 
-    // Build conversation context
+    // Build conversation context with live platform snapshot
+    const platformContext = buildPlatformContext();
+    const systemPrompt = platformContext
+      ? `${SYSTEM_PROMPT_BASE}\n\n${platformContext}`
+      : SYSTEM_PROMPT_BASE;
+
     const context = {
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt,
       messages: [{ role: 'user', content: [{ type: 'text', text: content }] }],
       tools: TOOLS,
     };
@@ -300,28 +365,37 @@ io.on('connection', (socket) => {
           }
         }
 
-        const toolCalls = assistantContent.filter(b => b.type === 'tool_use') || [];
+        // pi-ai ToolCall uses type: 'toolCall' (not 'tool_use') and arguments (not input)
+        // See: @mariozechner/pi-ai/dist/types.d.ts → ToolCall interface
+        const toolCalls = assistantContent.filter(b => b.type === 'toolCall') || [];
 
         if (toolCalls.length === 0) {
           // No tool calls — we're done
           break;
         }
 
-        // Execute tool calls and add results to context
-        const toolResults = [];
+        // Add assistant message to context first
+        context.messages.push({ role: 'assistant', content: assistantContent });
+
+        // Execute tool calls and add each result as a ToolResultMessage
+        // See: @mariozechner/pi-ai/dist/types.d.ts → ToolResultMessage interface
         for (const tc of toolCalls) {
-          socket.emit('tool_use', { name: tc.name, input: tc.input, id: tc.id, chatId });
+          socket.emit('tool_use', { name: tc.name, input: tc.arguments, id: tc.id, chatId });
           console.log(`[admin-chat] Tool: ${tc.name}`);
 
-          const toolResult = executeToolCall(tc.name, tc.input);
-          toolResults.push({ type: 'tool_result', tool_use_id: tc.id, content: toolResult });
+          const toolResult = executeToolCall(tc.name, tc.arguments);
 
           socket.emit('tool_result', { tool_use_id: tc.id, result: toolResult.slice(0, 1000), chatId });
-        }
 
-        // Add assistant message + tool results to context for next iteration
-        context.messages.push({ role: 'assistant', content: assistantContent });
-        context.messages.push({ role: 'user', content: toolResults });
+          context.messages.push({
+            role: 'toolResult',
+            toolCallId: tc.id,
+            toolName: tc.name,
+            content: [{ type: 'text', text: toolResult }],
+            isError: false,
+            timestamp: Date.now(),
+          });
+        }
 
       } catch (err) {
         console.error(`[admin-chat] Error:`, err.message);
