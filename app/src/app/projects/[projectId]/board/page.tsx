@@ -34,6 +34,7 @@ import {
   SortableContext,
   useSortable,
   verticalListSortingStrategy,
+  arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowLeft, Plus, Loader2, Bot } from 'lucide-react';
@@ -286,14 +287,53 @@ export default function ProjectBoardPage() {
       ? (over.id as string)
       : (taskColumnMap.get(over.id as string) ?? null);
 
-    if (!targetColumnId || targetColumnId === sourceColumnId) return;
+    if (!targetColumnId) return;
 
+    if (targetColumnId === sourceColumnId) {
+      // Same column — reorder within column
+      const column = board.columns.find((c) => c.id === sourceColumnId);
+      if (!column) return;
+
+      const oldIndex = column.tasks.findIndex((t) => t.id === taskId);
+      const newIndex = column.tasks.findIndex((t) => t.id === over.id);
+      if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
+
+      const reordered = arrayMove(column.tasks, oldIndex, newIndex);
+
+      // Optimistic update
+      setProject((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          boards: prev.boards.map((b) => ({
+            ...b,
+            columns: b.columns.map((col) =>
+              col.id === sourceColumnId ? { ...col, tasks: reordered } : col,
+            ),
+          })),
+        };
+      });
+
+      // Persist new order for all affected tasks
+      await Promise.all(
+        reordered.map((task, index) =>
+          fetch('/api/kanban/tasks', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: task.id, order: index }),
+          }),
+        ),
+      );
+      return;
+    }
+
+    // Cross-column move — append to target column
     const newOrder = board.columns.find((c) => c.id === targetColumnId)?.tasks.length ?? 0;
 
-    // Optimistic update
+    // Optimistic update (use prev state to avoid stale closure)
     setProject((prev) => {
       if (!prev) return prev;
-      const movedTask = board.columns
+      const movedTask = prev.boards[0]?.columns
         .find((c) => c.id === sourceColumnId)
         ?.tasks.find((t) => t.id === taskId);
       if (!movedTask) return prev;
@@ -312,7 +352,7 @@ export default function ProjectBoardPage() {
       };
     });
 
-    // Persist
+    // Persist column change
     await fetch('/api/kanban/tasks', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
