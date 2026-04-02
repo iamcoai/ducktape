@@ -295,9 +295,9 @@ const tasksCommand: CommandDefinition = {
   description: 'Lijst taken per agent/project',
   category: 'agent',
   handler: (args, ctx) => {
-    const filter = args.trim()
+    const filter = args.trim().replace(/[^a-zA-Z0-9\s\-_àáâãäåèéêëìíîïòóôõöùúûüñçÀÁÂÃÄÅÈÉÊËÌÍÎÏÒÓÔÕÖÙÚÛÜÑÇ]/g, '')
     const sql = filter
-      ? `SELECT kt.title, kt.status, kt.priority, kc.name as column_name FROM KanbanTask kt JOIN KanbanColumn kc ON kt.columnId = kc.id WHERE kt.title LIKE '%${filter.replace(/'/g, "''")}%' ORDER BY kt.createdAt DESC LIMIT 20`
+      ? `SELECT kt.title, kt.status, kt.priority, kc.name as column_name FROM KanbanTask kt JOIN KanbanColumn kc ON kt.columnId = kc.id WHERE kt.title LIKE '%${filter}%' ORDER BY kt.createdAt DESC LIMIT 20`
       : "SELECT kt.title, kt.status, kt.priority, kc.name as column_name FROM KanbanTask kt JOIN KanbanColumn kc ON kt.columnId = kc.id ORDER BY kt.createdAt DESC LIMIT 20"
 
     const tasks = ctx.queryDb(sql) as Array<{title:string, status:string, priority:string, column_name:string}>
