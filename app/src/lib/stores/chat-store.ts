@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
 interface ChatSession {
   id: string;
@@ -23,18 +24,27 @@ interface ChatStore {
   removeSession: (id: string) => void;
 }
 
-export const useChatStore = create<ChatStore>((set) => ({
-  sessions: [],
-  activeSessionId: null,
-  selectedModel: 'openai/gpt-4o',
-  setSessions: (sessions) => set({ sessions }),
-  setActiveSession: (id) => set({ activeSessionId: id }),
-  setSelectedModel: (model) => set({ selectedModel: model }),
-  addSession: (session) =>
-    set((state) => ({ sessions: [session, ...state.sessions] })),
-  removeSession: (id) =>
-    set((state) => ({
-      sessions: state.sessions.filter((s) => s.id !== id),
-      activeSessionId: state.activeSessionId === id ? null : state.activeSessionId,
-    })),
-}));
+export const useChatStore = create<ChatStore>()(
+  persist(
+    (set) => ({
+      sessions: [],
+      activeSessionId: null,
+      selectedModel: 'openai/gpt-4o',
+      setSessions: (sessions) => set({ sessions }),
+      setActiveSession: (id) => set({ activeSessionId: id }),
+      setSelectedModel: (model) => set({ selectedModel: model }),
+      addSession: (session) =>
+        set((state) => ({ sessions: [session, ...state.sessions] })),
+      removeSession: (id) =>
+        set((state) => ({
+          sessions: state.sessions.filter((s) => s.id !== id),
+          activeSessionId: state.activeSessionId === id ? null : state.activeSessionId,
+        })),
+    }),
+    {
+      name: 'solarif-chat',
+      // Only persist selectedModel — sessions come from the server
+      partialize: (state) => ({ selectedModel: state.selectedModel }),
+    }
+  )
+);

@@ -11,9 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
+import { ModelSelector } from '@/components/chat/model-selector';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
@@ -299,16 +297,12 @@ export default function ChatSessionPage() {
 
         {/* Model Selector (only in AI Chat mode) */}
         {chatMode === 'ai' && (
-        <Select value={selectedModel} onValueChange={setSelectedModel}>
-          <SelectTrigger className="w-[16rem] max-w-full h-[2rem] text-[0.8125rem]">
-            <SelectValue placeholder="Select a model" />
-          </SelectTrigger>
-          <SelectContent>
-            {availableModels.map((m) => (
-              <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <ModelSelector
+            value={selectedModel}
+            models={availableModels}
+            onValueChange={setSelectedModel}
+            disabled={isLoading}
+          />
         )}
         <div className="flex-1" />
         {isLoading && (
