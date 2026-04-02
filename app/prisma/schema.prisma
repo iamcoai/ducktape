@@ -240,16 +240,33 @@ model KnowledgeFile {
 }
 
 model BrandConfig {
-  id             String   @id @default(cuid())
-  companyName    String
-  logo           String?
-  primaryColor   String   @default("#0066FF")
-  secondaryColor String   @default("#1A1A2E")
-  favicon        String?
-  toneOfVoice    String?
-  scrapedData    String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String   @id @default(cuid())
+  companyName     String
+  logo            String?
+  primaryColor    String   @default("#0066FF")
+  secondaryColor  String   @default("#1A1A2E")
+  favicon         String?
+  toneOfVoice     String?
+  scrapedData     String?
+  // Smart Onboarding — branche & bedrijfsprofiel
+  branch          String?  // "bouw_installatie"
+  subBranch       String?  // "cv_warmtepompen"
+  targetAudience  String?  // JSON: {type: "B2B", segments: [...]}
+  region          String?  // "Zuid-Holland"
+  coreValues      String?  // JSON: ["Betrouwbaar", "Vakmanschap"]
+  services        String?  // JSON: [{name, description, price}]
+  usps            String?  // JSON: ["24/7 storingsdienst"]
+  teamMembers     String?  // JSON: [{name, role}]
+  mission         String?
+  vision          String?
+  tagline         String?
+  businessModel   String?  // "B2B" | "B2C" | "BOTH"
+  foundedYear     Int?
+  employeeCount   Int?
+  websiteUrl      String?
+  businessProfile String?  // Volledige AI-gegenereerde profiel tekst
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model UsageLog {
@@ -736,4 +753,18 @@ model AgentMemory {
 
   @@unique([agentId, key])
   @@index([agentId])
+}
+
+// Smart Onboarding — branche templates voor automatische workspace setup
+model BranchTemplate {
+  id          String   @id @default(cuid())
+  branchKey   String   @unique  // "bouw_installatie" | "horeca" | "zorg" | etc.
+  branchName  String            // "Bouw & Installatie"
+  documents   String            // JSON array: [{name, content, category}]
+  agents      String            // JSON array: [{name, role, instructions}]
+  departments String            // JSON array: [{name, slug, icon, color}]
+  projects    String            // JSON array: [{name, prefix, description}]
+  keywords    String            // JSON array: ["loodgieter", "cv", "installateur"]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

@@ -1,7 +1,41 @@
 import { create } from 'zustand';
 import type { CrawledPage, BrandingData, PageCategory } from '@/lib/crawl/types';
+import type { Branch } from '@/lib/branch-templates';
 
 export type CrawlPhase = 'idle' | 'discovery' | 'scraping' | 'analysis' | 'structuring' | 'done' | 'error';
+
+export interface ManualInputData {
+  companyName: string;
+  branch: Branch | string;
+  services: string;
+  region: string;
+  employeeCount: '1-5' | '5-10' | '10-25' | '25-50' | '50+';
+  communicationStyle: 'Formeel' | 'Informeel' | 'Speels' | 'Zakelijk';
+  uniqueness: string;
+}
+
+export interface GenerationStep {
+  id: string;
+  label: string;
+  status: 'pending' | 'running' | 'done' | 'error';
+  detail?: string;
+}
+
+export interface GenerationResult {
+  projectsCreated: number;
+  agentsCreated: number;
+}
+
+export interface BusinessProfile {
+  naam: string;
+  branche: Branch | string;
+  diensten: string[];
+  regio: string;
+  doelgroep: string;
+  communicatiestijl: string;
+  kernwaarden: string[];
+  aantalMedewerkers?: number;
+}
 
 export interface PageProgress {
   url: string;
@@ -14,7 +48,12 @@ export interface PageProgress {
 interface OnboardingState {
   // Modal
   isOpen: boolean;
-  step: 1 | 2 | 3 | 4 | 5;
+  // Steps: 1=Invoer, 2=Scannen, 3=Analyseren, 4=Bedrijfsprofiel, 5=Branding, 6=Genereren, 7=Documenten, 8=Klaar, 9=Aan de slag
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+
+  // Input method
+  inputMethod: 'website' | 'manual' | null;
+  manualInput: ManualInputData | null;
 
   // URL input
   url: string;
@@ -35,15 +74,26 @@ interface OnboardingState {
   pages: CrawledPage[];
   branding: BrandingData | null;
 
-  // Creation (Step 5)
+  // Business profile (Step 3/4)
+  businessProfile: BusinessProfile | null;
+  analysisStatus: 'idle' | 'analyzing' | 'done' | 'error';
+
+  // Generation (Step 6)
+  generationProgress: number;
+  generationSteps: GenerationStep[];
+  generationResult: GenerationResult | null;
+
+  // Creation (Step 8)
   creationStatus: 'idle' | 'creating' | 'done' | 'error';
   creationResult: { foldersCreated: number; filesCreated: number } | null;
 
   // Actions
   open: () => void;
   close: () => void;
-  setStep: (step: 1 | 2 | 3 | 4 | 5) => void;
+  setStep: (step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9) => void;
   setUrl: (url: string) => void;
+  setInputMethod: (method: 'website' | 'manual') => void;
+  setManualInput: (data: ManualInputData) => void;
 
   // Crawl actions
   startCrawl: () => void;
@@ -55,6 +105,17 @@ interface OnboardingState {
   setStructuringProgress: (p: number) => void;
   setCrawlComplete: (pages: CrawledPage[], branding: BrandingData) => void;
   setCrawlError: () => void;
+
+  // Business profile actions
+  setBusinessProfile: (profile: BusinessProfile) => void;
+  updateBusinessProfileField: (field: keyof BusinessProfile, value: unknown) => void;
+  setAnalysisStatus: (status: 'idle' | 'analyzing' | 'done' | 'error') => void;
+
+  // Generation actions
+  setGenerationProgress: (p: number) => void;
+  setGenerationStep: (id: string, status: GenerationStep['status'], detail?: string) => void;
+  initGenerationSteps: (steps: GenerationStep[]) => void;
+  setGenerationResult: (result: GenerationResult) => void;
 
   // Review actions
   updateBranding: (partial: Partial<BrandingData>) => void;
@@ -72,6 +133,8 @@ interface OnboardingState {
 const initialState = {
   isOpen: false,
   step: 1 as const,
+  inputMethod: null as 'website' | 'manual' | null,
+  manualInput: null as ManualInputData | null,
   url: '',
   crawlPhase: 'idle' as CrawlPhase,
   discoveryProgress: 0,
@@ -85,6 +148,11 @@ const initialState = {
   crawlStartTime: null as number | null,
   pages: [] as CrawledPage[],
   branding: null as BrandingData | null,
+  businessProfile: null as BusinessProfile | null,
+  analysisStatus: 'idle' as 'idle' | 'analyzing' | 'done' | 'error',
+  generationProgress: 0,
+  generationSteps: [] as GenerationStep[],
+  generationResult: null as GenerationResult | null,
   creationStatus: 'idle' as const,
   creationResult: null as { foldersCreated: number; filesCreated: number } | null,
 };
@@ -96,6 +164,8 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
   close: () => set({ ...initialState }),
   setStep: (step) => set({ step }),
   setUrl: (url) => set({ url }),
+  setInputMethod: (method) => set({ inputMethod: method }),
+  setManualInput: (data) => set({ manualInput: data }),
 
   startCrawl: () =>
     set({
@@ -177,14 +247,43 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
       pages,
       branding,
       structuringProgress: 100,
-      step: 3,
+      step: 3, // Step 3 = StepAnalysis
     }),
 
   setCrawlError: () => set({ crawlPhase: 'error' }),
 
+  setBusinessProfile: (profile) => set({ businessProfile: profile }),
+  updateBusinessProfileField: (field, value) =>
+    set((s) => ({
+      businessProfile: s.businessProfile ? { ...s.businessProfile, [field]: value } : null,
+    })),
+  setAnalysisStatus: (status) => set({ analysisStatus: status }),
+
+  setGenerationProgress: (p) => set({ generationProgress: p }),
+  setGenerationStep: (id, status, detail) =>
+    set((s) => ({
+      generationSteps: s.generationSteps.map((step) =>
+        step.id === id ? { ...step, status, detail: detail ?? step.detail } : step
+      ),
+    })),
+  initGenerationSteps: (steps) => set({ generationSteps: steps, generationProgress: 0, generationResult: null }),
+  setGenerationResult: (result) => set({ generationResult: result }),
+
   updateBranding: (partial) =>
     set((s) => ({
-      branding: s.branding ? { ...s.branding, ...partial } : null,
+      branding: s.branding
+        ? { ...s.branding, ...partial }
+        : {
+            companyName: '',
+            description: '',
+            logo: null,
+            logos: [],
+            primaryColor: '#0066FF',
+            secondaryColor: '#1A1A2E',
+            allColors: [],
+            toneOfVoice: '',
+            ...partial,
+          },
     })),
 
   togglePageSelected: (id) =>

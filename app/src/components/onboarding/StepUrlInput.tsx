@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useOnboardingStore } from '@/lib/stores/onboarding-store';
 
 export function StepUrlInput() {
-  const { url, setUrl, setStep } = useOnboardingStore();
+  const { url, setUrl, setStep, setInputMethod } = useOnboardingStore();
 
   const handleStart = () => {
     const domain = url.replace(/^https?:\/\//, '').trim();
@@ -24,8 +24,8 @@ export function StepUrlInput() {
       <div className="text-center space-y-[0.5rem]">
         <h3 className="text-[1.125rem] font-semibold">Website Analyse</h3>
         <p className="text-[0.875rem] text-muted-foreground max-w-[24rem]">
-          Voer de website URL van je klant in. We crawlen alle pagina&apos;s en
-          importeren de bedrijfsinformatie automatisch als knowledge base.
+          Voer je website URL in. We scannen alle pagina&apos;s en richten je
+          werkruimte automatisch in.
         </p>
       </div>
 
@@ -45,13 +45,21 @@ export function StepUrlInput() {
 
         <Button onClick={handleStart} disabled={!url.trim()} className="w-full gap-[0.5rem]">
           <Sparkles className="h-[1rem] w-[1rem]" />
-          Start Deep Analyse
+          Start Website Scan
         </Button>
       </div>
 
       <p className="text-[0.75rem] text-muted-foreground">
         Sitemap, robots.txt en alle interne links worden automatisch gevolgd.
       </p>
+
+      <button
+        type="button"
+        onClick={() => setInputMethod('manual')}
+        className="text-[0.8125rem] text-muted-foreground hover:text-foreground transition-colors"
+      >
+        Geen website? Vul je bedrijfsgegevens handmatig in →
+      </button>
     </div>
   );
 }

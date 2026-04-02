@@ -62,7 +62,7 @@ export function StepBrandReview() {
 
         {/* Primary Color */}
         <div className="space-y-[0.375rem]">
-          <label className="text-[0.8125rem] font-medium">Primary Color</label>
+          <label className="text-[0.8125rem] font-medium">Hoofdkleur</label>
           <div className="flex items-center gap-[0.5rem]">
             <input
               type="color"
@@ -80,7 +80,7 @@ export function StepBrandReview() {
 
         {/* Secondary Color */}
         <div className="space-y-[0.375rem]">
-          <label className="text-[0.8125rem] font-medium">Secondary Color</label>
+          <label className="text-[0.8125rem] font-medium">Accentkleur</label>
           <div className="flex items-center gap-[0.5rem]">
             <input
               type="color"
@@ -110,7 +110,7 @@ export function StepBrandReview() {
 
         {/* Tone of Voice */}
         <div className="space-y-[0.375rem] sm:col-span-2">
-          <label className="text-[0.8125rem] font-medium">Tone of Voice</label>
+          <label className="text-[0.8125rem] font-medium">Communicatiestijl</label>
           <Textarea
             value={branding.toneOfVoice}
             onChange={(e) => updateBranding({ toneOfVoice: e.target.value })}
@@ -121,9 +121,9 @@ export function StepBrandReview() {
       </div>
 
       <WizardNavigation
-        showPrevious={false}
-        onNext={() => setStep(4)}
-        nextLabel="Knowledge Review"
+        onPrevious={() => setStep(4)}
+        onNext={() => setStep(6)}
+        nextLabel="Werkruimte inrichten"
       />
     </div>
   );

@@ -332,10 +332,10 @@ function SetupContent() {
 
   const steps = [
     { id: 'account', label: 'Account' },
-    { id: 'provider', label: 'AI Provider' },
+    { id: 'provider', label: 'AI verbinden' },
     { id: 'team', label: 'Team' },
     { id: 'scrape', label: 'Website' },
-    { id: 'complete', label: 'Done' },
+    { id: 'complete', label: 'Klaar' },
   ];
 
   // If manual mode was chosen, skip team step in progress display
@@ -396,20 +396,18 @@ function SetupContent() {
               )}
             </div>
             <CardTitle>
-              {step === 'account' && 'Create Admin Account'}
-              {step === 'provider' && 'Connect AI Provider'}
-              {step === 'team' && 'Team AI Access'}
-              {step === 'scrape' && 'Client Website (Optional)'}
-              {step === 'complete' && 'Setup Complete!'}
+              {step === 'account' && 'Account aanmaken'}
+              {step === 'provider' && 'AI verbinden'}
+              {step === 'team' && 'Team instellen'}
+              {step === 'scrape' && 'Website scannen (optioneel)'}
+              {step === 'complete' && 'Klaar!'}
             </CardTitle>
             <CardDescription>
-              {step === 'account' && 'Set up your administrator account'}
-              {step === 'provider' &&
-                'Connect directly via OAuth or use an OpenRouter API key'}
-              {step === 'team' &&
-                'Set up OpenRouter for your team members'}
-              {step === 'scrape' && 'Auto-configure branding from a website'}
-              {step === 'complete' && 'Your SOLARIF workspace is ready'}
+              {step === 'account' && 'Maak je beheeraccount aan'}
+              {step === 'provider' && 'Verbind je AI account of voer een API key in'}
+              {step === 'team' && 'Stel AI toegang in voor je medewerkers'}
+              {step === 'scrape' && 'Scan je website en richt automatisch je werkruimte in'}
+              {step === 'complete' && 'Je AI werkruimte is klaar om te gebruiken'}
             </CardDescription>
           </CardHeader>
 
@@ -455,7 +453,7 @@ function SetupContent() {
                   disabled={isLoading}
                   className="w-full"
                 >
-                  Continue{' '}
+                  Doorgaan{' '}
                   <ArrowRight className="h-[1rem] w-[1rem] ml-[0.5rem]" />
                 </Button>
               </div>
@@ -615,10 +613,10 @@ function SetupContent() {
                           onChange={(e) => setFormData({ ...formData, openrouterKey: e.target.value })}
                         />
                         <p className="text-[0.75rem] text-muted-foreground">
-                          Get your API key from openrouter.ai/keys
+                          Haal je API key op via openrouter.ai/keys
                         </p>
                         <Button onClick={handleManualKeySubmit} disabled={isLoading} className="w-full">
-                          Continue <ArrowRight className="h-[1rem] w-[1rem] ml-[0.5rem]" />
+                          Doorgaan <ArrowRight className="h-[1rem] w-[1rem] ml-[0.5rem]" />
                         </Button>
                       </div>
                     )}
@@ -628,7 +626,7 @@ function SetupContent() {
                 {/* Continue button */}
                 {connectedProviders.length > 0 && !activeApiKeyProvider && (
                   <Button onClick={() => setStep('team')} className="w-full">
-                    Continue <ArrowRight className="h-[1rem] w-[1rem] ml-[0.5rem]" />
+                    Doorgaan <ArrowRight className="h-[1rem] w-[1rem] ml-[0.5rem]" />
                   </Button>
                 )}
               </div>
@@ -657,7 +655,7 @@ function SetupContent() {
                   }
                 />
                 <p className="text-[0.75rem] text-muted-foreground">
-                  Get your API key from openrouter.ai/keys
+                  Haal je API key op via openrouter.ai/keys
                 </p>
 
                 <Button
@@ -665,7 +663,7 @@ function SetupContent() {
                   disabled={isLoading}
                   className="w-full"
                 >
-                  Continue{' '}
+                  Doorgaan{' '}
                   <ArrowRight className="h-[1rem] w-[1rem] ml-[0.5rem]" />
                 </Button>
 
@@ -693,7 +691,7 @@ function SetupContent() {
                   className="w-full gap-[0.5rem]"
                 >
                   <Sparkles className="h-[1rem] w-[1rem]" />
-                  Launch Deep Website Analyse
+                  Start website scan
                 </Button>
                 <Button
                   variant="ghost"
@@ -714,13 +712,13 @@ function SetupContent() {
                   <Check className="h-[2rem] w-[2rem] text-primary" />
                 </div>
                 <p className="text-[0.875rem] text-muted-foreground">
-                  Your AI Native Workspace is configured and ready to use.
+                  Je AI werkruimte is ingericht en klaar voor gebruik.
                 </p>
                 <Button
                   onClick={() => router.push('/')}
                   className="w-full"
                 >
-                  Go to Dashboard{' '}
+                  Naar mijn overzicht{' '}
                   <ArrowRight className="h-[1rem] w-[1rem] ml-[0.5rem]" />
                 </Button>
               </div>

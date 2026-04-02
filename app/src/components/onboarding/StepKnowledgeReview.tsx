@@ -18,6 +18,19 @@ const CATEGORY_ORDER: PageCategory[] = [
   'Contact', 'FAQ', 'Legal', 'Portfolio', 'Other',
 ];
 
+const CATEGORY_LABELS: Record<PageCategory, string> = {
+  Company: 'Bedrijf',
+  About: 'Over ons',
+  Services: 'Diensten',
+  Pricing: 'Prijzen',
+  Blog: 'Blog',
+  Contact: 'Contact',
+  FAQ: 'Veelgestelde vragen',
+  Legal: 'Juridisch',
+  Portfolio: 'Portfolio',
+  Other: 'Overig',
+};
+
 export function StepKnowledgeReview() {
   const { pages, branding, togglePageSelected, selectAllPages, deselectAllPages, setStep } =
     useOnboardingStore();
@@ -88,7 +101,7 @@ export function StepKnowledgeReview() {
                       <ChevronRight className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
                     )}
                     <FolderOpen className="h-[0.875rem] w-[0.875rem] text-yellow-500 shrink-0" />
-                    <span className="font-medium">{category}</span>
+                    <span className="font-medium">{CATEGORY_LABELS[category] || category}</span>
                     <span className="text-[0.6875rem] text-muted-foreground ml-auto">
                       {catSelectedCount}/{categoryPages.length}
                     </span>
@@ -119,7 +132,7 @@ export function StepKnowledgeReview() {
                               !page.selected && 'text-muted-foreground line-through'
                             )}
                           >
-                            {page.title || 'Untitled'}
+                            {page.title || 'Zonder titel'}
                           </span>
                           <button
                             onClick={() => setPreviewPage(page)}
@@ -157,8 +170,8 @@ export function StepKnowledgeReview() {
       </div>
 
       <WizardNavigation
-        onPrevious={() => setStep(3)}
-        onNext={() => setStep(5)}
+        onPrevious={() => setStep(6)}
+        onNext={() => setStep(8)}
         nextLabel="Bevestigen"
         nextDisabled={selectedCount === 0}
       />

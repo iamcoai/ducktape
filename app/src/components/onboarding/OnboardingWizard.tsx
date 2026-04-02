@@ -11,21 +11,38 @@ import { Button } from '@/components/ui/button';
 import { useOnboardingStore } from '@/lib/stores/onboarding-store';
 import { WizardProgress } from './WizardProgress';
 import { StepUrlInput } from './StepUrlInput';
+import { StepManualInput } from './StepManualInput';
 import { StepCrawlProgress } from './StepCrawlProgress';
+import { StepAnalysis } from './StepAnalysis';
+import { StepBusinessProfile } from './StepBusinessProfile';
 import { StepBrandReview } from './StepBrandReview';
+import { StepGenerating } from './StepGenerating';
 import { StepKnowledgeReview } from './StepKnowledgeReview';
 import { StepConfirmCreate } from './StepConfirmCreate';
+import { StepFirstAction } from './StepFirstAction';
 import { X } from 'lucide-react';
 
-const STEP_LABELS = ['Website URL', 'Crawl', 'Branding', 'Knowledge', 'Bevestigen'];
+const STEP_LABELS = [
+  'Invoer',
+  'Scannen',
+  'Analyseren',
+  'Bedrijfsprofiel',
+  'Huisstijl',
+  'Genereren',
+  'Documenten',
+  'Klaar',
+  'Aan de slag',
+];
 
 export function OnboardingWizard() {
-  const { isOpen, step, close, crawlPhase, creationStatus, reset } = useOnboardingStore();
+  const { isOpen, step, inputMethod, close, crawlPhase, creationStatus, generationSteps, reset } = useOnboardingStore();
 
+  const isGenerating = step === 6 && generationSteps.some((s) => s.status === 'running');
   const isCreating = creationStatus === 'creating';
+  const isLocked = isGenerating || isCreating;
 
   const handleClose = () => {
-    if (isCreating) return; // Don't close during creation
+    if (isLocked) return;
     reset();
     close();
   };
@@ -36,24 +53,22 @@ export function OnboardingWizard() {
     }}>
       <DialogContent
         className="max-w-[48rem] min-h-[32rem] max-h-[90vh] flex flex-col"
-        // Allow closing by clicking outside (unless creating)
         onInteractOutside={(e) => {
-          if (isCreating) e.preventDefault();
+          if (isLocked) e.preventDefault();
         }}
         onEscapeKeyDown={(e) => {
-          if (isCreating) e.preventDefault();
+          if (isLocked) e.preventDefault();
         }}
       >
         <DialogHeader>
           <div className="flex items-center justify-between">
             <div>
-              <DialogTitle>Website Deep Analyse</DialogTitle>
+              <DialogTitle>Werkruimte inrichten</DialogTitle>
               <DialogDescription>
-                Importeer alle bedrijfsinformatie van een website als knowledge base.
+                We richten je AI werkruimte automatisch in op basis van jouw bedrijf.
               </DialogDescription>
             </div>
-            {/* Always visible close button */}
-            {!isCreating && (
+            {!isLocked && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -66,17 +81,27 @@ export function OnboardingWizard() {
           </div>
         </DialogHeader>
 
-        <WizardProgress currentStep={step} totalSteps={5} labels={STEP_LABELS} />
+        <WizardProgress currentStep={step} totalSteps={9} labels={STEP_LABELS} />
 
         <div className="flex-1 min-h-0 flex flex-col">
-          {step === 1 && <StepUrlInput />}
+          {/* Step 1: URL input (website) or manual form */}
+          {step === 1 && inputMethod !== 'manual' && <StepUrlInput />}
+          {step === 1 && inputMethod === 'manual' && <StepManualInput />}
+
+          {/* Website flow: crawl (step 2 only reached via website path) */}
           {step === 2 && <StepCrawlProgress />}
-          {step === 3 && <StepBrandReview />}
-          {step === 4 && <StepKnowledgeReview />}
-          {step === 5 && <StepConfirmCreate />}
+
+          {/* Shared flow */}
+          {step === 3 && <StepAnalysis />}
+          {step === 4 && <StepBusinessProfile />}
+          {step === 5 && <StepBrandReview />}
+          {step === 6 && <StepGenerating />}
+          {step === 7 && <StepKnowledgeReview />}
+          {step === 8 && <StepConfirmCreate />}
+          {step === 9 && <StepFirstAction />}
         </div>
 
-        {/* Error state: show close button prominently */}
+        {/* Error state for crawl */}
         {crawlPhase === 'error' && step === 2 && (
           <div className="flex gap-[0.5rem] justify-center pt-[0.5rem]">
             <Button variant="outline" onClick={() => {

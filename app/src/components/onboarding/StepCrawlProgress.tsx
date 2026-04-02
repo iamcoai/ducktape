@@ -175,10 +175,10 @@ export function StepCrawlProgress() {
 
   type PhaseKey = 'discovery' | 'scraping' | 'analysis' | 'structuring';
   const phases: Array<{ key: PhaseKey; label: string; progress: number; detail?: string }> = [
-    { key: 'discovery', label: 'Discovery', progress: discoveryProgress, detail: totalUrls > 0 ? `${totalUrls} pagina's gevonden` : undefined },
-    { key: 'scraping', label: 'Scraping', progress: scrapingProgress, detail: totalUrls > 0 ? `${pagesScraped} / ${totalUrls} pagina's opgehaald` : undefined },
-    { key: 'analysis', label: 'Analyse', progress: analysisProgress, detail: analysisProgress > 0 ? 'Content categoriseren & Markdown conversie' : undefined },
-    { key: 'structuring', label: 'Structurering', progress: structuringProgress, detail: structuringProgress > 0 ? 'Knowledge tree opbouwen' : undefined },
+    { key: 'discovery', label: 'Ontdekken', progress: discoveryProgress, detail: totalUrls > 0 ? `${totalUrls} pagina's gevonden` : undefined },
+    { key: 'scraping', label: 'Ophalen', progress: scrapingProgress, detail: totalUrls > 0 ? `${pagesScraped} / ${totalUrls} pagina's opgehaald` : undefined },
+    { key: 'analysis', label: 'Analyseren', progress: analysisProgress, detail: analysisProgress > 0 ? 'Content categoriseren & omzetten naar Markdown' : undefined },
+    { key: 'structuring', label: 'Structureren', progress: structuringProgress, detail: structuringProgress > 0 ? 'Kennisbank opbouwen' : undefined },
   ];
 
   const PHASE_ORDER: PhaseKey[] = ['discovery', 'scraping', 'analysis', 'structuring'];

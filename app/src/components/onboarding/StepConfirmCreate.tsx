@@ -1,20 +1,31 @@
 'use client';
 
-import { useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { useOnboardingStore } from '@/lib/stores/onboarding-store';
 import { WizardNavigation } from './WizardNavigation';
 import type { PageCategory } from '@/lib/crawl/types';
-import { FolderOpen, FileText, Check, Sparkles, BookOpen, LayoutDashboard } from 'lucide-react';
+import { FolderOpen, FileText, Sparkles } from 'lucide-react';
+
+const CATEGORY_LABELS: Record<string, string> = {
+  Company: 'Bedrijf',
+  About: 'Over ons',
+  Services: 'Diensten',
+  Pricing: 'Prijzen',
+  Blog: 'Blog',
+  Contact: 'Contact',
+  FAQ: 'Veelgestelde vragen',
+  Legal: 'Juridisch',
+  Portfolio: 'Portfolio',
+  Other: 'Overig',
+};
 
 export function StepConfirmCreate() {
-  const router = useRouter();
   const {
     pages, branding, creationStatus, creationResult,
-    setStep, setCreationStatus, setCreationResult, close,
+    setStep, setCreationStatus, setCreationResult,
   } = useOnboardingStore();
 
   const selectedPages = useMemo(() => pages.filter((p) => p.selected), [pages]);
@@ -44,41 +55,12 @@ export function StepConfirmCreate() {
     }
   };
 
-  // Success state
-  if (creationStatus === 'done' && creationResult) {
-    return (
-      <div className="flex flex-col items-center gap-[1.5rem] py-[2rem]">
-        <div className="flex h-[3.5rem] w-[3.5rem] items-center justify-center rounded-full bg-green-500/10">
-          <Check className="h-[1.75rem] w-[1.75rem] text-green-500" />
-        </div>
-
-        <div className="text-center space-y-[0.5rem]">
-          <h3 className="text-[1.125rem] font-semibold">Knowledge Base Aangemaakt</h3>
-          <p className="text-[0.875rem] text-muted-foreground">
-            {creationResult.foldersCreated} folders en {creationResult.filesCreated} documenten zijn aangemaakt.
-          </p>
-        </div>
-
-        <div className="flex gap-[0.75rem]">
-          <Button
-            variant="outline"
-            onClick={() => { close(); router.push('/knowledge'); }}
-            className="gap-[0.375rem]"
-          >
-            <BookOpen className="h-[1rem] w-[1rem]" />
-            Naar Knowledge Base
-          </Button>
-          <Button
-            onClick={() => { close(); router.push('/'); }}
-            className="gap-[0.375rem]"
-          >
-            <LayoutDashboard className="h-[1rem] w-[1rem]" />
-            Naar Dashboard
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // Auto-advance to StepFirstAction when creation is done
+  useEffect(() => {
+    if (creationStatus === 'done' && creationResult) {
+      setStep(9);
+    }
+  }, [creationStatus, creationResult, setStep]);
 
   // Creating state
   if (creationStatus === 'creating') {
@@ -88,7 +70,7 @@ export function StepConfirmCreate() {
           <Sparkles className="h-[1.75rem] w-[1.75rem] text-primary animate-pulse" />
         </div>
         <div className="text-center space-y-[0.5rem]">
-          <h3 className="text-[1.125rem] font-semibold">Knowledge Base aanmaken...</h3>
+          <h3 className="text-[1.125rem] font-semibold">Kennisbank aanmaken...</h3>
           <p className="text-[0.875rem] text-muted-foreground">
             Folders en documenten worden aangemaakt. Even geduld.
           </p>
@@ -117,7 +99,7 @@ export function StepConfirmCreate() {
   return (
     <div className="flex flex-col gap-[1rem] h-full">
       <div className="text-center space-y-[0.375rem]">
-        <h3 className="text-[1rem] font-semibold">Bevestig Knowledge Base Import</h3>
+        <h3 className="text-[1rem] font-semibold">Bevestig Kennisbank Import</h3>
         <p className="text-[0.8125rem] text-muted-foreground">
           De volgende structuur wordt aangemaakt in je knowledge base.
         </p>
@@ -149,7 +131,7 @@ export function StepConfirmCreate() {
           const count = selectedPages.filter((p) => p.category === cat).length;
           return (
             <Badge key={cat} variant="secondary" className="text-[0.6875rem]">
-              {cat} ({count})
+              {CATEGORY_LABELS[cat] || cat} ({count})
             </Badge>
           );
         })}
@@ -158,18 +140,18 @@ export function StepConfirmCreate() {
       {/* Branding update notice */}
       {branding && (
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-[0.75rem] text-[0.8125rem]">
-          Brand config wordt bijgewerkt: <strong>{branding.companyName}</strong>
+          Huisstijl wordt bijgewerkt: <strong>{branding.companyName}</strong>
         </div>
       )}
 
       <div className="mt-auto">
         <WizardNavigation
-          onPrevious={() => setStep(4)}
+          onPrevious={() => setStep(7)}
           showNext={false}
         />
         <Button onClick={handleCreate} className="w-full mt-[0.75rem] gap-[0.5rem]">
           <Sparkles className="h-[1rem] w-[1rem]" />
-          Creeer Knowledge Base ({selectedPages.length} documenten)
+          Maak Kennisbank aan ({selectedPages.length} documenten)
         </Button>
       </div>
     </div>
