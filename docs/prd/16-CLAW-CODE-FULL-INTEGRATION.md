@@ -219,6 +219,8 @@ Claw-Code Harness
 
 Reference: `claw-code-main/rust/crates/tools/src/lib.rs`, `claw-code-main/src/execution_registry.py`
 
+**METHODE**: Open het reference bestand → kopieer de logica → vertaal Rust/Python naar TypeScript → pas imports aan voor onze Next.js/Prisma omgeving. NIET zelf bedenken.
+
 ---
 
 ### Fase 2: Hook Pipeline + Session Compaction (HOOG — 1 week)
@@ -236,6 +238,7 @@ Reference: `claw-code-main/rust/crates/tools/src/lib.rs`, `claw-code-main/src/ex
 - Custom hooks via plugins (Fase 4)
 
 Reference: `claw-code-main/rust/crates/plugins/src/hooks.rs`, `claw-code-main/rust/crates/runtime/src/hooks.rs`
+**METHODE**: Kopieer de Rust hook types en vertaal 1:1 naar TypeScript interfaces. De logica is al geschreven — alleen vertalen.
 
 #### 2.2 Session Compaction (Backend Engineer)
 - Maak `app/src/lib/session-compaction.ts`:
@@ -503,7 +506,9 @@ AI: Externe koppelingen:
 | 4 | Plugin Ecosystem | MEDIUM | 2-3 weken | MKB kan zelf uitbreiden |
 | 5 | Permission Policies | MEDIUM | 1 week | Multi-tenant security |
 
-**Totaal geschat: 6-8 weken met volledig agent team**
+**Totaal geschat: 3-5 dagen met volledig agent team**
+
+BELANGRIJK: De code staat KLAAR in `claw-code-main/`. Agents moeten de EXACTE code kopiëren en aanpassen voor onze TypeScript/Next.js omgeving. NIET zelf van scratch schrijven. Dit is de hele methode van SOLARIF: reference code overnemen, niet improviseren. De Rust code vertalen naar TypeScript, de Python patterns overnemen, de JSON snapshots als configuratie gebruiken.
 
 ---
 
