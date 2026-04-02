@@ -99,7 +99,16 @@ export function StepAnalysis() {
             <RefreshCw className="h-[1rem] w-[1rem]" />
             Opnieuw proberen
           </Button>
-          <Button variant="ghost" onClick={() => setStep(5)}>
+          <Button variant="ghost" onClick={() => {
+            if (!useOnboardingStore.getState().branding) {
+              updateBranding({
+                companyName: manualInput?.companyName ?? 'Mijn Bedrijf',
+                description: manualInput ? `${manualInput.companyName} — ${manualInput.branch}` : '',
+                toneOfVoice: manualInput?.communicationStyle ?? '',
+              });
+            }
+            setStep(5);
+          }}>
             Overslaan
           </Button>
         </div>

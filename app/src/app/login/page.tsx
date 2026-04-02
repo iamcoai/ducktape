@@ -46,7 +46,7 @@ export default function LoginPage() {
       });
 
       if (result?.error) {
-        setError('Invalid email or password. Please try again.');
+        setError('Ongeldig e-mailadres of wachtwoord. Probeer het opnieuw.');
       } else {
         router.push('/');
         router.refresh();
@@ -68,7 +68,7 @@ export default function LoginPage() {
           </div>
           <CardTitle className="text-[1.5rem]">SOLARIF</CardTitle>
           <p className="text-[0.875rem] text-muted-foreground">
-            Sign in to your workspace
+            Inloggen op je werkruimte
           </p>
         </CardHeader>
 
@@ -85,12 +85,12 @@ export default function LoginPage() {
                 htmlFor="email"
                 className="text-[0.875rem] font-medium"
               >
-                Email
+                E-mailadres
               </label>
               <Input
                 id="email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder="jouw@emailadres.nl"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -104,7 +104,7 @@ export default function LoginPage() {
                 htmlFor="password"
                 className="text-[0.875rem] font-medium"
               >
-                Password
+                Wachtwoord
               </label>
               <Input
                 id="password"
@@ -128,7 +128,7 @@ export default function LoginPage() {
               {loading && (
                 <Loader2 className="mr-[0.5rem] h-[1rem] w-[1rem] animate-spin" />
               )}
-              Sign In
+              Inloggen
             </Button>
           </CardFooter>
         </form>
