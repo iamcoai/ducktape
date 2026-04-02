@@ -10,3 +10,6 @@ cowork-reference/
 paperclip-reference/
 claude-code-source/
 samantha-cli/
+logs/
+.playwright-mcp/
+docs/superpowers/
