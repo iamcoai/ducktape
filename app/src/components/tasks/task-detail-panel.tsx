@@ -1,18 +1,30 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   Check,
   Circle,
@@ -25,6 +37,8 @@ import {
   Bot,
   BookOpen,
   Coins,
+  X,
+  ListTodo,
 } from 'lucide-react';
 
 interface TaskDetail {
@@ -83,7 +97,7 @@ interface AgentActivity {
   totalCostCents: number;
 }
 
-const priorityColors: Record<string, string> = {
+const PRIORITY_COLORS: Record<string, string> = {
   URGENT: 'text-red-500',
   HIGH: 'text-orange-500',
   MEDIUM: 'text-yellow-500',
@@ -110,6 +124,14 @@ export function TaskDetailPanel({
   const [agentActivity, setAgentActivity] = useState<AgentActivity | null>(null);
   const [agentActivityLoading, setAgentActivityLoading] = useState(false);
 
+  // Inline editing state
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editingDescription, setEditingDescription] = useState(false);
+  const [editDescription, setEditDescription] = useState('');
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const descInputRef = useRef<HTMLTextAreaElement>(null);
+
   const fetchTask = useCallback(async () => {
     if (!taskId) return;
     setLoading(true);
@@ -132,8 +154,45 @@ export function TaskDetailPanel({
   }, []);
 
   useEffect(() => {
-    if (open && taskId) fetchTask();
+    if (open && taskId) {
+      setAgentActivity(null);
+      setEditingTitle(false);
+      setEditingDescription(false);
+      fetchTask();
+    }
   }, [open, taskId, fetchTask]);
+
+  useEffect(() => {
+    if (editingTitle) titleInputRef.current?.focus();
+  }, [editingTitle]);
+
+  useEffect(() => {
+    if (editingDescription) descInputRef.current?.focus();
+  }, [editingDescription]);
+
+  const handleUpdateField = async (fields: Record<string, unknown>) => {
+    if (!taskId) return;
+    await fetch('/api/kanban/tasks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: taskId, ...fields }),
+    });
+    await fetchTask();
+    onUpdate?.();
+  };
+
+  const handleSaveTitle = async () => {
+    const trimmed = editTitle.trim();
+    setEditingTitle(false);
+    if (!trimmed || trimmed === task?.title) return;
+    await handleUpdateField({ title: trimmed });
+  };
+
+  const handleSaveDescription = async () => {
+    setEditingDescription(false);
+    if (editDescription === (task?.description ?? '')) return;
+    await handleUpdateField({ description: editDescription || null });
+  };
 
   const handleAddComment = async () => {
     if (!newComment.trim() || !taskId) return;
@@ -170,6 +229,13 @@ export function TaskDetailPanel({
     });
     await fetchTask();
     onUpdate?.();
+  };
+
+  const handleDeleteCheckItem = async (itemId: string) => {
+    await fetch(`/api/kanban/tasks/${taskId}/checklist?itemId=${itemId}`, {
+      method: 'DELETE',
+    });
+    await fetchTask();
   };
 
   const handleRunAgent = async () => {
@@ -209,397 +275,555 @@ export function TaskDetailPanel({
       : 0;
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="overflow-y-auto">
-        {loading || !task ? (
-          <div className="flex items-center justify-center h-[10rem]">
-            <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
-          </div>
-        ) : (
-          <>
-            <SheetHeader>
-              <div className="flex items-center gap-[0.5rem]">
-                {task.taskNumber && (
-                  <Badge variant="outline" className="font-mono text-[0.6875rem]">
-                    {task.taskNumber}
-                  </Badge>
-                )}
-                <Badge className={priorityColors[task.priority]}>
-                  {task.priority}
-                </Badge>
-              </div>
-              <SheetTitle className="text-[1.125rem]">{task.title}</SheetTitle>
-              {task.description && (
-                <SheetDescription>{task.description}</SheetDescription>
-              )}
-            </SheetHeader>
-
-            {/* Meta info */}
-            <div className="flex flex-wrap gap-[0.75rem] mt-[0.75rem] text-[0.75rem] text-muted-foreground">
-              <span className="flex items-center gap-[0.25rem]">
-                <ArrowRight className="h-[0.75rem] w-[0.75rem]" />
-                {task.column.name}
-              </span>
-              {task.assignee && (
-                <span className="flex items-center gap-[0.25rem]">
-                  <User className="h-[0.75rem] w-[0.75rem]" />
-                  {task.assignee.name}
-                </span>
-              )}
-              {task.dueDate && (
-                <span className="flex items-center gap-[0.25rem]">
-                  <Clock className="h-[0.75rem] w-[0.75rem]" />
-                  {new Date(task.dueDate).toLocaleDateString('nl-NL')}
-                </span>
-              )}
+    <TooltipProvider>
+      <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+        <SheetContent className="overflow-y-auto w-full sm:max-w-[32rem]">
+          {loading || !task ? (
+            <div className="flex items-center justify-center h-[10rem]">
+              <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
             </div>
-
-            {/* Agent Actions */}
-            <div className="flex gap-[0.5rem] mt-[0.75rem]">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleRunAgent}
-                disabled={agentRunning}
-                className="text-[0.75rem]"
-              >
-                {agentRunning ? (
-                  <Loader2 className="h-[0.75rem] w-[0.75rem] animate-spin mr-[0.25rem]" />
-                ) : (
-                  <ArrowRight className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
-                )}
-                Run Agent
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleApproveReject('approve')}
-                className="text-[0.75rem] text-green-600"
-              >
-                <Check className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
-                Approve
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleApproveReject('reject')}
-                className="text-[0.75rem] text-red-500"
-              >
-                Reject
-              </Button>
-            </div>
-
-            {/* Tabs */}
-            <Tabs defaultValue="checklist" className="mt-[1rem]">
-              <TabsList className="w-full">
-                <TabsTrigger value="checklist" className="flex-1 text-[0.75rem]">
-                  Checklist {task.checklist.length > 0 && `(${checklistProgress}%)`}
-                </TabsTrigger>
-                <TabsTrigger value="comments" className="flex-1 text-[0.75rem]">
-                  Reacties ({task.comments.length})
-                </TabsTrigger>
-                <TabsTrigger value="activity" className="flex-1 text-[0.75rem]">
-                  Activiteit
-                </TabsTrigger>
-                {task.agentTask && (
-                  <TabsTrigger
-                    value="agent"
-                    className="flex-1 text-[0.75rem]"
-                    onClick={() => {
-                      if (!agentActivity && task.agentTask) fetchAgentActivity(task.agentTask.id);
-                    }}
-                  >
-                    <Bot className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
-                    Agent
-                  </TabsTrigger>
-                )}
-              </TabsList>
-
-              {/* Checklist Tab */}
-              <TabsContent value="checklist">
-                <div className="flex flex-col gap-[0.5rem]">
-                  {task.checklist.length > 0 && (
-                    <div className="h-[0.375rem] bg-muted rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary transition-all"
-                        style={{ width: `${checklistProgress}%` }}
-                      />
-                    </div>
+          ) : (
+            <>
+              <SheetHeader className="space-y-[0.25rem]">
+                <div className="flex items-center gap-[0.5rem] flex-wrap">
+                  {task.taskNumber && (
+                    <Badge variant="outline" className="font-mono text-[0.6875rem]">
+                      {task.taskNumber}
+                    </Badge>
                   )}
+                  <Badge variant="outline" className={`text-[0.6875rem] ${PRIORITY_COLORS[task.priority]}`}>
+                    {task.priority === 'URGENT' ? 'Urgent'
+                      : task.priority === 'HIGH' ? 'Hoog'
+                      : task.priority === 'MEDIUM' ? 'Normaal'
+                      : 'Laag'}
+                  </Badge>
+                  <Badge variant="outline" className="text-[0.6875rem] text-muted-foreground">
+                    {task.column.name}
+                  </Badge>
+                </div>
+                <SheetTitle className="text-[1.125rem] leading-snug">{task.title}</SheetTitle>
+              </SheetHeader>
 
-                  {task.checklist.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => handleToggleCheckItem(item.id, item.completed)}
-                      className="flex items-center gap-[0.5rem] text-left p-[0.375rem] rounded hover:bg-accent cursor-pointer"
-                    >
-                      {item.completed ? (
-                        <Check className="h-[1rem] w-[1rem] text-primary shrink-0" />
-                      ) : (
-                        <Circle className="h-[1rem] w-[1rem] text-muted-foreground shrink-0" />
-                      )}
-                      <span
-                        className={`text-[0.8125rem] ${
-                          item.completed
-                            ? 'line-through text-muted-foreground'
-                            : ''
-                        }`}
-                      >
-                        {item.title}
-                      </span>
-                    </button>
-                  ))}
-
-                  <div className="flex gap-[0.5rem] mt-[0.25rem]">
-                    <Input
-                      placeholder="Nieuw checklist item..."
-                      value={newCheckItem}
-                      onChange={(e) => setNewCheckItem(e.target.value)}
-                      onKeyDown={(e) =>
-                        e.key === 'Enter' && handleAddCheckItem()
-                      }
-                      className="h-[2rem] text-[0.8125rem]"
-                    />
+              {/* Agent Actions */}
+              <div className="flex gap-[0.5rem] mt-[0.75rem] flex-wrap">
+                <Tooltip>
+                  <TooltipTrigger asChild>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={handleAddCheckItem}
-                      className="h-[2rem] px-[0.5rem]"
+                      onClick={handleRunAgent}
+                      disabled={agentRunning}
+                      className="text-[0.75rem]"
                     >
-                      <Plus className="h-[0.875rem] w-[0.875rem]" />
-                    </Button>
-                  </div>
-                </div>
-              </TabsContent>
-
-              {/* Comments Tab */}
-              <TabsContent value="comments">
-                <div className="flex flex-col gap-[0.75rem]">
-                  {/* Comment input */}
-                  <div className="flex gap-[0.5rem]">
-                    <Textarea
-                      placeholder="Schrijf een comment..."
-                      value={newComment}
-                      onChange={(e) => setNewComment(e.target.value)}
-                      className="min-h-[3rem] text-[0.8125rem]"
-                    />
-                    <Button
-                      size="icon"
-                      onClick={handleAddComment}
-                      disabled={submitting || !newComment.trim()}
-                      className="h-[3rem] w-[3rem] shrink-0"
-                    >
-                      {submitting ? (
-                        <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
+                      {agentRunning ? (
+                        <Loader2 className="h-[0.75rem] w-[0.75rem] animate-spin mr-[0.25rem]" />
                       ) : (
-                        <Send className="h-[1rem] w-[1rem]" />
+                        <Bot className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
                       )}
+                      Start Agent
                     </Button>
-                  </div>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="text-[0.75rem]">Een AI-assistent werkt automatisch aan deze taak</p>
+                  </TooltipContent>
+                </Tooltip>
 
-                  {/* Comment list */}
-                  {task.comments.map((comment) => (
-                    <div
-                      key={comment.id}
-                      className="rounded-[var(--radius)] border p-[0.75rem]"
+                {task.agentTask?.status === 'SUCCEEDED' && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleApproveReject('approve')}
+                      className="text-[0.75rem] text-green-600 border-green-200 hover:bg-green-50 dark:hover:bg-green-950"
                     >
-                      <div className="flex items-center gap-[0.5rem] mb-[0.25rem]">
-                        <span className="text-[0.8125rem] font-medium">
-                          {comment.author.name || 'Gebruiker'}
-                        </span>
-                        <span className="text-[0.6875rem] text-muted-foreground">
-                          {new Date(comment.createdAt).toLocaleString('nl-NL', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                      <p className="text-[0.8125rem]">{comment.content}</p>
-                    </div>
-                  ))}
-
-                  {task.comments.length === 0 && (
-                    <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
-                      Nog geen comments
-                    </p>
-                  )}
-                </div>
-              </TabsContent>
-
-              {/* Activity Tab */}
-              <TabsContent value="activity">
-                <div className="flex flex-col gap-[0.5rem]">
-                  {task.activities.map((activity) => (
-                    <div
-                      key={activity.id}
-                      className="flex items-start gap-[0.5rem] text-[0.75rem] py-[0.375rem]"
+                      <Check className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+                      Goedkeuren
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleApproveReject('reject')}
+                      className="text-[0.75rem] text-red-500 border-red-200 hover:bg-red-50 dark:hover:bg-red-950"
                     >
-                      <div className="h-[0.375rem] w-[0.375rem] rounded-full bg-muted-foreground mt-[0.375rem] shrink-0" />
-                      <div>
-                        <span className="font-medium">
-                          {activity.user?.name || 'Systeem'}
-                        </span>{' '}
-                        <span className="text-muted-foreground">
-                          {activity.action.toLowerCase().replace('_', ' ')}
-                        </span>
-                        {activity.field && (
-                          <span className="text-muted-foreground">
-                            {' '}
-                            {activity.field}
-                            {activity.oldValue && ` van "${activity.oldValue}"`}
-                            {activity.newValue && ` naar "${activity.newValue}"`}
-                          </span>
-                        )}
-                        <p className="text-[0.6875rem] text-muted-foreground">
-                          {new Date(activity.createdAt).toLocaleString('nl-NL', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                      <X className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+                      Afwijzen
+                    </Button>
+                  </>
+                )}
+              </div>
 
-                  {task.activities.length === 0 && (
-                    <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
-                      Nog geen activiteit
-                    </p>
+              {/* Tabs */}
+              <Tabs defaultValue="details" className="mt-[1rem]">
+                <TabsList className={`w-full grid ${task.agentTask ? 'grid-cols-5' : 'grid-cols-4'}`}>
+                  <TabsTrigger value="details" className="text-[0.6875rem]">Details</TabsTrigger>
+                  <TabsTrigger value="comments" className="text-[0.6875rem]">
+                    Opmerkingen
+                    {task.comments.length > 0 && (
+                      <span className="ml-[0.2rem] opacity-60">({task.comments.length})</span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="activity" className="text-[0.6875rem]">Activiteit</TabsTrigger>
+                  <TabsTrigger value="checklist" className="text-[0.6875rem]">
+                    Checklist
+                    {task.checklist.length > 0 && (
+                      <span className="ml-[0.2rem] opacity-60">({checklistProgress}%)</span>
+                    )}
+                  </TabsTrigger>
+                  {task.agentTask && (
+                    <TabsTrigger
+                      value="agent"
+                      className="text-[0.6875rem]"
+                      onClick={() => {
+                        if (!agentActivity && task.agentTask) fetchAgentActivity(task.agentTask.id);
+                      }}
+                    >
+                      <Bot className="h-[0.6875rem] w-[0.6875rem] mr-[0.2rem]" />
+                      Agent
+                    </TabsTrigger>
                   )}
-                </div>
-              </TabsContent>
+                </TabsList>
 
-              {/* Agent Activiteit Tab */}
-              {task.agentTask && (
-                <TabsContent value="agent">
-                  {agentActivityLoading ? (
-                    <div className="flex items-center justify-center py-[2rem]">
-                      <Loader2 className="h-[1.25rem] w-[1.25rem] animate-spin text-muted-foreground" />
-                    </div>
-                  ) : !agentActivity ? (
-                    <div className="flex flex-col items-center gap-[0.5rem] py-[2rem] text-center">
-                      <Bot className="h-[1.5rem] w-[1.5rem] text-muted-foreground/40" />
-                      <p className="text-[0.8125rem] text-muted-foreground">
-                        Klik op het Agent-tabblad om de activiteit te laden.
+                {/* Details Tab */}
+                <TabsContent value="details" className="mt-[0.75rem]">
+                  <div className="flex flex-col gap-[1rem]">
+                    {/* Title inline edit */}
+                    <div>
+                      <p className="text-[0.6875rem] font-medium text-muted-foreground mb-[0.25rem] uppercase tracking-wide">
+                        Titel
                       </p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-[1rem]">
-                      {/* Status header */}
-                      <div className="flex items-center justify-between rounded-[var(--radius)] border p-[0.75rem]">
-                        <div className="flex items-center gap-[0.5rem]">
-                          <Bot className="h-[1rem] w-[1rem] text-muted-foreground" />
-                          <span className="text-[0.8125rem] font-medium">
-                            {task.agentTask.label || 'Agent taak'}
-                          </span>
-                        </div>
-                        <Badge
-                          variant={
-                            task.agentTask.status === 'SUCCEEDED' ? 'default'
-                            : task.agentTask.status === 'RUNNING' ? 'secondary'
-                            : task.agentTask.status === 'FAILED' ? 'destructive'
-                            : 'outline'
-                          }
-                          className="text-[0.6875rem]"
+                      {editingTitle ? (
+                        <Input
+                          ref={titleInputRef}
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          onBlur={handleSaveTitle}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleSaveTitle();
+                            if (e.key === 'Escape') setEditingTitle(false);
+                          }}
+                          className="h-[2rem] text-[0.875rem]"
+                        />
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setEditTitle(task.title);
+                            setEditingTitle(true);
+                          }}
+                          className="w-full text-left text-[0.875rem] font-medium rounded-[var(--radius)] px-[0.5rem] py-[0.375rem] hover:bg-accent transition-colors"
                         >
-                          {task.agentTask.status === 'SUCCEEDED' ? 'Voltooid'
-                            : task.agentTask.status === 'RUNNING' ? 'Bezig...'
-                            : task.agentTask.status === 'FAILED' ? 'Mislukt'
-                            : task.agentTask.status === 'QUEUED' ? 'Wachtrij'
-                            : task.agentTask.status}
-                        </Badge>
-                      </div>
+                          {task.title}
+                        </button>
+                      )}
+                    </div>
 
-                      {/* Kosten */}
-                      {agentActivity.totalCostCents > 0 && (
-                        <div className="flex items-center gap-[0.375rem] text-[0.75rem] text-muted-foreground">
-                          <Coins className="h-[0.875rem] w-[0.875rem]" />
+                    {/* Description inline edit */}
+                    <div>
+                      <p className="text-[0.6875rem] font-medium text-muted-foreground mb-[0.25rem] uppercase tracking-wide">
+                        Omschrijving
+                      </p>
+                      {editingDescription ? (
+                        <Textarea
+                          ref={descInputRef}
+                          value={editDescription}
+                          onChange={(e) => setEditDescription(e.target.value)}
+                          onBlur={handleSaveDescription}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setEditingDescription(false);
+                          }}
+                          placeholder="Voeg een omschrijving toe..."
+                          className="min-h-[5rem] text-[0.8125rem] resize-none"
+                        />
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setEditDescription(task.description ?? '');
+                            setEditingDescription(true);
+                          }}
+                          className="w-full text-left text-[0.8125rem] rounded-[var(--radius)] px-[0.5rem] py-[0.375rem] hover:bg-accent transition-colors min-h-[2.5rem]"
+                        >
+                          {task.description ? (
+                            <span>{task.description}</span>
+                          ) : (
+                            <span className="text-muted-foreground italic">Klik om een omschrijving toe te voegen...</span>
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Priority inline select */}
+                    <div>
+                      <p className="text-[0.6875rem] font-medium text-muted-foreground mb-[0.25rem] uppercase tracking-wide">
+                        Prioriteit
+                      </p>
+                      <Select
+                        value={task.priority}
+                        onValueChange={(value) => handleUpdateField({ priority: value })}
+                      >
+                        <SelectTrigger className="h-[2rem] text-[0.8125rem]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="URGENT">Urgent</SelectItem>
+                          <SelectItem value="HIGH">Hoog</SelectItem>
+                          <SelectItem value="MEDIUM">Normaal</SelectItem>
+                          <SelectItem value="LOW">Laag</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Meta fields */}
+                    <div className="flex flex-col gap-[0.5rem]">
+                      {task.assignee && (
+                        <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
+                          <User className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">Toegewezen aan:</span>
+                          <span>{task.assignee.name ?? 'Onbekend'}</span>
+                        </div>
+                      )}
+                      {task.dueDate && (
+                        <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
+                          <Clock className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">Deadline:</span>
                           <span>
-                            Kosten: €{(agentActivity.totalCostCents / 100).toFixed(4)}
+                            {new Date(task.dueDate).toLocaleDateString('nl-NL', {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            })}
                           </span>
                         </div>
                       )}
-
-                      {/* Gebruikte documenten */}
-                      {agentActivity.knowledgeFiles.length > 0 && (
-                        <div>
-                          <div className="flex items-center gap-[0.375rem] mb-[0.375rem]">
-                            <BookOpen className="h-[0.75rem] w-[0.75rem] text-muted-foreground" />
-                            <p className="text-[0.75rem] font-medium text-muted-foreground">
-                              Gebruikte documenten
-                            </p>
-                          </div>
-                          <div className="flex flex-col gap-[0.25rem]">
-                            {agentActivity.knowledgeFiles.map(f => (
-                              <div
-                                key={f.id}
-                                className="flex items-center gap-[0.375rem] rounded-[var(--radius)] border px-[0.5rem] py-[0.375rem]"
-                              >
-                                <BookOpen className="h-[0.75rem] w-[0.75rem] text-muted-foreground shrink-0" />
-                                <span className="text-[0.8125rem] truncate">{f.name}</span>
-                                {f.category && (
-                                  <Badge variant="outline" className="text-[0.5625rem] ml-auto shrink-0">
-                                    {f.category}
-                                  </Badge>
-                                )}
-                              </div>
-                            ))}
-                          </div>
+                      {task.estimatedHours && (
+                        <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
+                          <Clock className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">Geschatte tijd:</span>
+                          <span>{task.estimatedHours} uur</span>
                         </div>
                       )}
-
-                      {/* Uitvoerlog */}
-                      {agentActivity.activities.length > 0 && (
-                        <div>
-                          <p className="text-[0.75rem] font-medium text-muted-foreground mb-[0.375rem]">
-                            Uitvoerlog
-                          </p>
-                          <div className="flex flex-col gap-[0.25rem]">
-                            {agentActivity.activities.map(a => (
-                              <div
-                                key={a.id}
-                                className="flex items-start gap-[0.375rem] text-[0.75rem] py-[0.25rem]"
-                              >
-                                <div className="h-[0.375rem] w-[0.375rem] rounded-full bg-muted-foreground mt-[0.375rem] shrink-0" />
-                                <div className="flex-1 min-w-0">
-                                  <span className="text-muted-foreground">
-                                    {a.action === 'task_start' ? 'Gestart'
-                                      : a.action === 'task_complete' ? 'Voltooid'
-                                      : a.action === 'task_fail' ? 'Mislukt'
-                                      : a.action === 'knowledge_query' ? 'Documenten opgezocht'
-                                      : a.action}
-                                  </span>
-                                  <p className="text-[0.6875rem] text-muted-foreground/70">
-                                    {new Date(a.createdAt).toLocaleString('nl-NL', {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                      day: 'numeric',
-                                      month: 'short',
-                                    })}
-                                  </p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {agentActivity.activities.length === 0 && agentActivity.knowledgeFiles.length === 0 && (
-                        <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
-                          Nog geen agent activiteit geregistreerd.
-                        </p>
-                      )}
+                      <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
+                        <ArrowRight className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                        <span className="text-muted-foreground">Status:</span>
+                        <span>{task.column.name}</span>
+                      </div>
                     </div>
-                  )}
+
+                    {/* Subtasks */}
+                    {task.subtasks.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-[0.375rem] mb-[0.5rem]">
+                          <ListTodo className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
+                          <p className="text-[0.6875rem] font-medium text-muted-foreground uppercase tracking-wide">
+                            Subtaken ({task.subtasks.length})
+                          </p>
+                        </div>
+                        <div className="flex flex-col gap-[0.25rem]">
+                          {task.subtasks.map((sub) => (
+                            <div
+                              key={sub.id}
+                              className="flex items-center gap-[0.5rem] text-[0.8125rem] rounded-[var(--radius)] border px-[0.5rem] py-[0.375rem]"
+                            >
+                              <Circle className="h-[0.75rem] w-[0.75rem] text-muted-foreground shrink-0" />
+                              <span className="truncate">{sub.title}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </TabsContent>
-              )}
-            </Tabs>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+
+                {/* Comments Tab */}
+                <TabsContent value="comments" className="mt-[0.75rem]">
+                  <div className="flex flex-col gap-[0.75rem]">
+                    <div className="flex gap-[0.5rem]">
+                      <Textarea
+                        placeholder="Schrijf een opmerking..."
+                        value={newComment}
+                        onChange={(e) => setNewComment(e.target.value)}
+                        className="min-h-[3rem] text-[0.8125rem]"
+                      />
+                      <Button
+                        size="icon"
+                        onClick={handleAddComment}
+                        disabled={submitting || !newComment.trim()}
+                        className="h-[3rem] w-[3rem] shrink-0"
+                      >
+                        {submitting ? (
+                          <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
+                        ) : (
+                          <Send className="h-[1rem] w-[1rem]" />
+                        )}
+                      </Button>
+                    </div>
+
+                    {task.comments.map((comment) => (
+                      <div
+                        key={comment.id}
+                        className="rounded-[var(--radius)] border p-[0.75rem]"
+                      >
+                        <div className="flex items-center gap-[0.5rem] mb-[0.25rem]">
+                          <span className="text-[0.8125rem] font-medium">
+                            {comment.author.name || 'Gebruiker'}
+                          </span>
+                          <span className="text-[0.6875rem] text-muted-foreground">
+                            {new Date(comment.createdAt).toLocaleString('nl-NL', {
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-[0.8125rem]">{comment.content}</p>
+                      </div>
+                    ))}
+
+                    {task.comments.length === 0 && (
+                      <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
+                        Nog geen opmerkingen. Schrijf de eerste!
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+
+                {/* Activity Tab */}
+                <TabsContent value="activity" className="mt-[0.75rem]">
+                  <div className="flex flex-col gap-[0.5rem]">
+                    {task.activities.map((activity) => (
+                      <div
+                        key={activity.id}
+                        className="flex items-start gap-[0.5rem] text-[0.75rem] py-[0.375rem]"
+                      >
+                        <div className="h-[0.375rem] w-[0.375rem] rounded-full bg-muted-foreground mt-[0.375rem] shrink-0" />
+                        <div>
+                          <span className="font-medium">
+                            {activity.user?.name || 'Systeem'}
+                          </span>{' '}
+                          <span className="text-muted-foreground">
+                            {activity.action === 'PRIORITY_CHANGED' ? 'prioriteit gewijzigd'
+                              : activity.action === 'MOVED' ? 'taak verplaatst'
+                              : activity.action === 'ASSIGNED' ? 'toegewezen'
+                              : activity.action.toLowerCase().replace(/_/g, ' ')}
+                          </span>
+                          {activity.field && (
+                            <span className="text-muted-foreground">
+                              {activity.oldValue && ` van "${activity.oldValue}"`}
+                              {activity.newValue && ` naar "${activity.newValue}"`}
+                            </span>
+                          )}
+                          <p className="text-[0.6875rem] text-muted-foreground">
+                            {new Date(activity.createdAt).toLocaleString('nl-NL', {
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+
+                    {task.activities.length === 0 && (
+                      <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
+                        Nog geen activiteit geregistreerd.
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+
+                {/* Checklist Tab */}
+                <TabsContent value="checklist" className="mt-[0.75rem]">
+                  <div className="flex flex-col gap-[0.5rem]">
+                    {task.checklist.length > 0 && (
+                      <div className="h-[0.375rem] bg-muted rounded-full overflow-hidden mb-[0.25rem]">
+                        <div
+                          className="h-full bg-primary transition-all"
+                          style={{ width: `${checklistProgress}%` }}
+                        />
+                      </div>
+                    )}
+
+                    {task.checklist.map((item) => (
+                      <div key={item.id} className="group flex items-center gap-[0.25rem]">
+                        <button
+                          onClick={() => handleToggleCheckItem(item.id, item.completed)}
+                          className="flex items-center gap-[0.5rem] flex-1 text-left p-[0.375rem] rounded hover:bg-accent cursor-pointer"
+                        >
+                          {item.completed ? (
+                            <Check className="h-[1rem] w-[1rem] text-primary shrink-0" />
+                          ) : (
+                            <Circle className="h-[1rem] w-[1rem] text-muted-foreground shrink-0" />
+                          )}
+                          <span
+                            className={`text-[0.8125rem] ${
+                              item.completed ? 'line-through text-muted-foreground' : ''
+                            }`}
+                          >
+                            {item.title}
+                          </span>
+                        </button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => handleDeleteCheckItem(item.id)}
+                          className="h-[1.5rem] w-[1.5rem] opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                        >
+                          <X className="h-[0.75rem] w-[0.75rem]" />
+                        </Button>
+                      </div>
+                    ))}
+
+                    <div className="flex gap-[0.5rem] mt-[0.25rem]">
+                      <Input
+                        placeholder="Nieuw item toevoegen..."
+                        value={newCheckItem}
+                        onChange={(e) => setNewCheckItem(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleAddCheckItem()}
+                        className="h-[2rem] text-[0.8125rem]"
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleAddCheckItem}
+                        className="h-[2rem] px-[0.5rem]"
+                        disabled={!newCheckItem.trim()}
+                      >
+                        <Plus className="h-[0.875rem] w-[0.875rem]" />
+                      </Button>
+                    </div>
+
+                    {task.checklist.length === 0 && (
+                      <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
+                        Nog geen items. Voeg je eerste item toe!
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+
+                {/* Agent Activiteit Tab */}
+                {task.agentTask && (
+                  <TabsContent value="agent" className="mt-[0.75rem]">
+                    {agentActivityLoading ? (
+                      <div className="flex items-center justify-center py-[2rem]">
+                        <Loader2 className="h-[1.25rem] w-[1.25rem] animate-spin text-muted-foreground" />
+                      </div>
+                    ) : !agentActivity ? (
+                      <div className="flex flex-col items-center gap-[0.5rem] py-[2rem] text-center">
+                        <Bot className="h-[1.5rem] w-[1.5rem] text-muted-foreground/40" />
+                        <p className="text-[0.8125rem] text-muted-foreground">
+                          Klik op het Agent-tabblad om de activiteit te laden.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-[1rem]">
+                        {/* Status header */}
+                        <div className="flex items-center justify-between rounded-[var(--radius)] border p-[0.75rem]">
+                          <div className="flex items-center gap-[0.5rem]">
+                            <Bot className="h-[1rem] w-[1rem] text-muted-foreground" />
+                            <span className="text-[0.8125rem] font-medium">
+                              {task.agentTask.label || 'Agent taak'}
+                            </span>
+                          </div>
+                          <Badge
+                            variant={
+                              task.agentTask.status === 'SUCCEEDED' ? 'default'
+                              : task.agentTask.status === 'RUNNING' ? 'secondary'
+                              : task.agentTask.status === 'FAILED' ? 'destructive'
+                              : 'outline'
+                            }
+                            className="text-[0.6875rem]"
+                          >
+                            {task.agentTask.status === 'SUCCEEDED' ? 'Voltooid'
+                              : task.agentTask.status === 'RUNNING' ? 'Bezig...'
+                              : task.agentTask.status === 'FAILED' ? 'Mislukt'
+                              : task.agentTask.status === 'QUEUED' ? 'In wachtrij'
+                              : task.agentTask.status}
+                          </Badge>
+                        </div>
+
+                        {agentActivity.totalCostCents > 0 && (
+                          <div className="flex items-center gap-[0.375rem] text-[0.75rem] text-muted-foreground">
+                            <Coins className="h-[0.875rem] w-[0.875rem]" />
+                            <span>Kosten: €{(agentActivity.totalCostCents / 100).toFixed(4)}</span>
+                          </div>
+                        )}
+
+                        {agentActivity.knowledgeFiles.length > 0 && (
+                          <div>
+                            <div className="flex items-center gap-[0.375rem] mb-[0.375rem]">
+                              <BookOpen className="h-[0.75rem] w-[0.75rem] text-muted-foreground" />
+                              <p className="text-[0.75rem] font-medium text-muted-foreground">
+                                Gebruikte documenten
+                              </p>
+                            </div>
+                            <div className="flex flex-col gap-[0.25rem]">
+                              {agentActivity.knowledgeFiles.map((f) => (
+                                <div
+                                  key={f.id}
+                                  className="flex items-center gap-[0.375rem] rounded-[var(--radius)] border px-[0.5rem] py-[0.375rem]"
+                                >
+                                  <BookOpen className="h-[0.75rem] w-[0.75rem] text-muted-foreground shrink-0" />
+                                  <span className="text-[0.8125rem] truncate">{f.name}</span>
+                                  {f.category && (
+                                    <Badge variant="outline" className="text-[0.5625rem] ml-auto shrink-0">
+                                      {f.category}
+                                    </Badge>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {agentActivity.activities.length > 0 && (
+                          <div>
+                            <p className="text-[0.75rem] font-medium text-muted-foreground mb-[0.375rem]">
+                              Uitvoerlog
+                            </p>
+                            <div className="flex flex-col gap-[0.25rem]">
+                              {agentActivity.activities.map((a) => (
+                                <div
+                                  key={a.id}
+                                  className="flex items-start gap-[0.375rem] text-[0.75rem] py-[0.25rem]"
+                                >
+                                  <div className="h-[0.375rem] w-[0.375rem] rounded-full bg-muted-foreground mt-[0.375rem] shrink-0" />
+                                  <div className="flex-1 min-w-0">
+                                    <span className="text-muted-foreground">
+                                      {a.action === 'task_start' ? 'Gestart'
+                                        : a.action === 'task_complete' ? 'Voltooid'
+                                        : a.action === 'task_fail' ? 'Mislukt'
+                                        : a.action === 'knowledge_query' ? 'Documenten opgezocht'
+                                        : a.action}
+                                    </span>
+                                    <p className="text-[0.6875rem] text-muted-foreground/70">
+                                      {new Date(a.createdAt).toLocaleString('nl-NL', {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                        day: 'numeric',
+                                        month: 'short',
+                                      })}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {agentActivity.activities.length === 0 && agentActivity.knowledgeFiles.length === 0 && (
+                          <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
+                            Nog geen agent activiteit geregistreerd.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </TabsContent>
+                )}
+              </Tabs>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+    </TooltipProvider>
   );
 }
