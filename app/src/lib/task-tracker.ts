@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { createNotification } from '@/lib/notifications';
+import { createAgentKanbanTask, moveAgentKanbanTask } from '@/lib/agent-kanban-sync';
 
 /**
  * Task lifecycle tracker for agent executions.
@@ -33,9 +34,25 @@ export async function createTask(params: {
   requesterId: string;
   chatSessionId?: string;
   kanbanTaskId?: string;
+  goalId?: string;
   label?: string;
   input?: string;
 }): Promise<string> {
+  // Auto-create a KanbanTask on the AI Agenten board so the user can see
+  // agent work appear on the Kanban board in real-time.
+  let kanbanTaskId = params.kanbanTaskId || null;
+  if (!kanbanTaskId) {
+    try {
+      kanbanTaskId = await createAgentKanbanTask({
+        title: params.label || params.task.slice(0, 100),
+        agentId: params.agentId,
+        description: params.input?.slice(0, 500),
+      });
+    } catch {
+      // Non-critical — don't block task creation if kanban sync fails
+    }
+  }
+
   const record = await prisma.agentTask.create({
     data: {
       task: params.task,
@@ -43,7 +60,8 @@ export async function createTask(params: {
       agentId: params.agentId,
       requesterId: params.requesterId,
       chatSessionId: params.chatSessionId || null,
-      kanbanTaskId: params.kanbanTaskId || null,
+      kanbanTaskId,
+      goalId: params.goalId || null,
       input: params.input || null,
       status: 'QUEUED',
       progress: 0,
@@ -53,10 +71,18 @@ export async function createTask(params: {
 }
 
 export async function startTask(taskId: string): Promise<void> {
-  await prisma.agentTask.update({
+  const task = await prisma.agentTask.update({
     where: { id: taskId },
     data: { status: 'RUNNING', startedAt: new Date(), progress: 0 },
   });
+
+  if (task.kanbanTaskId) {
+    await moveAgentKanbanTask(task.kanbanTaskId, 'Bezig').catch(() => {});
+  }
+
+  await prisma.agentActivityLog.create({
+    data: { agentId: task.agentId, agentTaskId: taskId, action: 'task_start' },
+  }).catch(() => {});
 }
 
 export async function updateProgress(
@@ -88,7 +114,15 @@ export async function completeTask(
     include: { agent: { select: { name: true } } },
   });
 
+  if (task.kanbanTaskId) {
+    await moveAgentKanbanTask(task.kanbanTaskId, 'Klaar').catch(() => {});
+  }
+
   const link = await resolveNotificationLink(task.kanbanTaskId);
+
+  await prisma.agentActivityLog.create({
+    data: { agentId: task.agentId, agentTaskId: taskId, action: 'task_complete' },
+  }).catch(() => {});
 
   await createNotification({
     type: 'TASK_COMPLETED',
@@ -113,7 +147,15 @@ export async function failTask(
     include: { agent: { select: { name: true } } },
   });
 
+  if (task.kanbanTaskId) {
+    await moveAgentKanbanTask(task.kanbanTaskId, 'Mislukt').catch(() => {});
+  }
+
   const link = await resolveNotificationLink(task.kanbanTaskId);
+
+  await prisma.agentActivityLog.create({
+    data: { agentId: task.agentId, agentTaskId: taskId, action: 'task_fail', details: JSON.stringify({ error: error.slice(0, 200) }) },
+  }).catch(() => {});
 
   await createNotification({
     type: 'TASK_FAILED',
@@ -132,6 +174,28 @@ export async function cancelTask(taskId: string): Promise<void> {
       completedAt: new Date(),
     },
   });
+}
+
+/**
+ * Log that an agent queried knowledge docs for a task.
+ * Called by knowledge-query.ts after a successful query.
+ */
+export async function logKnowledgeQuery(params: {
+  agentId: string;
+  agentTaskId?: string;
+  fileIds: string[];
+  query: string;
+}): Promise<void> {
+  if (params.fileIds.length === 0) return;
+  await prisma.agentActivityLog.create({
+    data: {
+      agentId: params.agentId,
+      agentTaskId: params.agentTaskId || null,
+      action: 'knowledge_query',
+      entityType: 'knowledge_file',
+      details: JSON.stringify({ fileIds: params.fileIds, query: params.query.slice(0, 200), count: params.fileIds.length }),
+    },
+  }).catch(() => {});
 }
 
 export async function getTask(taskId: string) {

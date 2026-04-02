@@ -218,6 +218,13 @@ else
   exit 1
 fi
 
+log "Starting cocreatie-daemon via PM2"
+if pm2 start ecosystem.config.js --only cocreatie-daemon >> "$LOG_FILE" 2>&1; then
+  ok "cocreatie-daemon gestart via PM2"
+else
+  warn "cocreatie-daemon start gefaald (niet kritiek)"
+fi
+
 pm2 save >> "$LOG_FILE" 2>&1
 log "PM2 config saved"
 

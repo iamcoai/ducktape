@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Bot, CheckSquare, MessageSquare, Coins, Plus, ArrowRight, Loader2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Bot, CheckSquare, MessageSquare, Coins, Plus, ArrowRight, Loader2, ShieldCheck, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +29,82 @@ const statusColors = {
   RUNNING: 'bg-blue-500 animate-pulse',
   ERROR: 'bg-red-500',
 };
+
+/* ---------- Paperclip Stats Banner ---------- */
+
+interface PaperclipStats {
+  available: boolean;
+  runningAgents: number;
+  pendingApprovals: number;
+  totalAgents: number;
+}
+
+function PaperclipStatsBanner() {
+  const { data } = useQuery<PaperclipStats>({
+    queryKey: ['paperclip-stats-dashboard'],
+    queryFn: async () => {
+      const res = await fetch('/api/paperclip/stats');
+      if (!res.ok) return { available: false, runningAgents: 0, pendingApprovals: 0, totalAgents: 0 };
+      return res.json();
+    },
+    refetchInterval: 30_000,
+    staleTime: 15_000,
+  });
+
+  if (!data?.available) return null;
+
+  return (
+    <div className="flex flex-wrap gap-[0.75rem]">
+      {/* Running agents */}
+      <Link
+        href="/agents"
+        className="flex items-center gap-[0.625rem] rounded-[var(--radius)] border bg-card px-[0.875rem] py-[0.625rem] hover:bg-accent/50 transition-colors"
+      >
+        <Zap className={`h-[1rem] w-[1rem] ${data.runningAgents > 0 ? 'text-blue-500' : 'text-muted-foreground'}`} />
+        <div>
+          <p className="text-[0.8125rem] font-semibold">{data.runningAgents}</p>
+          <p className="text-[0.6875rem] text-muted-foreground">agent{data.runningAgents !== 1 ? 's' : ''} bezig</p>
+        </div>
+        {data.runningAgents > 0 && (
+          <span className="h-[0.5rem] w-[0.5rem] rounded-full bg-blue-500 animate-pulse ml-[0.125rem]" />
+        )}
+      </Link>
+
+      {/* Pending approvals */}
+      <Link
+        href="/approvals"
+        className="flex items-center gap-[0.625rem] rounded-[var(--radius)] border bg-card px-[0.875rem] py-[0.625rem] hover:bg-accent/50 transition-colors"
+      >
+        <ShieldCheck className={`h-[1rem] w-[1rem] ${data.pendingApprovals > 0 ? 'text-amber-500' : 'text-muted-foreground'}`} />
+        <div>
+          <p className="text-[0.8125rem] font-semibold">{data.pendingApprovals}</p>
+          <p className="text-[0.6875rem] text-muted-foreground">
+            {data.pendingApprovals === 1 ? 'goedkeuring wacht' : 'goedkeuringen wachten'}
+          </p>
+        </div>
+        {data.pendingApprovals > 0 && (
+          <Badge variant="destructive" className="text-[0.5625rem] h-[1.125rem] px-[0.375rem]">
+            {data.pendingApprovals}
+          </Badge>
+        )}
+      </Link>
+
+      {/* Total orchestration agents */}
+      <Link
+        href="/agents"
+        className="flex items-center gap-[0.625rem] rounded-[var(--radius)] border bg-card px-[0.875rem] py-[0.625rem] hover:bg-accent/50 transition-colors"
+      >
+        <Bot className="h-[1rem] w-[1rem] text-muted-foreground" />
+        <div>
+          <p className="text-[0.8125rem] font-semibold">{data.totalAgents}</p>
+          <p className="text-[0.6875rem] text-muted-foreground">orchestratie agents</p>
+        </div>
+      </Link>
+    </div>
+  );
+}
+
+/* ---------- Main Dashboard ---------- */
 
 export function DashboardContent() {
   const [agents, setAgents] = useState<AgentData[]>([]);
@@ -58,7 +135,7 @@ export function DashboardContent() {
       flatten(agentsRes);
       setAgents(flatAgents);
       setTasks(tasksRes);
-      setChatCount(Array.isArray(chatsRes) ? chatsRes.length : 0);
+      setChatCount(chatsRes?.sessions?.length ?? (Array.isArray(chatsRes) ? chatsRes.length : 0));
       setTokenUsage({
         total: analyticsRes?.summary?.totalTokens || 0,
         cost: analyticsRes?.summary?.totalCost || 0,
@@ -81,10 +158,10 @@ export function DashboardContent() {
   const formatTokens = (n: number) => n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(0)}K` : String(n);
 
   const metrics = [
-    { label: 'Active Agents', value: String(agents.length), change: `${runningAgents} running`, icon: Bot, color: 'text-blue-500' },
-    { label: 'Agent Tasks', value: String(tasks.length), change: `${openTasks} open`, icon: CheckSquare, color: 'text-orange-500' },
-    { label: 'Chat Sessions', value: String(chatCount), change: 'total sessions', icon: MessageSquare, color: 'text-green-500' },
-    { label: 'Token Usage', value: formatTokens(tokenUsage.total), change: `$${tokenUsage.cost.toFixed(2)} totaal`, icon: Coins, color: 'text-purple-500' },
+    { label: 'Actieve Agents', value: String(agents.length), change: `${runningAgents} bezig`, icon: Bot, color: 'text-blue-500' },
+    { label: 'Agent Taken', value: String(tasks.length), change: `${openTasks} open`, icon: CheckSquare, color: 'text-orange-500' },
+    { label: 'Chat Sessies', value: String(chatCount), change: 'totaal', icon: MessageSquare, color: 'text-green-500' },
+    { label: 'Token Gebruik', value: formatTokens(tokenUsage.total), change: `$${tokenUsage.cost.toFixed(2)} totaal`, icon: Coins, color: 'text-purple-500' },
   ];
 
   if (loading) {
@@ -137,6 +214,9 @@ export function DashboardContent() {
         ))}
       </div>
 
+      {/* Paperclip Orchestration Banner */}
+      <PaperclipStatsBanner />
+
       {/* Agent Status + Recent Tasks */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[1.5rem]">
         {/* Agent Status */}
@@ -145,7 +225,7 @@ export function DashboardContent() {
             <CardTitle className="text-[1rem]">Agent Status</CardTitle>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/agents">
-                View all <ArrowRight className="h-[0.875rem] w-[0.875rem] ml-[0.25rem]" />
+                Alle agents <ArrowRight className="h-[0.875rem] w-[0.875rem] ml-[0.25rem]" />
               </Link>
             </Button>
           </CardHeader>
@@ -183,15 +263,15 @@ export function DashboardContent() {
           </CardContent>
         </Card>
 
-        {/* Recent Agent Tasks */}
+        {/* Agent Activiteit */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-[1rem]">Recent Agent Tasks</CardTitle>
+            <CardTitle className="text-[1rem]">Agent Activiteit</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-[0.75rem]">
               {tasks.length === 0 && (
-                <p className="text-[0.875rem] text-muted-foreground">Geen agent taken uitgevoerd</p>
+                <p className="text-[0.875rem] text-muted-foreground">Nog geen agent taken uitgevoerd</p>
               )}
               {tasks.slice(0, 5).map((task) => (
                 <div
@@ -214,7 +294,11 @@ export function DashboardContent() {
                       {task.agent.name}: {task.label || task.task.slice(0, 60)}
                     </p>
                     <p className="text-[0.75rem] text-muted-foreground">
-                      {task.status.toLowerCase()} — {new Date(task.createdAt).toLocaleString('nl-NL', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
+                      {task.status === 'SUCCEEDED' ? 'Voltooid'
+                        : task.status === 'RUNNING' ? 'Bezig...'
+                        : task.status === 'FAILED' ? 'Mislukt'
+                        : task.status === 'QUEUED' ? 'Wachtrij'
+                        : task.status.toLowerCase()} — {new Date(task.createdAt).toLocaleString('nl-NL', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
                     </p>
                   </div>
                 </div>

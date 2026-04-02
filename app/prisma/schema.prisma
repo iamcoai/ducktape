@@ -83,44 +83,90 @@ model Message {
 }
 
 model Agent {
-  id           String   @id @default(cuid())
-  name         String
-  description  String?
-  systemPrompt String
-  model        String   @default("openai/gpt-4o")
-  tools        String?
-  parentId     String?
-  parent       Agent?   @relation("AgentHierarchy", fields: [parentId], references: [id])
-  children     Agent[]  @relation("AgentHierarchy")
-  status       String   @default("IDLE")
-  maxTokens    Int      @default(4096)
-  temperature  Float    @default(0.7)
-  userId       String
-  user         User     @relation(fields: [userId], references: [id])
-  agentTasks   AgentTask[]
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  name                String
+  description         String?
+  systemPrompt        String
+  model               String   @default("openai/gpt-4o")
+  tools               String?
+  parentId            String?
+  parent              Agent?   @relation("AgentHierarchy", fields: [parentId], references: [id])
+  children            Agent[]  @relation("AgentHierarchy")
+  status              String   @default("IDLE")
+  maxTokens           Int      @default(4096)
+  temperature         Float    @default(0.7)
+  userId              String
+  user                User     @relation(fields: [userId], references: [id])
+  agentTasks          AgentTask[]
+  // Paperclip orchestration fields
+  role                String   @default("general")  // ceo | manager | general
+  title               String?
+  icon                String?
+  capabilities        String?
+  reportsTo           String?
+  reportsToAgent      Agent?   @relation("AgentReportsTo", fields: [reportsTo], references: [id])
+  directReports       Agent[]  @relation("AgentReportsTo")
+  adapterType         String   @default("process")  // process | claude_local | codex_local | openrouter
+  adapterConfig       String?  // JSON: adapter-specific settings
+  budgetMonthlyCents  Int      @default(0)
+  spentMonthlyCents   Int      @default(0)
+  heartbeatIntervalSec Int     @default(3600)
+  heartbeatEnabled    Boolean  @default(true)
+  lastHeartbeatAt     DateTime?
+  pauseReason         String?
+  pausedAt            DateTime?
+  // Paperclip relations
+  ownedGoals          Goal[]         @relation("GoalOwner")
+  requestedApprovals  Approval[]     @relation("ApprovalRequester")
+  costEvents          CostEvent[]
+  activityLogs        AgentActivityLog[]
+  routines            Routine[]
+  heartbeatRuns       HeartbeatRun[]
+  wakeupRequests      WakeupRequest[]
+  budgetPolicies      BudgetPolicy[]
+  approvalComments    ApprovalComment[]
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }
 
 model AgentTask {
-  id            String    @id @default(cuid())
-  task          String
-  label         String?
-  status        String    @default("QUEUED") // QUEUED | RUNNING | SUCCEEDED | FAILED | CANCELLED
-  agentId       String
-  agent         Agent     @relation(fields: [agentId], references: [id])
-  requesterId   String
-  requester     User      @relation("TaskRequester", fields: [requesterId], references: [id])
-  chatSessionId String?
-  kanbanTaskId  String?
-  input         String?
-  output        String?
-  error         String?
-  progress      Int       @default(0) // 0-100
-  startedAt     DateTime?
-  completedAt   DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                  String        @id @default(cuid())
+  task                String
+  label               String?
+  status              String        @default("QUEUED") // QUEUED | RUNNING | SUCCEEDED | FAILED | CANCELLED
+  agentId             String
+  agent               Agent         @relation(fields: [agentId], references: [id])
+  requesterId         String
+  requester           User          @relation("TaskRequester", fields: [requesterId], references: [id])
+  chatSessionId       String?
+  kanbanTaskId        String?
+  input               String?
+  output              String?
+  error               String?
+  progress            Int           @default(0) // 0-100
+  startedAt           DateTime?
+  completedAt         DateTime?
+  // Paperclip orchestration fields
+  identifier          String?       // e.g. TASK-001 style numbering
+  goalId              String?
+  goal                Goal?         @relation("TaskGoal", fields: [goalId], references: [id])
+  billingCode         String?
+  originKind          String        @default("manual") // manual | routine | heartbeat | chat
+  requestDepth        Int           @default(0)
+  checkoutRunId       String?
+  checkoutRun         HeartbeatRun? @relation("TaskCheckout", fields: [checkoutRunId], references: [id])
+  executionLockedAt   DateTime?
+  executionAgentKey   String?
+  activityLogs        AgentActivityLog[]
+  costEvents          CostEvent[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([goalId])
+  @@index([originKind])
+  @@index([checkoutRunId])
+  @@index([kanbanTaskId])
+  @@index([status])
 }
 
 model KanbanBoard {
@@ -426,4 +472,213 @@ model ChecklistItem {
   task      KanbanTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+}
+
+// Paperclip orchestration models
+
+model Goal {
+  id           String      @id @default(cuid())
+  title        String
+  description  String?
+  level        String      @default("TASK") // COMPANY | DEPARTMENT | TEAM | AGENT | TASK
+  status       String      @default("planned") // planned | active | completed | cancelled
+  parentId     String?
+  parent       Goal?       @relation("GoalTree", fields: [parentId], references: [id])
+  children     Goal[]      @relation("GoalTree")
+  ownerAgentId String?
+  ownerAgent   Agent?      @relation("GoalOwner", fields: [ownerAgentId], references: [id])
+  agentTasks   AgentTask[] @relation("TaskGoal")
+  routines     Routine[]   @relation("RoutineGoal")
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([ownerAgentId])
+  @@index([parentId])
+}
+
+model Approval {
+  id                  String            @id @default(cuid())
+  type                String            // AGENT_HIRE | BUDGET_INCREASE | ACTION_GATE | etc.
+  requestedByAgentId  String?
+  requestedByAgent    Agent?            @relation("ApprovalRequester", fields: [requestedByAgentId], references: [id])
+  status              String            @default("PENDING") // PENDING | APPROVED | REJECTED
+  payload             String            @default("{}") // JSON string
+  decisionNote        String?
+  decidedByUserId     String?
+  decidedAt           DateTime?
+  comments            ApprovalComment[]
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([status])
+  @@index([requestedByAgentId])
+}
+
+model CostEvent {
+  id           String    @id @default(cuid())
+  agentId      String
+  agent        Agent     @relation(fields: [agentId], references: [id])
+  agentTaskId  String?
+  agentTask    AgentTask? @relation(fields: [agentTaskId], references: [id])
+  provider     String
+  model        String
+  inputTokens  Int       @default(0)
+  outputTokens Int       @default(0)
+  costCents    Int
+  occurredAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+
+  @@index([agentId, occurredAt])
+  @@index([agentTaskId])
+  @@index([provider, occurredAt])
+}
+
+model Routine {
+  id                  String           @id @default(cuid())
+  title               String
+  description         String?
+  assigneeAgentId     String
+  assigneeAgent       Agent            @relation(fields: [assigneeAgentId], references: [id])
+  goalId              String?
+  goal                Goal?            @relation("RoutineGoal", fields: [goalId], references: [id])
+  priority            String           @default("medium") // critical | high | medium | low
+  cronExpression      String?          // shortcut — used if no RoutineTrigger
+  concurrencyPolicy   String           @default("coalesce_if_active")
+  catchUpPolicy       String           @default("skip_missed")
+  status              String           @default("active") // active | paused | archived
+  lastTriggeredAt     DateTime?
+  lastEnqueuedAt      DateTime?
+  triggers            RoutineTrigger[]
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@index([assigneeAgentId])
+  @@index([status])
+  @@index([goalId])
+}
+
+model RoutineTrigger {
+  id             String    @id @default(cuid())
+  routineId      String
+  routine        Routine   @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  kind           String    @default("cron") // cron | webhook | manual
+  label          String?
+  enabled        Boolean   @default(true)
+  cronExpression String?
+  timezone       String    @default("UTC")
+  nextRunAt      DateTime?
+  lastFiredAt    DateTime?
+  lastResult     String?   // success | failure | skipped
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([routineId])
+  @@index([nextRunAt])
+}
+
+model HeartbeatRun {
+  id               String     @id @default(cuid())
+  agentId          String
+  agent            Agent      @relation(fields: [agentId], references: [id])
+  invocationSource String     @default("on_demand") // on_demand | assignment | routine | wakeup | manual
+  triggerDetail    String?
+  status           String     @default("queued") // queued | running | done | failed | cancelled
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  error            String?
+  errorCode        String?
+  exitCode         Int?
+  sessionIdBefore  String?
+  sessionIdAfter   String?
+  promptTokens     Int        @default(0)
+  completionTokens Int        @default(0)
+  costCents        Int        @default(0)
+  wakeupRequestId  String?
+  wakeupRequest    WakeupRequest? @relation(fields: [wakeupRequestId], references: [id])
+  retryOfRunId     String?
+  retryOfRun       HeartbeatRun?  @relation("HeartbeatRetry", fields: [retryOfRunId], references: [id])
+  retries          HeartbeatRun[] @relation("HeartbeatRetry")
+  checkedOutTasks  AgentTask[]    @relation("TaskCheckout")
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([agentId, startedAt])
+  @@index([status])
+  @@index([wakeupRequestId])
+}
+
+model WakeupRequest {
+  id                   String         @id @default(cuid())
+  agentId              String
+  agent                Agent          @relation(fields: [agentId], references: [id])
+  source               String         // assignment | comment_mention | routine | manual
+  triggerDetail        String?
+  reason               String?
+  payload              String?        // JSON
+  status               String         @default("queued") // queued | claimed | done | failed
+  coalescedCount       Int            @default(0)
+  requestedByActorType String?        // user | agent | system
+  requestedByActorId   String?
+  idempotencyKey       String?
+  requestedAt          DateTime       @default(now())
+  claimedAt            DateTime?
+  finishedAt           DateTime?
+  error                String?
+  heartbeatRuns        HeartbeatRun[]
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  @@index([agentId, status])
+  @@index([requestedAt])
+  @@index([idempotencyKey])
+}
+
+model BudgetPolicy {
+  id             String   @id @default(cuid())
+  agentId        String
+  agent          Agent    @relation(fields: [agentId], references: [id])
+  windowKind     String   @default("monthly") // monthly | quarterly | yearly
+  amountCents    Int      @default(0)
+  warnPercent    Int      @default(80)
+  hardStop       Boolean  @default(true)
+  notifyEnabled  Boolean  @default(true)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([agentId, isActive])
+  @@unique([agentId, windowKind])
+}
+
+model ApprovalComment {
+  id             String    @id @default(cuid())
+  approvalId     String
+  approval       Approval  @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+  authorAgentId  String?
+  authorAgent    Agent?    @relation(fields: [authorAgentId], references: [id])
+  authorUserId   String?
+  body           String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([approvalId])
+  @@index([authorAgentId])
+}
+
+model AgentActivityLog {
+  id           String    @id @default(cuid())
+  agentId      String
+  agent        Agent     @relation(fields: [agentId], references: [id])
+  agentTaskId  String?
+  agentTask    AgentTask? @relation(fields: [agentTaskId], references: [id])
+  action       String    // task_start | task_complete | task_fail | knowledge_query | tool_call
+  entityType   String?   // knowledge_file | kanban_task | chat_session
+  entityId     String?
+  details      String?   // JSON: e.g. {"fileIds": [...], "query": "...", "count": 3}
+  createdAt    DateTime  @default(now())
+
+  @@index([agentId, createdAt])
+  @@index([agentTaskId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }

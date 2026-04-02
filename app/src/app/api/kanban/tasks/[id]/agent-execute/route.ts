@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { createTask, startTask, completeTask, failTask } from '@/lib/task-tracker';
 import { getModelForUser } from '@/lib/provider-routing';
 import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
+import { processDocument } from '@/lib/knowledge-processor';
 import { streamText } from 'ai';
 
 export async function POST(
@@ -57,20 +58,17 @@ export async function POST(
   });
 
   try {
-    // Build prompt with knowledge
-    const agentTools = agent.tools ? JSON.parse(agent.tools) : {};
-    const hasKnowledge = agentTools.knowledgeIds?.length > 0 || agentTools.knowledgeMode === 'auto';
+    // Always query knowledge base — inject top 5 relevant docs into system prompt
+    const knowledgeResults = await queryKnowledgeForAgent(agent.id, kanbanTask.title, {
+      limit: 5,
+      userId: session.user.id,
+    });
     let systemPrompt = agent.systemPrompt;
-
-    if (hasKnowledge) {
-      const results = await queryKnowledgeForAgent(agent.id, kanbanTask.title, {
-        limit: 5,
-        userId: session.user.id,
-      });
-      if (results.length > 0) {
-        const ctx = results.map(r => `--- ${r.source} ---\n${r.content}\n--- End ---`).join('\n\n');
-        systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\n${ctx}`;
-      }
+    if (knowledgeResults.length > 0) {
+      const ctx = knowledgeResults
+        .map(r => `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`)
+        .join('\n\n');
+      systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\nGebruik onderstaande documenten als context:\n\n${ctx}`;
     }
 
     const { model: aiModel } = await getModelForUser(session.user.id, agent.model);
@@ -93,10 +91,15 @@ export async function POST(
     await completeTask(taskId, output);
     await prisma.agent.update({ where: { id: agent.id }, data: { status: 'IDLE' } });
 
+    // Build knowledge attribution footer
+    const usedDocs = knowledgeResults.length > 0
+      ? `\n\n---\n*Gebruikte kennisdocumenten: ${knowledgeResults.map(r => r.source).join(', ')}*`
+      : '';
+
     // Log as comment on the kanban task
     await prisma.taskComment.create({
       data: {
-        content: `**Agent ${agent.name} resultaat:**\n\n${output}`,
+        content: `**Agent ${agent.name} resultaat:**\n\n${output}${usedDocs}`,
         taskId: kanbanTaskId,
         authorId: session.user.id,
         agentId: agent.id,
@@ -113,6 +116,9 @@ export async function POST(
       },
     });
 
+    // Save agent output to knowledge base (auto-create "Agent Resultaten" folder)
+    await saveAgentOutputToKnowledge(`${agent.name} — ${kanbanTask.title}`, output);
+
     return NextResponse.json({ success: true, taskId, output });
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : 'Execution failed';
@@ -120,5 +126,58 @@ export async function POST(
     await prisma.agent.update({ where: { id: agent.id }, data: { status: 'ERROR' } });
 
     return NextResponse.json({ error: errorMsg }, { status: 500 });
+  }
+}
+
+/**
+ * Save agent task output as a knowledge file under "Agent Resultaten" folder.
+ * Creates the folder if it does not exist. Swallows errors so agent execution never fails.
+ */
+async function saveAgentOutputToKnowledge(
+  title: string,
+  content: string
+): Promise<void> {
+  try {
+    // Only save outputs of substance (> 100 chars)
+    if (!content || content.trim().length < 100) return;
+
+    // Find or create the "Agent Resultaten" root folder
+    let folder = await prisma.knowledgeFile.findFirst({
+      where: { type: 'FOLDER', name: 'Agent Resultaten', parentId: null },
+    });
+    if (!folder) {
+      folder = await prisma.knowledgeFile.create({
+        data: {
+          name: 'Agent Resultaten',
+          path: '/Agent Resultaten',
+          type: 'FOLDER',
+          parentId: null,
+          tags: '',
+          content: null,
+        },
+      });
+    }
+
+    const safeName = title.slice(0, 80).replace(/[\/\\:*?"<>|]/g, '-');
+    const path = `${folder.path}/${safeName}`;
+    const meta = processDocument(safeName, content, path);
+
+    await prisma.knowledgeFile.create({
+      data: {
+        name: safeName,
+        path,
+        type: 'FILE',
+        parentId: folder.id,
+        content,
+        tags: 'agent,resultaat',
+        abstract: meta.abstract,
+        keywords: meta.keywords,
+        category: 'agent-output',
+        language: meta.language,
+        wordCount: meta.wordCount,
+      },
+    });
+  } catch {
+    // Non-critical — never fail agent execution because of this
   }
 }

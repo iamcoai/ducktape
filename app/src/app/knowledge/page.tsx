@@ -27,7 +27,10 @@ import {
   Eye,
   RotateCcw,
   AlignLeft,
+  ArrowLeft,
+  Bot,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -278,6 +281,7 @@ export default function KnowledgePage() {
   const [loading, setLoading] = useState(true);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showMobileEditor, setShowMobileEditor] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isContentSearch, setIsContentSearch] = useState(false);
   const [contentSearchResults, setContentSearchResults] = useState<SearchResult[]>([]);
@@ -296,6 +300,14 @@ export default function KnowledgePage() {
   const [versions, setVersions] = useState<DocumentVersion[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(false);
   const [previewVersion, setPreviewVersion] = useState<DocumentVersion | null>(null);
+
+  // Agent usage sidebar state
+  const [agentUsage, setAgentUsage] = useState<Array<{
+    file: { id: string; name: string; category: string | null; abstract: string | null };
+    lastUsedAt: string;
+    usageCount: number;
+    usedByAgents: string[];
+  }>>([]);
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -334,6 +346,11 @@ export default function KnowledgePage() {
 
   useEffect(() => {
     fetchTree();
+    // Fetch agent usage for sidebar
+    fetch('/api/knowledge/agent-usage?limit=5')
+      .then(r => r.ok ? r.json() : [])
+      .then(setAgentUsage)
+      .catch(() => {});
   }, [fetchTree]);
 
   /* ---- Fetch document content ---- */
@@ -506,6 +523,7 @@ export default function KnowledgePage() {
       if (node.type === 'FILE') {
         setSelectedId(node.id);
         fetchDocument(node.id);
+        setShowMobileEditor(true);
         // Switch back to tree mode when a file is selected
         setIsContentSearch(false);
         setSearchQuery('');
@@ -637,7 +655,10 @@ export default function KnowledgePage() {
   return (
     <div className="flex h-full">
       {/* ==================== Left Panel — File Tree ==================== */}
-      <aside className="flex w-[18rem] shrink-0 flex-col border-r bg-muted/30">
+      <aside className={cn(
+        "flex shrink-0 flex-col border-r bg-muted/30",
+        showMobileEditor ? "hidden md:flex md:w-[18rem]" : "w-full md:w-[18rem]"
+      )}>
         {/* Header */}
         <div className="flex items-center justify-between border-b px-[0.75rem] py-[0.75rem]">
           <h2 className="text-[0.875rem] font-semibold">Knowledge Base</h2>
@@ -733,6 +754,7 @@ export default function KnowledgePage() {
                     onClick={() => {
                       setSelectedId(result.id);
                       fetchDocument(result.id);
+                      setShowMobileEditor(true);
                     }}
                   >
                     <div className="flex items-center gap-[0.375rem]">
@@ -777,16 +799,59 @@ export default function KnowledgePage() {
             )}
           </div>
         </ScrollArea>
+
+        {/* ---- Laatst gebruikt door agents ---- */}
+        {agentUsage.length > 0 && (
+          <div className="border-t shrink-0">
+            <div className="flex items-center gap-[0.375rem] px-[0.75rem] py-[0.5rem]">
+              <Bot className="h-[0.75rem] w-[0.75rem] text-muted-foreground" />
+              <span className="text-[0.6875rem] font-semibold text-muted-foreground uppercase tracking-wide">
+                Gebruikt door agents
+              </span>
+            </div>
+            <div className="flex flex-col gap-[0.125rem] px-[0.5rem] pb-[0.5rem]">
+              {agentUsage.map(({ file, lastUsedAt, usedByAgents }) => (
+                <button
+                  key={file.id}
+                  className={`w-full flex items-start gap-[0.375rem] rounded-[var(--radius)] px-[0.5rem] py-[0.375rem] text-left hover:bg-accent/50 transition-colors ${
+                    selectedId === file.id ? 'bg-accent text-accent-foreground' : ''
+                  }`}
+                  onClick={() => {
+                    setSelectedId(file.id);
+                    fetchDocument(file.id);
+                    setShowMobileEditor(true);
+                  }}
+                >
+                  <Bot className="h-[0.75rem] w-[0.75rem] shrink-0 text-muted-foreground mt-[0.125rem]" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[0.75rem] truncate">{file.name}</p>
+                    <p className="text-[0.625rem] text-muted-foreground truncate">
+                      {usedByAgents[0] || 'Agent'} · {formatRelativeTime(lastUsedAt)}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </aside>
 
       {/* ==================== Right Area — Editor + History ==================== */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className={cn("flex flex-1 overflow-hidden", !showMobileEditor && "hidden md:flex")}>
         {/* ---- Document Editor ---- */}
         <main className="flex flex-1 flex-col overflow-hidden">
           {doc && selectedId ? (
             <>
               {/* Title bar */}
               <div className="flex items-center gap-[0.75rem] border-b px-[1.5rem] py-[0.75rem]">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden h-[2rem] w-[2rem] shrink-0"
+                  onClick={() => setShowMobileEditor(false)}
+                >
+                  <ArrowLeft className="h-[1rem] w-[1rem]" />
+                </Button>
                 <div className="flex-1">
                   <Input
                     value={previewVersion ? previewVersion.name : docTitle}

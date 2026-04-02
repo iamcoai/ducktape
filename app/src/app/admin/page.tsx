@@ -315,8 +315,45 @@ function BrandingTab() {
   const [toneOfVoice, setToneOfVoice] = useState('');
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const faviconInputRef = useRef<HTMLInputElement>(null);
+
+  // Load branding from DB
+  useEffect(() => {
+    fetch('/api/admin/branding')
+      .then((r) => r.ok ? r.json() : null)
+      .then((brand) => {
+        if (!brand) return;
+        if (brand.companyName) setCompanyName(brand.companyName);
+        if (brand.primaryColor) setPrimaryColor(brand.primaryColor);
+        if (brand.secondaryColor) setSecondaryColor(brand.secondaryColor);
+        if (brand.toneOfVoice) setToneOfVoice(brand.toneOfVoice);
+        if (brand.logo) setLogoPreview(brand.logo);
+        if (brand.favicon) setFaviconPreview(brand.favicon);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSaveBranding = async () => {
+    setSaving(true);
+    try {
+      await fetch('/api/admin/branding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName,
+          primaryColor,
+          secondaryColor,
+          toneOfVoice,
+          logo: logoPreview,
+          favicon: faviconPreview,
+        }),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleFilePreview = useCallback(
     (
@@ -495,7 +532,10 @@ function BrandingTab() {
               />
             </div>
 
-            <Button className="self-start">Save Branding</Button>
+            <Button className="self-start" onClick={handleSaveBranding} disabled={saving}>
+              {saving ? <Loader2 className="mr-[0.375rem] h-[1rem] w-[1rem] animate-spin" /> : null}
+              Opslaan
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -571,9 +611,10 @@ function BrandingTab() {
 
 function UsersTab() {
   const [users, setUsers] = useState<UserRecord[]>([]);
-  const [, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
+  const [deleteConfirmUser, setDeleteConfirmUser] = useState<UserRecord | null>(null);
 
   // Form state
   const [formName, setFormName] = useState('');
@@ -652,6 +693,7 @@ function UsersTab() {
 
   const handleDelete = async (id: string) => {
     await fetch(`/api/admin/users?id=${id}`, { method: 'DELETE' });
+    setDeleteConfirmUser(null);
     await fetchUsers();
   };
 
@@ -666,6 +708,15 @@ function UsersTab() {
           </Button>
         </CardHeader>
         <CardContent>
+          {loading ? (
+            <div className="flex items-center justify-center h-[8rem]">
+              <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
+            </div>
+          ) : users.length === 0 ? (
+            <p className="text-center text-[0.875rem] text-muted-foreground py-[2rem]">
+              Nog geen gebruikers. Klik op &quot;Add User&quot; om er een aan te maken.
+            </p>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[0.875rem]">
               <thead>
@@ -717,7 +768,7 @@ function UsersTab() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleDelete(user.id)}
+                          onClick={() => setDeleteConfirmUser(user)}
                         >
                           <Trash2 className="h-[1rem] w-[1rem] text-destructive" />
                         </Button>
@@ -728,8 +779,28 @@ function UsersTab() {
               </tbody>
             </table>
           </div>
+          )}
         </CardContent>
       </Card>
+
+      {/* Delete confirmation */}
+      <Dialog open={!!deleteConfirmUser} onOpenChange={(o) => { if (!o) setDeleteConfirmUser(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Gebruiker verwijderen?</DialogTitle>
+            <DialogDescription>
+              Weet je zeker dat je <strong>{deleteConfirmUser?.name || deleteConfirmUser?.email}</strong> wilt verwijderen?
+              Dit kan niet ongedaan worden gemaakt.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteConfirmUser(null)}>Annuleren</Button>
+            <Button variant="destructive" onClick={() => deleteConfirmUser && handleDelete(deleteConfirmUser.id)}>
+              Verwijderen
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Add / Edit User Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -859,7 +930,7 @@ function AuditTrailTab() {
     }
   }, [page, filterAction, filterFrom, filterTo]);
 
-  useState(() => { fetchLogs(); });
+  useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
   const actionColors: Record<string, string> = {
     VIEW: 'bg-blue-500/15 text-blue-500',

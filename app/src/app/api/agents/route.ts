@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { parseBody, AgentCreateSchema } from '@/lib/validate';
 
 export async function GET() {
   try {
@@ -32,23 +33,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json();
-    const {
-      name,
-      description,
-      systemPrompt,
-      model,
-      parentId,
-      temperature,
-      maxTokens,
-    } = body;
-
-    if (!name || !systemPrompt) {
-      return NextResponse.json(
-        { error: 'Name and system prompt are required' },
-        { status: 400 }
-      );
-    }
+    const parsed = parseBody(AgentCreateSchema, await req.json());
+    if (!parsed.success) return parsed.response;
+    const { name, description, systemPrompt, model, parentId, temperature, maxTokens } = parsed.data;
 
     /* Validate parent belongs to same user if specified */
     if (parentId) {

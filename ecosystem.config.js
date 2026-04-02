@@ -35,6 +35,11 @@ module.exports = {
         DAEMON_PORT: 18800,
         SOLARIF_ROOT: APP,
         NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production',
+        // Passed through so the daemon can query PostgreSQL in Docker
+        // (daemon currently reads SQLite dev.db in local dev; in Docker it falls back to these env var credentials)
+        DATABASE_URL: process.env.DATABASE_URL || '',
+        ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
+        OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
       },
       instances: 1,
       autorestart: true,

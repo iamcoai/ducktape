@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { logKnowledgeQuery } from '@/lib/task-tracker';
 
 /**
  * Query knowledge documents relevant to an agent's task.
@@ -14,7 +15,7 @@ import { prisma } from '@/lib/prisma';
 export async function queryKnowledgeForAgent(
   agentId: string,
   query: string,
-  options?: { limit?: number; userId?: string }
+  options?: { limit?: number; userId?: string; agentTaskId?: string }
 ): Promise<
   Array<{
     content: string;
@@ -109,8 +110,20 @@ export async function queryKnowledgeForAgent(
     };
   });
 
-  return scored
+  const results = scored
     .filter(f => f.relevance > 0)
     .sort((a, b) => b.relevance - a.relevance)
     .slice(0, options?.limit || 5);
+
+  // Log which knowledge docs were accessed (for SOL-48 agent activity feed)
+  if (results.length > 0) {
+    await logKnowledgeQuery({
+      agentId,
+      agentTaskId: options?.agentTaskId,
+      fileIds: results.map(r => r.fileId),
+      query,
+    });
+  }
+
+  return results;
 }

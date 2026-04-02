@@ -22,6 +22,9 @@ import {
   Clock,
   User,
   ArrowRight,
+  Bot,
+  BookOpen,
+  Coins,
 } from 'lucide-react';
 
 interface TaskDetail {
@@ -63,6 +66,21 @@ interface TaskDetail {
       project: { id: string; name: string; prefix: string } | null;
     } | null;
   };
+  agentTask: {
+    id: string;
+    status: string;
+    progress: number;
+    label: string | null;
+    createdAt: string;
+  } | null;
+}
+
+interface AgentActivity {
+  activities: Array<{ id: string; action: string; details: Record<string, unknown> | null; createdAt: string }>;
+  knowledgeFiles: Array<{ id: string; name: string; category: string | null }>;
+  knowledgeQueries: Array<{ query: string; count: number; files: Array<{ id: string; name: string }>; at: string }>;
+  costEvents: Array<{ provider: string; model: string; inputTokens: number; outputTokens: number; costCents: number; occurredAt: string }>;
+  totalCostCents: number;
 }
 
 const priorityColors: Record<string, string> = {
@@ -89,6 +107,8 @@ export function TaskDetailPanel({
   const [newCheckItem, setNewCheckItem] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [agentRunning, setAgentRunning] = useState(false);
+  const [agentActivity, setAgentActivity] = useState<AgentActivity | null>(null);
+  const [agentActivityLoading, setAgentActivityLoading] = useState(false);
 
   const fetchTask = useCallback(async () => {
     if (!taskId) return;
@@ -100,6 +120,16 @@ export function TaskDetailPanel({
       setLoading(false);
     }
   }, [taskId]);
+
+  const fetchAgentActivity = useCallback(async (agentTaskId: string) => {
+    setAgentActivityLoading(true);
+    try {
+      const res = await fetch(`/api/tasks/${agentTaskId}/activity`);
+      if (res.ok) setAgentActivity(await res.json());
+    } finally {
+      setAgentActivityLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (open && taskId) fetchTask();
@@ -262,15 +292,27 @@ export function TaskDetailPanel({
             {/* Tabs */}
             <Tabs defaultValue="checklist" className="mt-[1rem]">
               <TabsList className="w-full">
-                <TabsTrigger value="checklist" className="flex-1">
+                <TabsTrigger value="checklist" className="flex-1 text-[0.75rem]">
                   Checklist {task.checklist.length > 0 && `(${checklistProgress}%)`}
                 </TabsTrigger>
-                <TabsTrigger value="comments" className="flex-1">
-                  Comments ({task.comments.length})
+                <TabsTrigger value="comments" className="flex-1 text-[0.75rem]">
+                  Reacties ({task.comments.length})
                 </TabsTrigger>
-                <TabsTrigger value="activity" className="flex-1">
-                  Activity
+                <TabsTrigger value="activity" className="flex-1 text-[0.75rem]">
+                  Activiteit
                 </TabsTrigger>
+                {task.agentTask && (
+                  <TabsTrigger
+                    value="agent"
+                    className="flex-1 text-[0.75rem]"
+                    onClick={() => {
+                      if (!agentActivity && task.agentTask) fetchAgentActivity(task.agentTask.id);
+                    }}
+                  >
+                    <Bot className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+                    Agent
+                  </TabsTrigger>
+                )}
               </TabsList>
 
               {/* Checklist Tab */}
@@ -397,7 +439,7 @@ export function TaskDetailPanel({
                       <div className="h-[0.375rem] w-[0.375rem] rounded-full bg-muted-foreground mt-[0.375rem] shrink-0" />
                       <div>
                         <span className="font-medium">
-                          {activity.user?.name || 'System'}
+                          {activity.user?.name || 'Systeem'}
                         </span>{' '}
                         <span className="text-muted-foreground">
                           {activity.action.toLowerCase().replace('_', ' ')}
@@ -429,6 +471,131 @@ export function TaskDetailPanel({
                   )}
                 </div>
               </TabsContent>
+
+              {/* Agent Activiteit Tab */}
+              {task.agentTask && (
+                <TabsContent value="agent">
+                  {agentActivityLoading ? (
+                    <div className="flex items-center justify-center py-[2rem]">
+                      <Loader2 className="h-[1.25rem] w-[1.25rem] animate-spin text-muted-foreground" />
+                    </div>
+                  ) : !agentActivity ? (
+                    <div className="flex flex-col items-center gap-[0.5rem] py-[2rem] text-center">
+                      <Bot className="h-[1.5rem] w-[1.5rem] text-muted-foreground/40" />
+                      <p className="text-[0.8125rem] text-muted-foreground">
+                        Klik op het Agent-tabblad om de activiteit te laden.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-[1rem]">
+                      {/* Status header */}
+                      <div className="flex items-center justify-between rounded-[var(--radius)] border p-[0.75rem]">
+                        <div className="flex items-center gap-[0.5rem]">
+                          <Bot className="h-[1rem] w-[1rem] text-muted-foreground" />
+                          <span className="text-[0.8125rem] font-medium">
+                            {task.agentTask.label || 'Agent taak'}
+                          </span>
+                        </div>
+                        <Badge
+                          variant={
+                            task.agentTask.status === 'SUCCEEDED' ? 'default'
+                            : task.agentTask.status === 'RUNNING' ? 'secondary'
+                            : task.agentTask.status === 'FAILED' ? 'destructive'
+                            : 'outline'
+                          }
+                          className="text-[0.6875rem]"
+                        >
+                          {task.agentTask.status === 'SUCCEEDED' ? 'Voltooid'
+                            : task.agentTask.status === 'RUNNING' ? 'Bezig...'
+                            : task.agentTask.status === 'FAILED' ? 'Mislukt'
+                            : task.agentTask.status === 'QUEUED' ? 'Wachtrij'
+                            : task.agentTask.status}
+                        </Badge>
+                      </div>
+
+                      {/* Kosten */}
+                      {agentActivity.totalCostCents > 0 && (
+                        <div className="flex items-center gap-[0.375rem] text-[0.75rem] text-muted-foreground">
+                          <Coins className="h-[0.875rem] w-[0.875rem]" />
+                          <span>
+                            Kosten: €{(agentActivity.totalCostCents / 100).toFixed(4)}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Gebruikte documenten */}
+                      {agentActivity.knowledgeFiles.length > 0 && (
+                        <div>
+                          <div className="flex items-center gap-[0.375rem] mb-[0.375rem]">
+                            <BookOpen className="h-[0.75rem] w-[0.75rem] text-muted-foreground" />
+                            <p className="text-[0.75rem] font-medium text-muted-foreground">
+                              Gebruikte documenten
+                            </p>
+                          </div>
+                          <div className="flex flex-col gap-[0.25rem]">
+                            {agentActivity.knowledgeFiles.map(f => (
+                              <div
+                                key={f.id}
+                                className="flex items-center gap-[0.375rem] rounded-[var(--radius)] border px-[0.5rem] py-[0.375rem]"
+                              >
+                                <BookOpen className="h-[0.75rem] w-[0.75rem] text-muted-foreground shrink-0" />
+                                <span className="text-[0.8125rem] truncate">{f.name}</span>
+                                {f.category && (
+                                  <Badge variant="outline" className="text-[0.5625rem] ml-auto shrink-0">
+                                    {f.category}
+                                  </Badge>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Uitvoerlog */}
+                      {agentActivity.activities.length > 0 && (
+                        <div>
+                          <p className="text-[0.75rem] font-medium text-muted-foreground mb-[0.375rem]">
+                            Uitvoerlog
+                          </p>
+                          <div className="flex flex-col gap-[0.25rem]">
+                            {agentActivity.activities.map(a => (
+                              <div
+                                key={a.id}
+                                className="flex items-start gap-[0.375rem] text-[0.75rem] py-[0.25rem]"
+                              >
+                                <div className="h-[0.375rem] w-[0.375rem] rounded-full bg-muted-foreground mt-[0.375rem] shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <span className="text-muted-foreground">
+                                    {a.action === 'task_start' ? 'Gestart'
+                                      : a.action === 'task_complete' ? 'Voltooid'
+                                      : a.action === 'task_fail' ? 'Mislukt'
+                                      : a.action === 'knowledge_query' ? 'Documenten opgezocht'
+                                      : a.action}
+                                  </span>
+                                  <p className="text-[0.6875rem] text-muted-foreground/70">
+                                    {new Date(a.createdAt).toLocaleString('nl-NL', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                      day: 'numeric',
+                                      month: 'short',
+                                    })}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {agentActivity.activities.length === 0 && agentActivity.knowledgeFiles.length === 0 && (
+                        <p className="text-[0.8125rem] text-muted-foreground text-center py-[1rem]">
+                          Nog geen agent activiteit geregistreerd.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </TabsContent>
+              )}
             </Tabs>
           </>
         )}

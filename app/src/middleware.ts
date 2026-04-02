@@ -23,7 +23,8 @@ export default auth((req) => {
   }
 
   // Admin-only routes
-  if (pathname.startsWith('/admin') && req.auth?.user?.role !== 'ADMIN') {
+  const isAdminRoute = pathname.startsWith('/admin') || pathname.startsWith('/approvals');
+  if (isAdminRoute && req.auth?.user?.role !== 'ADMIN') {
     return NextResponse.redirect(new URL('/', req.url));
   }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { parseBody, AgentUpdateSchema } from '@/lib/validate';
 
 export async function GET(
   _req: NextRequest,
@@ -54,38 +55,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'Agent not found' }, { status: 404 });
     }
 
-    const body = await req.json();
-    const {
-      name,
-      description,
-      systemPrompt,
-      model,
-      parentId,
-      temperature,
-      maxTokens,
-      status,
-    } = body;
-
-    /* Prevent circular parent reference */
-    if (parentId === id) {
-      return NextResponse.json(
-        { error: 'Agent cannot be its own parent' },
-        { status: 400 }
-      );
-    }
-
-    /* Validate parent belongs to same user if specified */
-    if (parentId) {
-      const parent = await prisma.agent.findFirst({
-        where: { id: parentId, userId: session.user.id },
-      });
-      if (!parent) {
-        return NextResponse.json(
-          { error: 'Parent agent not found' },
-          { status: 404 }
-        );
-      }
-    }
+    const parsed = parseBody(AgentUpdateSchema, await req.json());
+    if (!parsed.success) return parsed.response;
+    const { name, description, systemPrompt, model, temperature, maxTokens, status } = parsed.data;
 
     const agent = await prisma.agent.update({
       where: { id },
@@ -94,7 +66,6 @@ export async function PATCH(
         ...(description !== undefined && { description }),
         ...(systemPrompt !== undefined && { systemPrompt }),
         ...(model !== undefined && { model }),
-        ...(parentId !== undefined && { parentId: parentId || null }),
         ...(temperature !== undefined && { temperature }),
         ...(maxTokens !== undefined && { maxTokens }),
         ...(status !== undefined && { status }),

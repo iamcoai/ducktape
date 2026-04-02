@@ -34,7 +34,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
         <main
           className={cn(
             'transition-all duration-300 pb-[4.5rem] md:pb-0',
-            isOpen ? 'ml-[16rem]' : 'ml-[4rem]'
+            isOpen ? 'md:ml-[16rem]' : 'md:ml-[4rem]'
           )}
         >
           <div className="p-[1.5rem]">

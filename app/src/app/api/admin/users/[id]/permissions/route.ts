@@ -21,6 +21,39 @@ export async function PUT(
       select: { id: true, name: true, email: true, canAccessKnowledge: true },
     });
 
+    // Sync AccessGrant records to align with canAccessKnowledge boolean
+    if (canAccessKnowledge) {
+      await prisma.accessGrant.upsert({
+        where: {
+          resourceType_resourceId_principalType_principalId_permission: {
+            resourceType: 'knowledge',
+            resourceId: 'global',
+            principalType: 'user',
+            principalId: id,
+            permission: 'read',
+          },
+        },
+        create: {
+          resourceType: 'knowledge',
+          resourceId: 'global',
+          principalType: 'user',
+          principalId: id,
+          permission: 'read',
+        },
+        update: {},
+      });
+    } else {
+      await prisma.accessGrant.deleteMany({
+        where: {
+          resourceType: 'knowledge',
+          resourceId: 'global',
+          principalType: 'user',
+          principalId: id,
+          permission: 'read',
+        },
+      });
+    }
+
     return NextResponse.json(updated);
   } catch (error) {
     console.error('Permission update error:', error);

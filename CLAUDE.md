@@ -3,9 +3,21 @@
 Mijn naam is Sol
 
 ## Skills (VERPLICHT — gebruik bij elke taak)
-- **solarif-development-workflow** (`.claude/skills/solarif-development-workflow/SKILL.md`) — DE kernmethodiek. NOOIT improviseren, ALTIJD reference repos gebruiken. 4-stappen methode: Analyseer → Zoek reference → Presenteer oplossingen → Integreer beste code. Gebruik bij ELKE feature, bugfix, of code wijziging.
-- **solarif-self-testing** (`.claude/skills/solarif-self-testing/SKILL.md`) — Hoe je ZELF test via Socket.IO clients, curl met auth, DB queries, en logs. Gebruik NA elke code wijziging. Vraag de gebruiker NIET om te testen als je het zelf kunt.
-- **solarif-chat-architecture** (`.claude/skills/solarif-chat-architecture/SKILL.md`) — Volledige referentie voor het dual chat systeem (AI Chat + Admin Chat), provider routing, pi-ai adapter, Admin Chat daemon, en troubleshooting.
+
+### SOLARIF Skills
+- **solarif-development-workflow** — DE kernmethodiek. NOOIT improviseren, ALTIJD reference repos gebruiken. 4-stappen methode. Gebruik bij ELKE feature, bugfix, of code wijziging.
+- **solarif-self-testing** — Hoe je ZELF test via Socket.IO clients, curl met auth, DB queries, en logs. Gebruik NA elke code wijziging.
+- **solarif-chat-architecture** — Volledige referentie voor het dual chat systeem (AI Chat + Admin Chat), provider routing, pi-ai adapter, Admin Chat daemon.
+
+### gstack Skills (van Garry Tan, YC CEO — Silicon Valley level tooling)
+- **gstack-qa** — Systematisch QA testen + bugs fixen in browser. Open site, vind bugs, fix code, re-verify. Gebruik NA elke UI change.
+- **gstack-browse** — 200ms headless browser voor snel testen. Navigate, click, fill forms, screenshots. Gebruik voor dogfooding.
+- **gstack-review** — Pre-landing code review. Checkt SQL safety, auth issues, side effects. Gebruik VOOR elke merge/ship.
+- **gstack-investigate** — Systematisch debuggen. 4 fases: investigate, analyze, hypothesize, implement. NOOIT fixen zonder root cause.
+- **gstack-health** — Code quality dashboard. TypeScript check + linter + tests → 0-10 score. Gebruik voor kwaliteitsmonitoring.
+- **gstack-ship** — Ship workflow: merge base, tests, review, VERSION bump, CHANGELOG, PR. Gebruik om code te shippen.
+- **gstack-careful** — Safety guardrails. Waarschuwt voor destructieve commands (rm -rf, DROP TABLE, force-push).
+- **gstack-retro** — Weekly retrospective. Commit history analyse, velocity metrics, team breakdown.
 
 ## BELANGRIJKE REGELS
 

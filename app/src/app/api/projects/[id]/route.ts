@@ -50,7 +50,41 @@ export async function GET(
   }
   const progress = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
-  return NextResponse.json({ ...project, progress, totalTasks, doneTasks });
+  // Fetch running agent tasks per kanban task
+  const kanbanTaskIds = project.boards.flatMap(b =>
+    b.columns.flatMap(c => c.tasks.map(t => t.id))
+  );
+  const runningAgentTasks = kanbanTaskIds.length > 0
+    ? await prisma.agentTask.findMany({
+        where: { kanbanTaskId: { in: kanbanTaskIds }, status: { in: ['QUEUED', 'RUNNING'] } },
+        select: { id: true, kanbanTaskId: true, status: true },
+      })
+    : [];
+  const agentTaskMap: Record<string, { id: string; status: string }> = {};
+  for (const at of runningAgentTasks) {
+    if (at.kanbanTaskId) agentTaskMap[at.kanbanTaskId] = { id: at.id, status: at.status };
+  }
+
+  // Merge agentTaskStatus into each task
+  const projectWithAgentStatus = {
+    ...project,
+    progress,
+    totalTasks,
+    doneTasks,
+    boards: project.boards.map(b => ({
+      ...b,
+      columns: b.columns.map(c => ({
+        ...c,
+        tasks: c.tasks.map(t => ({
+          ...t,
+          agentTaskId: agentTaskMap[t.id]?.id ?? null,
+          agentTaskStatus: agentTaskMap[t.id]?.status ?? null,
+        })),
+      })),
+    })),
+  };
+
+  return NextResponse.json(projectWithAgentStatus);
 }
 
 export async function PATCH(

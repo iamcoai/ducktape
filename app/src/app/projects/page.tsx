@@ -49,6 +49,17 @@ interface Project {
   _count: { members: number; boards: number };
 }
 
+/** Generate a 2-3 char uppercase prefix from a department name. */
+function generatePrefix(departmentName: string): string {
+  const known: Record<string, string> = {
+    sales: 'SAL', marketing: 'MKT', administratie: 'ADM', finance: 'FIN',
+    growth: 'GRO', pr: 'PR', hr: 'HR', operations: 'OPS', engineering: 'ENG',
+    klantenservice: 'KLA', legal: 'LEG', product: 'PRD',
+  };
+  const slug = departmentName.toLowerCase().replace(/\s+/g, '');
+  return known[slug] ?? departmentName.slice(0, 3).toUpperCase();
+}
+
 export default function ProjectsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -223,7 +234,15 @@ export default function ProjectsPage() {
             />
             <Select
               value={form.departmentId}
-              onValueChange={(v) => setForm({ ...form, departmentId: v })}
+              onValueChange={(v) => {
+                const dept = departments.find(d => d.id === v);
+                setForm({
+                  ...form,
+                  departmentId: v,
+                  // Auto-fill prefix from department name if user hasn't typed one yet
+                  prefix: form.prefix || (dept ? generatePrefix(dept.name) : form.prefix),
+                });
+              }}
             >
               <SelectTrigger>
                 <SelectValue placeholder="Kies afdeling" />

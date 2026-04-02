@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 const mobileNavItems = [
   { label: 'Home', href: '/', icon: LayoutDashboard },
   { label: 'Chat', href: '/chat', icon: MessageSquare },
-  { label: 'Kanban', href: '/kanban', icon: Kanban },
+  { label: 'Projects', href: '/projects', icon: Kanban },
   { label: 'Knowledge', href: '/knowledge', icon: BookOpen },
   { label: 'Agents', href: '/agents', icon: Bot },
 ];

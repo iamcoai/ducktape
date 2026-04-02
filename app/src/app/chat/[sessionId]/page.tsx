@@ -14,12 +14,17 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+  DialogDescription, DialogFooter,
+} from '@/components/ui/dialog';
 import { useChatStore } from '@/lib/stores/chat-store';
 import { cn } from '@/lib/utils';
 import { DocumentMentionPopover } from '@/components/chat/document-mention-popover';
 import { TaggedDocumentChips } from '@/components/chat/tagged-document-chips';
 import { DocumentSidePanel } from '@/components/chat/document-side-panel';
 import { AdminChat } from '@/components/chat/cocreatie-chat';
+import { MessageRenderer } from '@/components/chat/message-renderer';
 import { Terminal, MessageSquare } from 'lucide-react';
 
 // Fallback models if API hasn't been synced yet
@@ -27,108 +32,6 @@ const FALLBACK_MODELS = [
   { value: 'openai/gpt-4o', label: 'GPT-4o', isDefault: false },
   { value: 'openai/gpt-4o-mini', label: 'GPT-4o Mini', isDefault: false },
 ];
-
-/* ---- Markdown-like renderer with code blocks ---- */
-function MessageContent({ content, onDocClick }: { content: string; role?: string; onDocClick?: (name: string) => void }) {
-  const [copiedBlock, setCopiedBlock] = useState<number | null>(null);
-
-  const copyCode = (code: string, index: number) => {
-    navigator.clipboard.writeText(code);
-    setCopiedBlock(index);
-    setTimeout(() => setCopiedBlock(null), 2000);
-  };
-
-  // Split content into code blocks and text
-  const parts = content.split(/(```[\s\S]*?```)/g);
-  let codeIndex = 0;
-
-  return (
-    <div className="prose-sm max-w-none">
-      {parts.map((part, i) => {
-        if (part.startsWith('```') && part.endsWith('```')) {
-          const idx = codeIndex++;
-          const lines = part.slice(3, -3);
-          const firstNewline = lines.indexOf('\n');
-          const lang = firstNewline > 0 ? lines.slice(0, firstNewline).trim() : '';
-          const code = firstNewline > 0 ? lines.slice(firstNewline + 1) : lines;
-
-          return (
-            <div key={i} className="relative my-[0.75rem] rounded-[0.5rem] bg-[hsl(240,10%,8%)] border border-border overflow-hidden">
-              <div className="flex items-center justify-between px-[0.75rem] py-[0.375rem] bg-[hsl(240,10%,12%)] text-[0.6875rem] text-muted-foreground">
-                <span>{lang || 'code'}</span>
-                <button
-                  onClick={() => copyCode(code, idx)}
-                  className="flex items-center gap-[0.25rem] hover:text-foreground transition-colors"
-                >
-                  {copiedBlock === idx ? (
-                    <><Check className="h-[0.75rem] w-[0.75rem]" /> Copied</>
-                  ) : (
-                    <><Copy className="h-[0.75rem] w-[0.75rem]" /> Copy</>
-                  )}
-                </button>
-              </div>
-              <pre className="p-[0.75rem] overflow-x-auto text-[0.8125rem] leading-[1.5]">
-                <code className="text-[hsl(0,0%,90%)]">{code}</code>
-              </pre>
-            </div>
-          );
-        }
-
-        // Render text with basic markdown
-        return (
-          <div key={i} className="whitespace-pre-wrap break-words">
-            {part.split('\n').map((line, j) => {
-              // @[DocName] mentions → render as badge (handled separately)
-              if (line.includes('@[') && onDocClick) {
-                const parts = line.split(/(@\[[^\]]+\])/g);
-                return (
-                  <span key={j}>
-                    {parts.map((p, k) => {
-                      const match = p.match(/^@\[(.+)\]$/);
-                      if (match) {
-                        return (
-                          <button
-                            key={k}
-                            onClick={() => onDocClick(match[1])}
-                            className="inline-flex items-center gap-[0.125rem] bg-primary/15 text-primary rounded px-[0.25rem] py-[0.0625rem] text-[0.8125rem] font-medium hover:bg-primary/25 transition-colors mx-[0.0625rem]"
-                          >
-                            <span className="text-[0.6875rem]">@</span>{match[1]}
-                          </button>
-                        );
-                      }
-                      return <span key={k}>{p}</span>;
-                    })}
-                    {'\n'}
-                  </span>
-                );
-              }
-
-              // Bold
-              let rendered = line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-              // Inline code
-              rendered = rendered.replace(/`([^`]+)`/g, '<code class="bg-muted px-[0.25rem] py-[0.0625rem] rounded text-[0.8125rem]">$1</code>');
-              // Headers
-              if (line.startsWith('### ')) return <h4 key={j} className="font-semibold text-[0.9375rem] mt-[0.75rem] mb-[0.25rem]">{line.slice(4)}</h4>;
-              if (line.startsWith('## ')) return <h3 key={j} className="font-semibold text-[1rem] mt-[0.75rem] mb-[0.25rem]">{line.slice(3)}</h3>;
-              if (line.startsWith('# ')) return <h2 key={j} className="font-bold text-[1.125rem] mt-[0.75rem] mb-[0.25rem]">{line.slice(2)}</h2>;
-              // List items
-              if (line.startsWith('- ') || line.startsWith('* ')) {
-                return <div key={j} className="flex gap-[0.375rem]"><span className="shrink-0">•</span><span dangerouslySetInnerHTML={{ __html: rendered.slice(2) }} /></div>;
-              }
-              if (/^\d+\.\s/.test(line)) {
-                const num = line.match(/^(\d+)\./)?.[1];
-                return <div key={j} className="flex gap-[0.375rem]"><span className="shrink-0">{num}.</span><span dangerouslySetInnerHTML={{ __html: rendered.replace(/^\d+\.\s/, '') }} /></div>;
-              }
-              // Regular line
-              if (!rendered.trim()) return <br key={j} />;
-              return <span key={j} dangerouslySetInnerHTML={{ __html: rendered + '\n' }} />;
-            })}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 export default function ChatSessionPage() {
   const params = useParams<{ sessionId: string }>();
@@ -194,6 +97,8 @@ export default function ChatSessionPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Load existing chat history from database on mount
   useEffect(() => {
@@ -291,14 +196,21 @@ export default function ChatSessionPage() {
     }
   }
 
+  function showToast(msg: string) {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 2000);
+  }
+
   function copyMessage(content: string, id: string) {
     navigator.clipboard.writeText(content);
     setCopiedId(id);
+    showToast('Gekopieerd!');
     setTimeout(() => setCopiedId(null), 2000);
   }
 
   function deleteMessage(id: string) {
     setMessages(messages.filter((m) => m.id !== id));
+    setDeleteConfirmId(null);
   }
 
   function startEdit(id: string, content: string) {
@@ -307,16 +219,16 @@ export default function ChatSessionPage() {
   }
 
   function submitEdit(id: string) {
-    // Replace message content and remove everything after it, then re-submit
     const idx = messages.findIndex((m) => m.id === id);
     if (idx === -1) return;
-    const newMessages = messages.slice(0, idx).concat({
-      ...messages[idx],
-      content: editContent,
-    });
+    // Keep messages up to and including the edited one, drop subsequent AI response
+    const newMessages = messages.slice(0, idx + 1).map((m) =>
+      m.id === id ? { ...m, content: editContent } : m
+    );
     setMessages(newMessages);
     setEditingId(null);
-    // The useChat hook will auto-resubmit when messages change if needed
+    // Re-trigger AI response for the updated message
+    reload();
   }
 
   function formatTime(date: Date | undefined) {
@@ -401,12 +313,12 @@ export default function ChatSessionPage() {
         <div className="flex-1" />
         {isLoading && (
           <Button variant="outline" size="sm" onClick={() => stop()} className="gap-[0.375rem] text-[0.8125rem]">
-            <Square className="h-[0.625rem] w-[0.625rem] fill-current" /> Stop
+            <Square className="h-[0.625rem] w-[0.625rem] fill-current" /> Stoppen
           </Button>
         )}
         {error && (
           <Button variant="outline" size="sm" onClick={() => reload()} className="gap-[0.375rem] text-[0.8125rem]">
-            <RotateCcw className="h-[0.75rem] w-[0.75rem]" /> Retry
+            <RotateCcw className="h-[0.75rem] w-[0.75rem]" /> Opnieuw proberen
           </Button>
         )}
       </header>
@@ -459,9 +371,8 @@ export default function ChatSessionPage() {
                   </div>
                 ) : (
                   <>
-                    <MessageContent
+                    <MessageRenderer
                       content={message.content}
-                      role={message.role}
                       onDocClick={(name) => {
                         // Find the doc by name from tagged docs or search
                         const found = taggedDocs.find((d) => d.name === name);
@@ -492,7 +403,7 @@ export default function ChatSessionPage() {
                     <button
                       onClick={() => copyMessage(message.content, message.id)}
                       className="p-[0.25rem] rounded hover:bg-accent text-muted-foreground hover:text-foreground"
-                      title="Copy"
+                      title="Kopiëren"
                     >
                       {copiedId === message.id ? <Check className="h-[0.75rem] w-[0.75rem] text-green-500" /> : <Copy className="h-[0.75rem] w-[0.75rem]" />}
                     </button>
@@ -500,7 +411,7 @@ export default function ChatSessionPage() {
                       <button
                         onClick={() => startEdit(message.id, message.content)}
                         className="p-[0.25rem] rounded hover:bg-accent text-muted-foreground hover:text-foreground"
-                        title="Edit"
+                        title="Bewerken"
                       >
                         <Pencil className="h-[0.75rem] w-[0.75rem]" />
                       </button>
@@ -509,15 +420,15 @@ export default function ChatSessionPage() {
                       <button
                         onClick={() => reload()}
                         className="p-[0.25rem] rounded hover:bg-accent text-muted-foreground hover:text-foreground"
-                        title="Regenerate"
+                        title="Opnieuw genereren"
                       >
                         <RefreshCw className="h-[0.75rem] w-[0.75rem]" />
                       </button>
                     )}
                     <button
-                      onClick={() => deleteMessage(message.id)}
+                      onClick={() => setDeleteConfirmId(message.id)}
                       className="p-[0.25rem] rounded hover:bg-accent text-muted-foreground hover:text-destructive"
-                      title="Delete"
+                      title="Verwijderen"
                     >
                       <Trash2 className="h-[0.75rem] w-[0.75rem]" />
                     </button>
@@ -609,6 +520,31 @@ export default function ChatSessionPage() {
         sessionId={sessionId}
         onClose={() => setActiveDocId(null)}
       />
+    )}
+
+    {/* Delete Confirmation Dialog */}
+    <Dialog open={!!deleteConfirmId} onOpenChange={(open) => { if (!open) setDeleteConfirmId(null); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Bericht verwijderen?</DialogTitle>
+          <DialogDescription>
+            Weet je het zeker? Dit bericht wordt permanent verwijderd uit dit gesprek.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>Annuleren</Button>
+          <Button variant="destructive" onClick={() => deleteConfirmId && deleteMessage(deleteConfirmId)}>
+            Verwijderen
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* Toast notification */}
+    {toastMsg && (
+      <div className="fixed bottom-[5rem] left-1/2 -translate-x-1/2 z-50 bg-foreground text-background text-[0.8125rem] font-medium px-[1rem] py-[0.5rem] rounded-[0.5rem] shadow-lg pointer-events-none">
+        {toastMsg}
+      </div>
     )}
     </div>
   );

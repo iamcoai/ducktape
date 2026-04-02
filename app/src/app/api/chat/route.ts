@@ -17,11 +17,14 @@ async function getCurrentUserId(): Promise<string | null> {
   return null;
 }
 
+const PAGE_SIZE = 20;
+
 /**
  * GET /api/chat
- * Returns all chat sessions for the current user, ordered by most recent.
+ * Returns chat sessions for the current user, ordered by most recent.
+ * Supports pagination: ?skip=0&take=20
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const userId = await getCurrentUserId();
 
@@ -32,24 +35,35 @@ export async function GET() {
       );
     }
 
-    const sessions = await prisma.chatSession.findMany({
-      where: { userId, archived: false },
-      orderBy: { updatedAt: 'desc' },
-      select: {
-        id: true,
-        title: true,
-        model: true,
-        pinned: true,
-        archived: true,
-        tags: true,
-        folderId: true,
-        createdAt: true,
-        updatedAt: true,
-        _count: { select: { messages: true } },
-      },
-    });
+    const { searchParams } = new URL(request.url);
+    const skip = parseInt(searchParams.get('skip') ?? '0', 10);
+    const take = parseInt(searchParams.get('take') ?? String(PAGE_SIZE), 10);
 
-    return NextResponse.json({ sessions });
+    const where = { userId, archived: false };
+
+    const [sessions, total] = await Promise.all([
+      prisma.chatSession.findMany({
+        where,
+        orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }],
+        skip,
+        take,
+        select: {
+          id: true,
+          title: true,
+          model: true,
+          pinned: true,
+          archived: true,
+          tags: true,
+          folderId: true,
+          createdAt: true,
+          updatedAt: true,
+          _count: { select: { messages: true } },
+        },
+      }),
+      prisma.chatSession.count({ where }),
+    ]);
+
+    return NextResponse.json({ sessions, total, hasMore: skip + take < total });
   } catch (error) {
     console.error('[GET /api/chat] Error fetching sessions:', error);
     return NextResponse.json(

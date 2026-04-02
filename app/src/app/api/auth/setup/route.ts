@@ -1,8 +1,26 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
+import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
-export async function POST(req: Request) {
+const setupSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  email: z.string().email(),
+  password: z.string().min(8).max(128),
+});
+
+export async function POST(req: NextRequest) {
+  // Rate limit: max 10 setup attempts per IP per hour
+  const ip = getClientIp(req);
+  const rl = checkRateLimit(`setup:${ip}`, { limit: 10, windowMs: 60 * 60 * 1000 });
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: 'Te veel pogingen. Probeer het later opnieuw.' },
+      { status: 429 }
+    );
+  }
+
   try {
     // Check if any user exists (setup should only work on first run)
     const existingUsers = await prisma.user.count();
@@ -13,14 +31,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const { name, email, password } = await req.json();
-
-    if (!email || !password || password.length < 8) {
+    const body = await req.json();
+    const parsed = setupSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Email and password (min 8 chars) are required' },
+        { error: 'Validation error', details: parsed.error.errors },
         { status: 400 }
       );
     }
+    const { name, email, password } = parsed.data;
 
     const passwordHash = await bcrypt.hash(password, 12);
 

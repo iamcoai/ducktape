@@ -58,28 +58,20 @@ export async function POST(
 
     const { model: aiModel } = await getModelForUser(session.user.id, agent.model);
 
-    // Inject knowledge context into agent system prompt
-    const agentTools = agent.tools ? JSON.parse(agent.tools) : {};
-    const hasKnowledge =
-      agentTools.knowledgeIds?.length > 0 ||
-      agentTools.knowledgeCategories?.length > 0 ||
-      agentTools.knowledgeMode === 'auto';
-
+    // Inject knowledge context into agent system prompt — always query
     let systemPrompt = agent.systemPrompt;
-    if (hasKnowledge) {
-      const knowledgeResults = await queryKnowledgeForAgent(agent.id, prompt, {
-        limit: 5,
-        userId: session.user.id,
-      });
-      if (knowledgeResults.length > 0) {
-        const knowledgeContext = knowledgeResults
-          .map(
-            r =>
-              `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`
-          )
-          .join('\n\n');
-        systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\nGebruik onderstaande documenten als context:\n\n${knowledgeContext}`;
-      }
+    const knowledgeResults = await queryKnowledgeForAgent(agent.id, prompt, {
+      limit: 5,
+      userId: session.user.id,
+    });
+    if (knowledgeResults.length > 0) {
+      const knowledgeContext = knowledgeResults
+        .map(
+          r =>
+            `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`
+        )
+        .join('\n\n');
+      systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\nGebruik onderstaande documenten als context:\n\n${knowledgeContext}`;
     }
 
     const startTime = Date.now();
@@ -114,7 +106,7 @@ export async function POST(
       },
     });
 
-    return result.toTextStreamResponse();
+    return result.toDataStreamResponse();
   } catch (error) {
     console.error('[AGENT_EXECUTE]', error);
 

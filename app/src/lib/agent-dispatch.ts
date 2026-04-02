@@ -14,6 +14,12 @@ import { createTask, startTask, completeTask, failTask } from '@/lib/task-tracke
 
 const DELEGATE_PATTERN = /\[DELEGATE:([a-z0-9]+)\]\s*([\s\S]*?)(?=\[DELEGATE:|$)/gi;
 
+/** Max simultaneous RUNNING agent tasks per user. Based on Paperclip maxConcurrentRuns pattern. */
+const MAX_CONCURRENT_AGENTS = 3;
+
+/** Abort agent execution after this many ms to prevent hanging tasks. */
+const AGENT_TIMEOUT_MS = 60_000;
+
 export interface DelegationMatch {
   agentId: string;
   instruction: string;
@@ -89,6 +95,14 @@ export async function executeDelegatedAgent(params: {
     return `[Agent ${params.agentId} niet gevonden]`;
   }
 
+  // Concurrent execution limit — Paperclip pattern: availableSlots = max(0, maxConcurrentRuns - runningCount)
+  const runningCount = await prisma.agentTask.count({
+    where: { requesterId: params.userId, status: 'RUNNING' },
+  });
+  if (runningCount >= MAX_CONCURRENT_AGENTS) {
+    return `[${agent.name}: te veel taken tegelijk (max ${MAX_CONCURRENT_AGENTS}). Probeer later opnieuw.]`;
+  }
+
   // Create task record
   const taskId = await createTask({
     task: params.instruction,
@@ -126,12 +140,14 @@ export async function executeDelegatedAgent(params: {
     // Execute agent
     const { model: aiModel } = await getModelForUser(params.userId, agent.model);
 
+    // Timeout via AbortSignal — same pattern as lib/providers/streaming.ts
     const result = await streamText({
       model: aiModel,
       system: systemPrompt,
       prompt: params.instruction,
       temperature: agent.temperature,
       maxTokens: agent.maxTokens,
+      abortSignal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
     });
 
     // Collect full response
@@ -150,7 +166,10 @@ export async function executeDelegatedAgent(params: {
 
     return output;
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
+    const errorMsg = isTimeout
+      ? `Taak verlopen: agent reageerde niet binnen ${AGENT_TIMEOUT_MS / 1000} seconden`
+      : err instanceof Error ? err.message : 'Unknown error';
     await failTask(taskId, errorMsg);
 
     await prisma.agent.update({

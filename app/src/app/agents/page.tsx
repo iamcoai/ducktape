@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAgentStore } from '@/lib/stores/agent-store';
 import {
   Card,
@@ -28,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   Plus,
   Play,
@@ -41,6 +43,9 @@ import {
   Network,
   Terminal,
   Loader2,
+  Zap,
+  AlertTriangle,
+  Wallet,
 } from 'lucide-react';
 
 /* ---------- Types ---------- */
@@ -405,6 +410,202 @@ function DetailPanel({
   );
 }
 
+/* ---------- Paperclip Orchestration Panel ---------- */
+
+type PaperclipAgentStatus = 'active' | 'paused' | 'idle' | 'running' | 'error' | 'pending_approval' | 'terminated';
+
+interface PaperclipAgent {
+  id: string;
+  name: string;
+  role: string;
+  status: PaperclipAgentStatus;
+  title: string | null;
+  adapterType: string;
+  reportsToAgentId: string | null;
+}
+
+const PSTATUS_CONFIG: Record<PaperclipAgentStatus, { label: string; dot: string; badge: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' }> = {
+  idle: { label: 'Inactief', dot: 'bg-slate-400', badge: 'outline' },
+  active: { label: 'Actief', dot: 'bg-emerald-500', badge: 'success' },
+  running: { label: 'Bezig', dot: 'bg-blue-500 animate-pulse', badge: 'default' },
+  paused: { label: 'Gepauzeerd', dot: 'bg-amber-400', badge: 'secondary' },
+  error: { label: 'Fout', dot: 'bg-red-500', badge: 'destructive' },
+  pending_approval: { label: 'Wacht op goedkeuring', dot: 'bg-yellow-400', badge: 'secondary' },
+  terminated: { label: 'Beëindigd', dot: 'bg-slate-300', badge: 'outline' },
+};
+
+function PaperclipAgentCard({ agent, onTrigger, isTriggeringId }: {
+  agent: PaperclipAgent;
+  onTrigger: (id: string) => void;
+  isTriggeringId: string | null;
+}) {
+  const cfg = PSTATUS_CONFIG[agent.status] ?? PSTATUS_CONFIG.idle;
+  const isTriggering = isTriggeringId === agent.id;
+
+  return (
+    <Card className="hover:shadow-sm transition-shadow">
+      <CardContent className="p-[0.875rem] space-y-[0.625rem]">
+        <div className="flex items-start justify-between gap-[0.5rem]">
+          <div className="flex items-center gap-[0.5rem] min-w-0">
+            <span className={`h-[0.5rem] w-[0.5rem] rounded-full shrink-0 ${cfg.dot}`} />
+            <div className="min-w-0">
+              <p className="text-[0.875rem] font-medium truncate">{agent.name}</p>
+              {agent.title && (
+                <p className="text-[0.75rem] text-muted-foreground truncate">{agent.title}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-[0.5rem] shrink-0">
+            <Badge variant={cfg.badge} className="text-[0.625rem]">{cfg.label}</Badge>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-[1.75rem] w-[1.75rem]"
+              title="Handmatig starten"
+              onClick={() => onTrigger(agent.id)}
+              disabled={isTriggering}
+            >
+              {isTriggering ? (
+                <Loader2 className="h-[0.75rem] w-[0.75rem] animate-spin" />
+              ) : (
+                <Zap className="h-[0.75rem] w-[0.75rem]" />
+              )}
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-[0.75rem] text-[0.75rem] text-muted-foreground">
+          <Badge variant="outline" className="text-[0.625rem]">{agent.role}</Badge>
+          <span className="truncate">{agent.adapterType?.replace('_local', '') ?? 'onbekend'}</span>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PaperclipOrchestrationPanel() {
+  const queryClient = useQueryClient();
+  const [isTriggeringId, setIsTriggeringId] = useState<string | null>(null);
+
+  const { data, isLoading, error } = useQuery<PaperclipAgent[]>({
+    queryKey: ['paperclip-agents'],
+    queryFn: async () => {
+      const res = await fetch('/api/paperclip/agents');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? 'Laden mislukt');
+      }
+      return res.json();
+    },
+    refetchInterval: 15_000,
+  });
+
+  const triggerMutation = useMutation({
+    mutationFn: async (agentId: string) => {
+      const res = await fetch('/api/paperclip/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId }),
+      });
+      if (!res.ok) throw new Error('Starten mislukt');
+    },
+    onMutate: (agentId) => setIsTriggeringId(agentId),
+    onSettled: () => {
+      setIsTriggeringId(null);
+      queryClient.invalidateQueries({ queryKey: ['paperclip-agents'] });
+    },
+  });
+
+  const agents = data ?? [];
+  const runningCount = agents.filter((a) => a.status === 'running').length;
+  const pausedCount = agents.filter((a) => a.status === 'paused').length;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-[20rem]">
+        <Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[20rem] gap-[1rem] text-muted-foreground">
+        <AlertTriangle className="h-[3rem] w-[3rem] opacity-40" />
+        <p className="text-[0.875rem] text-center max-w-[22rem]">
+          Paperclip is niet beschikbaar. Controleer of het platform actief is op poort 3100.
+        </p>
+      </div>
+    );
+  }
+
+  if (agents.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[20rem] gap-[1rem] text-muted-foreground">
+        <Bot className="h-[3rem] w-[3rem] opacity-30" />
+        <p className="text-[0.875rem]">Nog geen Paperclip agents. Stel het platform in via de CLI.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-[1rem] space-y-[1rem]">
+      {/* Stats */}
+      <div className="flex gap-[1.5rem] py-[0.5rem]">
+        <div className="flex items-center gap-[0.375rem] text-[0.8125rem]">
+          <span className="h-[0.5rem] w-[0.5rem] rounded-full bg-blue-500 animate-pulse" />
+          <span className="font-semibold">{runningCount}</span>
+          <span className="text-muted-foreground">bezig</span>
+        </div>
+        <div className="flex items-center gap-[0.375rem] text-[0.8125rem]">
+          <span className="h-[0.5rem] w-[0.5rem] rounded-full bg-amber-400" />
+          <span className="font-semibold">{pausedCount}</span>
+          <span className="text-muted-foreground">gepauzeerd</span>
+        </div>
+        <div className="flex items-center gap-[0.375rem] text-[0.8125rem]">
+          <Wallet className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
+          <span className="font-semibold">{agents.length}</span>
+          <span className="text-muted-foreground">totaal</span>
+        </div>
+      </div>
+
+      {/* Agent cards grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[0.75rem]">
+        {agents
+          .filter((a) => a.status !== 'terminated')
+          .map((agent) => (
+            <PaperclipAgentCard
+              key={agent.id}
+              agent={agent}
+              onTrigger={(id) => triggerMutation.mutate(id)}
+              isTriggeringId={isTriggeringId}
+            />
+          ))}
+      </div>
+
+      {agents.some((a) => a.status === 'terminated') && (
+        <details className="text-[0.8125rem] text-muted-foreground">
+          <summary className="cursor-pointer hover:text-foreground">
+            {agents.filter((a) => a.status === 'terminated').length} beëindigde agents
+          </summary>
+          <div className="mt-[0.5rem] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[0.75rem]">
+            {agents
+              .filter((a) => a.status === 'terminated')
+              .map((agent) => (
+                <PaperclipAgentCard
+                  key={agent.id}
+                  agent={agent}
+                  onTrigger={(id) => triggerMutation.mutate(id)}
+                  isTriggeringId={isTriggeringId}
+                />
+              ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
 /* ---------- Main Page ---------- */
 
 export default function AgentsPage() {
@@ -595,33 +796,51 @@ export default function AgentsPage() {
           <div>
             <h1 className="text-[1.5rem] font-bold tracking-tight">Agents</h1>
             <p className="text-[0.875rem] text-muted-foreground">
-              Orchestrate and manage your AI agent hierarchy
+              AI assistenten en automatisering voor jouw werkruimte
             </p>
           </div>
           <Button onClick={openCreateDialog}>
             <Plus className="h-[1rem] w-[1rem] mr-[0.375rem]" />
-            Create Agent
+            Nieuwe agent
           </Button>
         </div>
 
-        {/* Org chart area */}
-        <ScrollArea className="flex-1">
-          <div className="min-h-full p-[2rem] overflow-x-auto">
-            {loading ? (
-              <div className="flex items-center justify-center h-[20rem]">
-                <Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" />
+        {/* Tabs */}
+        <Tabs defaultValue="ai" className="flex-1 flex flex-col min-h-0">
+          <TabsList className="mx-[1rem] mt-[0.75rem] self-start">
+            <TabsTrigger value="ai">AI Assistenten</TabsTrigger>
+            <TabsTrigger value="orchestration" className="flex items-center gap-[0.375rem]">
+              <Zap className="h-[0.875rem] w-[0.875rem]" />
+              Orchestratie
+            </TabsTrigger>
+          </TabsList>
+
+          {/* AI Assistenten tab (existing content) */}
+          <TabsContent value="ai" className="flex-1 flex flex-col min-h-0 mt-0">
+            <ScrollArea className="flex-1">
+              <div className="min-h-full p-[2rem] overflow-x-auto">
+                {loading ? (
+                  <div className="flex items-center justify-center h-[20rem]">
+                    <Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <OrgChart
+                    agents={allAgents}
+                    selectedId={selectedAgentId}
+                    onSelect={(id) =>
+                      setSelectedAgent(selectedAgentId === id ? null : id)
+                    }
+                  />
+                )}
               </div>
-            ) : (
-              <OrgChart
-                agents={allAgents}
-                selectedId={selectedAgentId}
-                onSelect={(id) =>
-                  setSelectedAgent(selectedAgentId === id ? null : id)
-                }
-              />
-            )}
-          </div>
-        </ScrollArea>
+            </ScrollArea>
+          </TabsContent>
+
+          {/* Paperclip Orchestratie tab */}
+          <TabsContent value="orchestration" className="flex-1 overflow-auto mt-0">
+            <PaperclipOrchestrationPanel />
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* Detail slide-in panel */}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { parseBody, KanbanTaskCreateSchema } from '@/lib/validate';
 
 /* ------------------------------------------------------------------ */
 /*  GET  /api/kanban/tasks                                             */
@@ -57,7 +58,31 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.json(columns);
+    // Collect all kanban task IDs across all columns
+    const allTaskIds = columns.flatMap(col => col.tasks.map(t => t.id));
+
+    // Fetch running AgentTasks linked to these kanban tasks (for pulsing badge)
+    const runningAgentTasks = allTaskIds.length > 0
+      ? await prisma.agentTask.findMany({
+          where: { kanbanTaskId: { in: allTaskIds }, status: 'RUNNING' },
+          select: { id: true, kanbanTaskId: true, agentId: true },
+        })
+      : [];
+
+    const runningByKanbanTaskId = new Map(
+      runningAgentTasks.map(t => [t.kanbanTaskId!, t.id])
+    );
+
+    // Inject runningAgentTaskId into each task
+    const columnsWithAgentStatus = columns.map(col => ({
+      ...col,
+      tasks: col.tasks.map(task => ({
+        ...task,
+        runningAgentTaskId: runningByKanbanTaskId.get(task.id) ?? null,
+      })),
+    }));
+
+    return NextResponse.json(columnsWithAgentStatus);
   } catch (error) {
     console.error('[GET /api/kanban/tasks]', error);
     return NextResponse.json(
@@ -79,19 +104,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json();
-    const {
-      title, description, priority, labels, columnId,
-      assigneeId, agentId, taskNumber, startDate,
-      estimatedHours, parentTaskId, dueDate,
-    } = body;
-
-    if (!title || !columnId) {
-      return NextResponse.json(
-        { error: 'title and columnId are required' },
-        { status: 400 },
-      );
-    }
+    const parsed = parseBody(KanbanTaskCreateSchema, await req.json());
+    if (!parsed.success) return parsed.response;
+    const { title, description, priority, labels, columnId, assigneeId, agentId, dueDate, startDate, estimatedHours } = parsed.data;
+    const parentTaskId: string | null = null;
 
     const maxOrder = await prisma.kanbanTask.aggregate({
       where: { columnId },
@@ -116,7 +132,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Auto task numbering: if column belongs to a project board, increment counter
-    let finalTaskNumber = taskNumber || null;
+    let finalTaskNumber: string | null = null;
     if (!finalTaskNumber) {
       const column = await prisma.kanbanColumn.findUnique({
         where: { id: columnId },
@@ -172,6 +188,10 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
     const { id, columnId, order, title, description, priority, labels, assigneeId, agentId, dueDate, startDate, estimatedHours } = body;
 
@@ -188,6 +208,22 @@ export async function PATCH(req: NextRequest) {
         { error: 'Task not found' },
         { status: 404 },
       );
+    }
+
+    // Non-admins must be project members to update tasks
+    if (session.user.role !== 'ADMIN') {
+      const col = await prisma.kanbanColumn.findUnique({
+        where: { id: existing.columnId },
+        select: { board: { select: { projectId: true } } },
+      });
+      if (col?.board?.projectId) {
+        const membership = await prisma.projectMember.findFirst({
+          where: { projectId: col.board.projectId, userId: session.user.id },
+        });
+        if (!membership) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+      }
     }
 
     const targetColumnId = columnId ?? existing.columnId;

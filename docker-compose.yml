@@ -19,6 +19,9 @@ services:
       ANTHROPIC_CLIENT_SECRET: ${ANTHROPIC_CLIENT_SECRET:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Admin Chat daemon fallback credentials (used when no OAuth token in DB yet)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:
       - solarif-data:/solarif/data
     depends_on:
@@ -26,11 +29,11 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health > /dev/null && wget -qO- http://localhost:18800/api/cocreatie/health > /dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 90s
 
   db:
     image: postgres:16-alpine

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import {
   LayoutDashboard,
   MessageSquare,
@@ -14,6 +15,9 @@ import {
   PanelLeftClose,
   PanelLeft,
   Zap,
+  Target,
+  ShieldCheck,
+  Clock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -27,6 +31,9 @@ const navItems = [
   { label: 'Projects', href: '/projects', icon: Kanban },
   { label: 'Knowledge', href: '/knowledge', icon: BookOpen },
   { label: 'Agents', href: '/agents', icon: Bot },
+  { label: 'Routines', href: '/routines', icon: Clock },
+  { label: 'Doelen', href: '/goals', icon: Target },
+  { label: 'Goedkeuringen', href: '/approvals', icon: ShieldCheck, adminOnly: true },
   { label: 'Analytics', href: '/analytics', icon: BarChart3 },
 ];
 
@@ -38,12 +45,14 @@ const bottomItems = [
 export function AppSidebar() {
   const pathname = usePathname();
   const { isOpen, toggle } = useSidebarStore();
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === 'ADMIN';
 
   return (
     <TooltipProvider delayDuration={0}>
       <aside
         className={cn(
-          'fixed left-0 top-0 z-40 flex h-full flex-col border-r bg-sidebar text-sidebar-foreground transition-all duration-300',
+          'hidden md:flex fixed left-0 top-0 z-40 h-full flex-col border-r bg-sidebar text-sidebar-foreground transition-all duration-300',
           isOpen ? 'w-[16rem]' : 'w-[4rem]'
         )}
       >
@@ -70,7 +79,7 @@ export function AppSidebar() {
         {/* Main Nav */}
         <nav className="flex-1 overflow-y-auto py-[0.5rem]">
           <ul className="flex flex-col gap-[0.25rem] px-[0.5rem]">
-            {navItems.map((item) => {
+            {navItems.filter((item) => !item.adminOnly || isAdmin).map((item) => {
               const isActive = pathname === item.href ||
                 (item.href !== '/' && pathname.startsWith(item.href));
 
@@ -105,7 +114,7 @@ export function AppSidebar() {
         <div className="border-t py-[0.5rem]">
           <Separator className="mb-[0.5rem]" />
           <ul className="flex flex-col gap-[0.25rem] px-[0.5rem]">
-            {bottomItems.map((item) => {
+            {bottomItems.filter((item) => !item.adminOnly || isAdmin).map((item) => {
               const isActive = pathname.startsWith(item.href);
 
               return (

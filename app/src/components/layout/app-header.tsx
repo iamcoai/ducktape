@@ -91,7 +91,7 @@ export function AppHeader() {
     <header
       className={cn(
         'sticky top-0 z-30 flex h-[3.5rem] items-center gap-[1rem] border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-[1.5rem] transition-all duration-300',
-        isOpen ? 'ml-[16rem]' : 'ml-[4rem]'
+        isOpen ? 'md:ml-[16rem]' : 'md:ml-[4rem]'
       )}
     >
       {/* Search */}

@@ -34,5 +34,12 @@ export async function GET(
     return NextResponse.json({ error: 'Task not found' }, { status: 404 });
   }
 
-  return NextResponse.json(task);
+  // Fetch latest AgentTask for this kanban task (for Agent Activiteit tab)
+  const agentTask = await prisma.agentTask.findFirst({
+    where: { kanbanTaskId: id },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, status: true, progress: true, label: true, createdAt: true },
+  });
+
+  return NextResponse.json({ ...task, agentTask: agentTask ?? null });
 }

@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +20,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ArrowLeft, Plus, Loader2, GripVertical } from 'lucide-react';
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  type DragStartEvent,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ArrowLeft, Plus, Loader2, Bot } from 'lucide-react';
 import { TaskDetailPanel } from '@/components/tasks/task-detail-panel';
 
 interface Column {
@@ -41,6 +56,9 @@ interface Task {
   taskNumber: string | null;
   assigneeId: string | null;
   dueDate: string | null;
+  agentId: string | null;
+  agentTaskId: string | null;
+  agentTaskStatus: string | null;
 }
 
 interface ProjectData {
@@ -66,6 +84,143 @@ const priorityColors: Record<string, string> = {
   LOW: 'bg-blue-500',
 };
 
+/* ── Droppable Column ── */
+function BoardColumn({
+  column,
+  onAddTask,
+  onCardClick,
+}: {
+  column: Column;
+  onAddTask: () => void;
+  onCardClick: (id: string) => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+
+  return (
+    <div className="flex flex-col w-[18rem] shrink-0">
+      {/* Column Header */}
+      <div className="flex items-center justify-between mb-[0.5rem] px-[0.25rem]">
+        <div className="flex items-center gap-[0.5rem]">
+          <h3 className="text-[0.875rem] font-semibold">{column.name}</h3>
+          <Badge variant="secondary" className="text-[0.625rem]">
+            {column.tasks.length}
+          </Badge>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-[1.5rem] w-[1.5rem]"
+          onClick={onAddTask}
+        >
+          <Plus className="h-[0.875rem] w-[0.875rem]" />
+        </Button>
+      </div>
+
+      {/* Drop zone */}
+      <div
+        ref={setNodeRef}
+        className={`flex flex-col gap-[0.5rem] flex-1 min-h-[8rem] rounded-[var(--radius)] p-[0.5rem] transition-colors ${
+          isOver ? 'bg-accent/40' : 'bg-muted/30'
+        }`}
+      >
+        <SortableContext
+          items={column.tasks.map((t) => t.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {column.tasks.map((task) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              onClick={() => onCardClick(task.id)}
+            />
+          ))}
+        </SortableContext>
+      </div>
+    </div>
+  );
+}
+
+/* ── Draggable Task Card ── */
+function TaskCard({
+  task,
+  onClick,
+  isOverlay,
+}: {
+  task: Task;
+  onClick?: () => void;
+  isOverlay?: boolean;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id, data: { task } });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={`rounded-[var(--radius)] border bg-card p-[0.75rem] cursor-grab active:cursor-grabbing transition-shadow select-none ${
+        isDragging && !isOverlay ? 'opacity-30' : ''
+      } ${isOverlay ? 'shadow-lg ring-1 ring-primary/20' : 'hover:shadow-sm'} ${
+        task.agentTaskStatus === 'RUNNING' ? 'ring-1 ring-blue-400/60' : ''
+      }`}
+      onClick={() => {
+        if (!isDragging && onClick) onClick();
+      }}
+    >
+      <div className="flex items-center gap-[0.375rem] mb-[0.25rem]">
+        {task.taskNumber && (
+          <span className="text-[0.6875rem] font-mono text-muted-foreground">
+            {task.taskNumber}
+          </span>
+        )}
+        <div
+          className={`h-[0.375rem] w-[0.375rem] rounded-full shrink-0 ${
+            priorityColors[task.priority] || 'bg-gray-400'
+          }`}
+        />
+        {task.agentId && (
+          <div className="ml-auto flex items-center gap-[0.25rem]">
+            {task.agentTaskStatus === 'RUNNING' && (
+              <span className="h-[0.375rem] w-[0.375rem] rounded-full bg-blue-500 animate-pulse" />
+            )}
+            <Bot className="h-[0.75rem] w-[0.75rem] text-muted-foreground/60" />
+          </div>
+        )}
+      </div>
+      <p className="text-[0.8125rem] font-medium leading-tight">{task.title}</p>
+      {task.labels && (
+        <div className="flex flex-wrap gap-[0.25rem] mt-[0.375rem]">
+          {task.labels
+            .split(',')
+            .filter(Boolean)
+            .map((label) => (
+              <Badge
+                key={label}
+                variant="outline"
+                className="text-[0.5625rem] px-[0.25rem] py-0"
+              >
+                {label.trim()}
+              </Badge>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Main Board Page ── */
 export default function ProjectBoardPage() {
   const params = useParams();
   const projectId = params.projectId as string;
@@ -76,18 +231,21 @@ export default function ProjectBoardPage() {
   const [creating, setCreating] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [taskForm, setTaskForm] = useState({
     title: '',
     description: '',
     priority: 'MEDIUM',
   });
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+
   const fetchProject = useCallback(async () => {
     try {
       const res = await fetch(`/api/projects/${projectId}`);
-      if (res.ok) {
-        setProject(await res.json());
-      }
+      if (res.ok) setProject(await res.json());
     } finally {
       setLoading(false);
     }
@@ -97,19 +255,75 @@ export default function ProjectBoardPage() {
     fetchProject();
   }, [fetchProject]);
 
+  const board = project?.boards[0];
+
+  // Build taskId → columnId lookup for drag-end resolution
+  const taskColumnMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const col of board?.columns ?? []) {
+      for (const task of col.tasks) map.set(task.id, col.id);
+    }
+    return map;
+  }, [board]);
+
+  function handleDragStart(event: DragStartEvent) {
+    const task = (event.active.data.current as { task: Task } | undefined)?.task;
+    setActiveTask(task ?? null);
+  }
+
+  async function handleDragEnd(event: DragEndEvent) {
+    setActiveTask(null);
+    const { active, over } = event;
+    if (!over || !project || !board) return;
+
+    const taskId = active.id as string;
+    const sourceColumnId = taskColumnMap.get(taskId);
+    if (!sourceColumnId) return;
+
+    // "over" may be a column id or another task id — resolve to column
+    const isOverColumn = board.columns.some((c) => c.id === over.id);
+    const targetColumnId = isOverColumn
+      ? (over.id as string)
+      : (taskColumnMap.get(over.id as string) ?? null);
+
+    if (!targetColumnId || targetColumnId === sourceColumnId) return;
+
+    const newOrder = board.columns.find((c) => c.id === targetColumnId)?.tasks.length ?? 0;
+
+    // Optimistic update
+    setProject((prev) => {
+      if (!prev) return prev;
+      const movedTask = board.columns
+        .find((c) => c.id === sourceColumnId)
+        ?.tasks.find((t) => t.id === taskId);
+      if (!movedTask) return prev;
+      return {
+        ...prev,
+        boards: prev.boards.map((b) => ({
+          ...b,
+          columns: b.columns.map((col) => {
+            if (col.id === sourceColumnId)
+              return { ...col, tasks: col.tasks.filter((t) => t.id !== taskId) };
+            if (col.id === targetColumnId)
+              return { ...col, tasks: [...col.tasks, movedTask] };
+            return col;
+          }),
+        })),
+      };
+    });
+
+    // Persist
+    await fetch('/api/kanban/tasks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: taskId, columnId: targetColumnId, order: newOrder }),
+    });
+  }
+
   const handleCreateTask = async () => {
     if (!taskForm.title || !selectedColumnId) return;
     setCreating(true);
-
     try {
-      // Get current task count for ordering
-      const board = project?.boards[0];
-      const column = board?.columns.find(c => c.id === selectedColumnId);
-      const order = column?.tasks.length || 0;
-
-      // Increment project task counter for numbering
-      const taskNumber = project ? `${project.prefix}-${project.totalTasks + 1}` : undefined;
-
       const res = await fetch('/api/kanban/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -118,11 +332,8 @@ export default function ProjectBoardPage() {
           description: taskForm.description || null,
           priority: taskForm.priority,
           columnId: selectedColumnId,
-          order,
-          taskNumber,
         }),
       });
-
       if (res.ok) {
         setTaskDialogOpen(false);
         setTaskForm({ title: '', description: '', priority: 'MEDIUM' });
@@ -145,8 +356,6 @@ export default function ProjectBoardPage() {
     return <div className="p-[1.5rem]">Project niet gevonden</div>;
   }
 
-  const board = project.boards[0];
-
   return (
     <div className="flex flex-col h-full">
       {/* Project Header */}
@@ -163,7 +372,8 @@ export default function ProjectBoardPage() {
         <div>
           <h1 className="text-[1.125rem] font-bold">{project.name}</h1>
           <p className="text-[0.75rem] text-muted-foreground">
-            {project.department.name} · {project.prefix} · {project.progress}% voltooid ({project.doneTasks}/{project.totalTasks})
+            {project.department.name} · {project.prefix} · {project.progress}%
+            voltooid ({project.doneTasks}/{project.totalTasks})
           </p>
         </div>
       </div>
@@ -171,83 +381,31 @@ export default function ProjectBoardPage() {
       {/* Board */}
       {board ? (
         <div className="flex-1 overflow-x-auto p-[1rem]">
-          <div className="flex gap-[1rem] h-full min-w-max">
-            {board.columns.map((column) => (
-              <div
-                key={column.id}
-                className="flex flex-col w-[18rem] bg-muted/30 rounded-[var(--radius)] p-[0.5rem]"
-              >
-                {/* Column Header */}
-                <div className="flex items-center justify-between mb-[0.5rem] px-[0.25rem]">
-                  <div className="flex items-center gap-[0.5rem]">
-                    <h3 className="text-[0.875rem] font-semibold">{column.name}</h3>
-                    <Badge variant="secondary" className="text-[0.625rem]">
-                      {column.tasks.length}
-                    </Badge>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-[1.5rem] w-[1.5rem]"
-                    onClick={() => {
-                      setSelectedColumnId(column.id);
-                      setTaskDialogOpen(true);
-                    }}
-                  >
-                    <Plus className="h-[0.875rem] w-[0.875rem]" />
-                  </Button>
-                </div>
-
-                {/* Tasks */}
-                <div className="flex flex-col gap-[0.5rem] flex-1 overflow-y-auto">
-                  {column.tasks.map((task) => (
-                    <Card
-                      key={task.id}
-                      className="cursor-pointer hover:shadow-sm transition-shadow"
-                      onClick={() => {
-                        setSelectedTaskId(task.id);
-                        setDetailOpen(true);
-                      }}
-                    >
-                      <CardContent className="p-[0.75rem]">
-                        <div className="flex items-start gap-[0.5rem]">
-                          <GripVertical className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0 mt-[0.125rem]" />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-[0.375rem] mb-[0.25rem]">
-                              {task.taskNumber && (
-                                <span className="text-[0.6875rem] font-mono text-muted-foreground">
-                                  {task.taskNumber}
-                                </span>
-                              )}
-                              <div
-                                className={`h-[0.375rem] w-[0.375rem] rounded-full ${priorityColors[task.priority] || 'bg-gray-400'}`}
-                              />
-                            </div>
-                            <p className="text-[0.8125rem] font-medium leading-tight">
-                              {task.title}
-                            </p>
-                            {task.labels && (
-                              <div className="flex flex-wrap gap-[0.25rem] mt-[0.375rem]">
-                                {task.labels.split(',').filter(Boolean).map((label) => (
-                                  <Badge
-                                    key={label}
-                                    variant="outline"
-                                    className="text-[0.5625rem] px-[0.25rem] py-0"
-                                  >
-                                    {label.trim()}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+          <DndContext
+            sensors={sensors}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+          >
+            <div className="flex gap-[1rem] h-full min-w-max">
+              {board.columns.map((column) => (
+                <BoardColumn
+                  key={column.id}
+                  column={column}
+                  onAddTask={() => {
+                    setSelectedColumnId(column.id);
+                    setTaskDialogOpen(true);
+                  }}
+                  onCardClick={(id) => {
+                    setSelectedTaskId(id);
+                    setDetailOpen(true);
+                  }}
+                />
+              ))}
+            </div>
+            <DragOverlay>
+              {activeTask ? <TaskCard task={activeTask} isOverlay /> : null}
+            </DragOverlay>
+          </DndContext>
         </div>
       ) : (
         <div className="p-[1.5rem] text-muted-foreground">
@@ -281,7 +439,9 @@ export default function ProjectBoardPage() {
             <Input
               placeholder="Beschrijving (optioneel)"
               value={taskForm.description}
-              onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
+              onChange={(e) =>
+                setTaskForm({ ...taskForm, description: e.target.value })
+              }
             />
             <Select
               value={taskForm.priority}
@@ -302,8 +462,15 @@ export default function ProjectBoardPage() {
             <Button variant="outline" onClick={() => setTaskDialogOpen(false)}>
               Annuleren
             </Button>
-            <Button onClick={handleCreateTask} disabled={creating || !taskForm.title}>
-              {creating ? <Loader2 className="h-[1rem] w-[1rem] animate-spin" /> : 'Aanmaken'}
+            <Button
+              onClick={handleCreateTask}
+              disabled={creating || !taskForm.title}
+            >
+              {creating ? (
+                <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
+              ) : (
+                'Aanmaken'
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

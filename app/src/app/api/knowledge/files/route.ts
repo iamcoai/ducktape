@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { processDocument } from '@/lib/knowledge-processor';
+import { getAccessibleResourceIds } from '@/lib/access-control';
 
 /* ------------------------------------------------------------------ */
 /*  GET  — Return the full file tree (recursive)                       */
@@ -17,9 +18,23 @@ export async function GET() {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const files = await prisma.knowledgeFile.findMany({
+    const allFiles = await prisma.knowledgeFile.findMany({
       orderBy: [{ type: 'asc' }, { name: 'asc' }],
     });
+
+    // For non-admins, filter to explicitly granted files if any grants exist
+    let files = allFiles;
+    if (session.user.role !== 'ADMIN') {
+      const accessibleIds = await getAccessibleResourceIds(
+        session.user.id,
+        session.user.role,
+        'knowledgeFile',
+        'read'
+      );
+      if (accessibleIds.length > 0) {
+        files = allFiles.filter(f => accessibleIds.includes(f.id));
+      }
+    }
 
     // Build a tree from the flat list
     interface TreeNode {

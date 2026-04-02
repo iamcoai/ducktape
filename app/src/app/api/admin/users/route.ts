@@ -1,7 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+
+const createUserSchema = z.object({
+  name: z.string().min(1).max(100),
+  email: z.string().email(),
+  password: z.string().min(8).max(128),
+  role: z.enum(['ADMIN', 'USER']).optional(),
+});
+
+const updateUserSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(100).optional(),
+  email: z.string().email().optional(),
+  password: z.string().min(8).max(128).optional(),
+  role: z.enum(['ADMIN', 'USER']).optional(),
+  canAccessKnowledge: z.boolean().optional(),
+  aiEnabled: z.boolean().optional(),
+});
 
 export async function GET() {
   const session = await auth();
@@ -32,11 +50,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { name, email, password, role } = await req.json();
-
-  if (!name || !email || !password) {
-    return NextResponse.json({ error: 'name, email, and password are required' }, { status: 400 });
+  const body = await req.json();
+  const parsed = createUserSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Validation error', details: parsed.error.errors }, { status: 400 });
   }
+  const { name, email, password, role } = parsed.data;
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -70,16 +89,19 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { id, name, email, password, role } = await req.json();
-
-  if (!id) {
-    return NextResponse.json({ error: 'id is required' }, { status: 400 });
+  const body = await req.json();
+  const parsed = updateUserSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Validation error', details: parsed.error.errors }, { status: 400 });
   }
+  const { id, name, email, password, role, canAccessKnowledge, aiEnabled } = parsed.data;
 
   const data: Record<string, unknown> = {};
   if (name !== undefined) data.name = name;
   if (email !== undefined) data.email = email;
   if (role !== undefined) data.role = role;
+  if (canAccessKnowledge !== undefined) data.canAccessKnowledge = canAccessKnowledge;
+  if (aiEnabled !== undefined) data.aiEnabled = aiEnabled;
   if (password) data.passwordHash = await bcrypt.hash(password, 12);
 
   const user = await prisma.user.update({
