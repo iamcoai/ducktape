@@ -3,10 +3,10 @@ node_modules/
 *.tsbuildinfo
 .DS_Store
 openclaw-reference/
-openclaw-reference/
 open-webui-reference/
 context-hub-reference/
 openviking-reference/
 cowork-reference/
 paperclip-reference/
+claude-code-source/
 samantha-cli/

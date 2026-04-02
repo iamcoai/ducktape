@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/card';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { useOnboardingStore } from '@/lib/stores/onboarding-store';
-import { getAllProviders, getProvidersByGroup } from '@/lib/providers/registry';
+import { getAllProviders, getProvidersByGroup, validateApiKey } from '@/lib/providers/registry';
 import type { ProviderGroup } from '@/lib/providers/types';
 
 type Step = 'account' | 'provider' | 'team' | 'scrape' | 'complete';
@@ -216,8 +216,9 @@ function SetupContent() {
     if (!provider || !apiKeyInput) return;
 
     // Client-side prefix validation before hitting the API
-    if (provider.keyPrefix && !apiKeyInput.startsWith(provider.keyPrefix)) {
-      setTestResult({ success: false, message: `API key moet beginnen met "${provider.keyPrefix}"` });
+    if (!validateApiKey(providerId, apiKeyInput)) {
+      const prefix = provider.keyPrefix;
+      setTestResult({ success: false, message: prefix ? `API key moet beginnen met "${prefix}"` : 'Ongeldige API key' });
       return;
     }
 
@@ -238,6 +239,13 @@ function SetupContent() {
   };
 
   const handleApiKeySubmit = async (providerId: string) => {
+    // Validate key format before saving
+    if (!validateApiKey(providerId, apiKeyInput)) {
+      const provider = ALL_PROVIDERS.find((p) => p.id === providerId);
+      const prefix = provider?.keyPrefix;
+      setErrorMessage(prefix ? `API key moet beginnen met "${prefix}"` : 'Ongeldige API key');
+      return;
+    }
     setIsLoading(true);
     setErrorMessage(null);
     try {
@@ -264,6 +272,10 @@ function SetupContent() {
   };
 
   const handleManualKeySubmit = async () => {
+    if (!validateApiKey('openrouter', formData.openrouterKey)) {
+      setErrorMessage('OpenRouter key moet beginnen met "sk-or-"');
+      return;
+    }
     setIsLoading(true);
     setErrorMessage(null);
     try {
@@ -289,6 +301,10 @@ function SetupContent() {
   };
 
   const handleTeamKeySubmit = async () => {
+    if (formData.openrouterKey && !validateApiKey('openrouter', formData.openrouterKey)) {
+      setErrorMessage('OpenRouter key moet beginnen met "sk-or-"');
+      return;
+    }
     setIsLoading(true);
     setErrorMessage(null);
     try {
