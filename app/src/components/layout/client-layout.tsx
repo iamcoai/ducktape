@@ -6,6 +6,7 @@ import { AppSidebar } from './app-sidebar';
 import { AppHeader } from './app-header';
 import { MobileNav } from './mobile-nav';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
+import { SupportChatButton } from '@/components/chat/support-chat';
 import { useSidebarStore } from '@/lib/stores/sidebar-store';
 import { cn } from '@/lib/utils';
 
@@ -43,6 +44,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
         </main>
         <MobileNav />
         <OnboardingWizard />
+        <SupportChatButton />
       </div>
     </ThemeProvider>
   );
