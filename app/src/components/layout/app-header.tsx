@@ -94,11 +94,11 @@ export function AppHeader() {
         isOpen ? 'md:ml-[16rem]' : 'md:ml-[4rem]'
       )}
     >
-      {/* Search */}
-      <div className="relative flex-1 max-w-[24rem]">
+      {/* Search — hidden on mobile, shown on sm+ */}
+      <div className="relative hidden sm:flex flex-1 max-w-[24rem]">
         <Search className="absolute left-[0.75rem] top-1/2 -translate-y-1/2 h-[1rem] w-[1rem] text-muted-foreground" />
         <Input
-          placeholder="Search..."
+          placeholder="Zoeken..."
           className="pl-[2.25rem] h-[2.25rem] bg-muted/50"
         />
       </div>

@@ -27,27 +27,29 @@ export default function ProjectLayout({
 
   return (
     <div className="flex flex-col h-full">
-      {/* View Switcher */}
-      <div className="flex items-center gap-[0.25rem] px-[1rem] pt-[0.5rem] border-b pb-[0.5rem]">
-        {views.map((view) => {
-          const Icon = view.icon;
-          const isActive = activeView === view.key;
-          return (
-            <Link
-              key={view.key}
-              href={`/projects/${projectId}/${view.key}`}
-              className={cn(
-                'flex items-center gap-[0.375rem] px-[0.75rem] py-[0.375rem] rounded-[var(--radius)] text-[0.8125rem] font-medium transition-colors',
-                isActive
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-              )}
-            >
-              <Icon className="h-[0.875rem] w-[0.875rem]" />
-              {view.label}
-            </Link>
-          );
-        })}
+      {/* View Switcher — horizontally scrollable on mobile */}
+      <div className="overflow-x-auto border-b">
+        <div className="flex items-center gap-[0.25rem] px-[1rem] pt-[0.5rem] pb-[0.5rem] min-w-max">
+          {views.map((view) => {
+            const Icon = view.icon;
+            const isActive = activeView === view.key;
+            return (
+              <Link
+                key={view.key}
+                href={`/projects/${projectId}/${view.key}`}
+                className={cn(
+                  'flex items-center gap-[0.375rem] px-[0.75rem] py-[0.375rem] rounded-[var(--radius)] text-[0.8125rem] font-medium transition-colors whitespace-nowrap',
+                  isActive
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+                )}
+              >
+                <Icon className="h-[0.875rem] w-[0.875rem]" />
+                {view.label}
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
       {/* View Content */}

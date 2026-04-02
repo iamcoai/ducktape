@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react';
 import { useChat } from '@ai-sdk/react';
 import {
   Send, Loader2, Bot, User, ArrowLeft, RotateCcw, Square,
-  Copy, Check, Pencil, Trash2, RefreshCw,
+  Copy, Check, Pencil, Trash2, RefreshCw, Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -237,7 +237,7 @@ export default function ChatSessionPage() {
   // If Admin Chat mode, render the full Admin Chat
   if (chatMode === 'admin') {
     return (
-      <div className="flex h-[calc(100vh-3.5rem)] flex-col">
+      <div className="flex h-[calc(100vh-7.5rem)] md:h-[calc(100vh-3.5rem)] flex-col">
         <header className="flex items-center gap-[0.75rem] border-b px-[1rem] py-[0.5rem] shrink-0">
           <Button variant="ghost" size="icon" className="md:hidden h-[2rem] w-[2rem]" onClick={() => router.push('/chat')}>
             <ArrowLeft className="h-[1rem] w-[1rem]" />
@@ -245,11 +245,11 @@ export default function ChatSessionPage() {
           {/* Mode Toggle — Admin Chat only visible to ADMIN role */}
           {isAdmin && (
             <div className="flex items-center rounded-[var(--radius)] border bg-muted p-[0.125rem] gap-[0.125rem]">
-              <button onClick={() => setChatMode('ai')} className="flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium text-muted-foreground">
-                <MessageSquare className="h-[0.75rem] w-[0.75rem]" /> AI Chat
+              <button onClick={() => setChatMode('ai')} className={cn('flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium transition-colors', 'text-muted-foreground')}>
+                <MessageSquare className="h-[0.75rem] w-[0.75rem]" /> AI Assistent
               </button>
-              <button onClick={() => setChatMode('admin')} className="flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium bg-amber-500/20 text-amber-700 dark:text-amber-400 shadow-sm">
-                <Terminal className="h-[0.75rem] w-[0.75rem]" /> Admin Chat
+              <button onClick={() => setChatMode('admin')} className={cn('flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium transition-colors', 'bg-amber-500/20 text-amber-700 dark:text-amber-400 shadow-sm')}>
+                <Terminal className="h-[0.75rem] w-[0.75rem]" /> Admin Modus <Lock className="h-[0.625rem] w-[0.625rem] opacity-60" />
               </button>
             </div>
           )}
@@ -262,7 +262,7 @@ export default function ChatSessionPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)]">
+    <div className="flex h-[calc(100vh-7.5rem)] md:h-[calc(100vh-3.5rem)]">
     <div className="flex flex-col flex-1 min-w-0">
       {/* Header */}
       <header className="flex items-center gap-[0.75rem] border-b px-[1rem] py-[0.5rem] shrink-0">
@@ -280,7 +280,7 @@ export default function ChatSessionPage() {
               )}
             >
               <MessageSquare className="h-[0.75rem] w-[0.75rem]" />
-              AI Chat
+              AI Assistent
             </button>
             <button
               onClick={() => setChatMode('admin')}
@@ -290,7 +290,8 @@ export default function ChatSessionPage() {
               )}
             >
               <Terminal className="h-[0.75rem] w-[0.75rem]" />
-              Admin Chat
+              Admin Modus
+              <Lock className="h-[0.625rem] w-[0.625rem] opacity-60" />
             </button>
           </div>
         )}
@@ -536,7 +537,7 @@ export default function ChatSessionPage() {
 
     {/* Toast notification */}
     {toastMsg && (
-      <div className="fixed bottom-[5rem] left-1/2 -translate-x-1/2 z-50 bg-foreground text-background text-[0.8125rem] font-medium px-[1rem] py-[0.5rem] rounded-[0.5rem] shadow-lg pointer-events-none">
+      <div className="fixed bottom-[5.5rem] md:bottom-[2rem] left-1/2 -translate-x-1/2 z-50 bg-foreground text-background text-[0.8125rem] font-medium px-[1rem] py-[0.5rem] rounded-[0.5rem] shadow-lg pointer-events-none">
         {toastMsg}
       </div>
     )}

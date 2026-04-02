@@ -13,3 +13,4 @@ samantha-cli/
 logs/
 .playwright-mcp/
 docs/superpowers/
+.gstack/

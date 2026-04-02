@@ -1,8 +1,16 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { TaskDetailPanel } from '@/components/tasks/task-detail-panel';
 
@@ -14,11 +22,15 @@ interface Task {
   dueDate: string | null;
 }
 
+interface Column {
+  id: string;
+  name: string;
+  tasks: Task[];
+}
+
 interface ProjectData {
   boards: Array<{
-    columns: Array<{
-      tasks: Task[];
-    }>;
+    columns: Column[];
   }>;
 }
 
@@ -36,6 +48,13 @@ export default function CalendarViewPage() {
   const [loading, setLoading] = useState(true);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [createDialogDate, setCreateDialogDate] = useState<string | null>(null);
+  const [createTitle, setCreateTitle] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const defaultColumnId = useMemo(() => {
+    return project?.boards?.[0]?.columns?.[0]?.id ?? null;
+  }, [project]);
 
   const fetchProject = useCallback(async () => {
     try {
@@ -47,6 +66,30 @@ export default function CalendarViewPage() {
   }, [projectId]);
 
   useEffect(() => { fetchProject(); }, [fetchProject]);
+
+  const handleCreateTask = async () => {
+    if (!createTitle.trim() || !defaultColumnId || !createDialogDate) return;
+    setCreating(true);
+    try {
+      const res = await fetch('/api/kanban/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: createTitle.trim(),
+          priority: 'MEDIUM',
+          columnId: defaultColumnId,
+          dueDate: createDialogDate,
+        }),
+      });
+      if (res.ok) {
+        setCreateDialogDate(null);
+        setCreateTitle('');
+        await fetchProject();
+      }
+    } finally {
+      setCreating(false);
+    }
+  };
 
   if (loading) return <div className="flex items-center justify-center h-[20rem]"><Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" /></div>;
 
@@ -120,7 +163,8 @@ export default function CalendarViewPage() {
           return (
             <div
               key={day.dateKey}
-              className={`min-h-[5rem] rounded-[var(--radius)] border p-[0.25rem] ${
+              onClick={() => setCreateDialogDate(day.dateKey)}
+              className={`min-h-[5rem] rounded-[var(--radius)] border p-[0.25rem] cursor-pointer ${
                 isToday ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-accent/50'
               }`}
             >
@@ -131,7 +175,7 @@ export default function CalendarViewPage() {
                 {dayTasks.slice(0, 3).map((task) => (
                   <button
                     key={task.id}
-                    onClick={() => setSelectedTaskId(task.id)}
+                    onClick={(e) => { e.stopPropagation(); setSelectedTaskId(task.id); }}
                     className="flex items-center gap-[0.25rem] text-left text-[0.625rem] rounded px-[0.25rem] py-[0.0625rem] hover:bg-accent cursor-pointer truncate"
                   >
                     <div className={`h-[0.375rem] w-[0.375rem] rounded-full shrink-0 ${priorityDot[task.priority] || 'bg-gray-400'}`} />
@@ -148,6 +192,35 @@ export default function CalendarViewPage() {
           );
         })}
       </div>
+
+      <Dialog open={!!createDialogDate} onOpenChange={(open) => { if (!open) { setCreateDialogDate(null); setCreateTitle(''); } }}>
+        <DialogContent className="sm:max-w-[26rem]">
+          <DialogHeader>
+            <DialogTitle>Nieuwe taak aanmaken</DialogTitle>
+          </DialogHeader>
+          {createDialogDate && (
+            <p className="text-[0.8125rem] text-muted-foreground -mt-[0.25rem]">
+              Deadline: {new Date(createDialogDate + 'T00:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </p>
+          )}
+          <Input
+            placeholder="Taaknaam..."
+            value={createTitle}
+            onChange={(e) => setCreateTitle(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleCreateTask(); }}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setCreateDialogDate(null); setCreateTitle(''); }}>
+              Annuleren
+            </Button>
+            <Button onClick={handleCreateTask} disabled={!createTitle.trim() || creating}>
+              {creating ? <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin mr-[0.375rem]" /> : null}
+              Aanmaken
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <TaskDetailPanel
         taskId={selectedTaskId}

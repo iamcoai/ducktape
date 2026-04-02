@@ -175,22 +175,22 @@ export function DashboardContent() {
   return (
     <div className="flex flex-col gap-[1.5rem]">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-[0.75rem]">
         <div>
           <h1 className="text-[1.75rem] font-bold tracking-tight">Dashboard</h1>
           <p className="text-[0.875rem] text-muted-foreground">
-            Welcome back. Here is your workspace overview.
+            Welkom terug. Hier is je workspace overzicht.
           </p>
         </div>
-        <div className="flex gap-[0.5rem]">
+        <div className="flex gap-[0.5rem] shrink-0">
           <Button asChild size="sm">
             <Link href="/chat">
-              <Plus className="h-[1rem] w-[1rem] mr-[0.25rem]" /> New Chat
+              <Plus className="h-[1rem] w-[1rem] mr-[0.25rem]" /> Nieuwe Chat
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href="/projects">
-              <Plus className="h-[1rem] w-[1rem] mr-[0.25rem]" /> New Task
+              <Plus className="h-[1rem] w-[1rem] mr-[0.25rem]" /> Nieuwe Taak
             </Link>
           </Button>
         </div>

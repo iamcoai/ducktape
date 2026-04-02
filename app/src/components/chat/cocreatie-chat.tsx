@@ -146,7 +146,7 @@ export function AdminChat({ chatId }: { chatId: string }) {
                   <div key={tc.id} className="rounded-[0.5rem] overflow-hidden" style={{ border: '1px solid #e5e5e0' }}>
                     <button onClick={() => toggle(tc.id)} className="w-full flex items-center gap-[0.5rem] px-[0.625rem] py-[0.5rem] text-left" style={{ background: tc.status === 'running' ? 'rgba(196,145,123,0.08)' : 'transparent' }}>
                       {tc.status === 'running' ? <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin shrink-0" style={{ color: '#c4917b' }} /> : tc.status === 'done' ? <Check className="h-[0.875rem] w-[0.875rem] shrink-0" style={{ color: '#22c55e' }} /> : <X className="h-[0.875rem] w-[0.875rem] shrink-0" style={{ color: '#ef4444' }} />}
-                      <span className="text-[0.75rem] font-medium truncate flex-1" style={{ fontFamily: 'monospace', color: '#1a1a1a' }}>{tc.name}</span>
+                      <span className="text-[0.75rem] font-medium truncate flex-1" style={{ color: '#1a1a1a' }}>{getToolLabel(tc)}</span>
                       {expanded.has(tc.id) ? <ChevronDown className="h-[0.75rem] w-[0.75rem] shrink-0" style={{ color: '#9a9a9a' }} /> : <ChevronRight className="h-[0.75rem] w-[0.75rem] shrink-0" style={{ color: '#9a9a9a' }} />}
                     </button>
                     {expanded.has(tc.id) && (
@@ -164,6 +164,22 @@ export function AdminChat({ chatId }: { chatId: string }) {
       )}
     </div>
   );
+}
+
+function getToolLabel(tc: CCTool): string {
+  const p = (tc.input.path as string) || (tc.input.file as string) || '';
+  const name = p.split('/').pop() || p;
+  switch (tc.name) {
+    case 'readFile': return `Lezen: ${name}`;
+    case 'writeFile': return `Schrijven: ${name}`;
+    case 'editFile': return `Bewerken: ${name}`;
+    case 'bash': return `Uitvoeren: ${String(tc.input.command || '').slice(0, 40)}`;
+    case 'glob': return `Zoeken: ${tc.input.pattern as string || ''}`;
+    case 'grep': return `Doorzoeken: ${tc.input.pattern as string || ''}`;
+    case 'listFiles': return `Map: ${name || '.'}`;
+    case 'dbQuery': return `Query: ${String(tc.input.query || '').slice(0, 40)}`;
+    default: return tc.name;
+  }
 }
 
 function Render({ content }: { content: string }) {
