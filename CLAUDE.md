@@ -77,25 +77,49 @@ Wanneer je code wijzigt die gedocumenteerd is in een skill, dan MOET je daarna o
 ## Project Overview
 SOLARIF is an AI Native Workspace template combining the best from OpenClaw (gateway/orchestration), Open-WebUI (chat/RAG/session management), Context-Hub (knowledge management), and OpenViking (agent context DB). White-label Docker container customizable per client via automated website scraping. Powered by Admin CLI (forked Claude Code v2.1.87) as the AI admin daemon.
 
-## Current Status
-- **Build**: Passing (TypeScript 0 errors, Next.js build succesvol)
-- **Database**: SQLite (local dev), PostgreSQL (production/Docker) — 25 Prisma models
-- **Production server**: PM2 managed, `cocreatie /installeer` voor full setup
-- **Login**: Admin account via onboarding wizard (`/setup`)
-- **PRDs**: 12 documenten in `docs/prd/`
-- **Open-WebUI features**: Volledig geïntegreerd (chat sidebar, pin/archive/tag/clone/share/folders/search/export)
-- **@Document mention**: Werkend — typ @ in chat om Knowledge Base docs te taggen als AI context
-- **Audit trail**: MEASMA compliant — DocumentVersion + DocumentAuditLog
-- **OpenRouter Admin**: Compleet AI Provider beheer (7 secties incl. Direct Providers)
-- **OAuth Provider Auth**: OpenAI OAuth via pi-ai (zelfde als OpenClaw), Google OAuth, Anthropic API key
-- **40+ Provider Registry**: Alle OpenClaw providers geport — OpenAI, Anthropic, Google, DeepSeek, Mistral, xAI, Together, Moonshot, HuggingFace, Venice, OpenRouter, custom endpoints
-- **Multi-Credential Fallback**: Meerdere keys per provider, round-robin, cooldown met exponential backoff (van OpenClaw auth-profiles)
-- **Dual Chat Interface**: AI Chat (Vercel AI SDK + OpenRouter) + Admin Chat (Socket.IO daemon + pi-ai + 8 tools)
-- **Admin Chat Daemon**: `cocreatie-cli/server.js` op port 18800 — pi-ai streaming met tool loop, leest OAuth tokens uit DB
-- **Pi-ai Adapter**: OpenAI Codex tokens → `chatgpt.com/backend-api` via `streamSimple()`, geconverteerd naar Vercel AI data stream
-- **Streaming Retry/Fallback**: Credential chain + model fallback + OpenRouter fallback met exponential backoff
-- **Real Cost Tracking**: Per-model kosten uit provider registry, niet meer hardcoded rates
-- **Dual-Auth Routing**: Admin calls routen direct naar provider via credential chain, team calls via OpenRouter
+## Current Status (updated 2 april 2026)
+- **Build**: TypeScript 0 errors, QA passed, server draait
+- **Database**: SQLite (local dev), PostgreSQL (production/Docker) — 47 Prisma models
+- **PRDs**: 16 documenten in `docs/prd/`, alle critical items done
+- **Paperclip Agent Team**: 8 agents (CTO + 7 engineers) via Paperclip op localhost:3100
+- **82 issues afgerond** in 2 sprints (75 done, 6 cancelled, 1 epic in_progress)
+- **322 bestanden gewijzigd, 96K regels code, 268 nieuwe bestanden**
+
+### Sprint 1 — Platform (71 issues)
+- Dual Chat: AI Chat (Vercel AI SDK + 40+ providers) + Admin Chat (Socket.IO daemon + pi-ai + tools)
+- Chat UX compleet: folders, tags, rename, delete, archive, pin, search, message editing, markdown rendering, code highlighting
+- Model selector in chat met search + provider badges
+- @Document mention met knowledge injection (BM25 search)
+- Chat → Agent dispatch via [DELEGATE:agent-id] orchestrator pattern
+- Support Chat: floating '?' help button + AI beantwoordt vragen over SOLARIF platform
+- Paperclip orchestratie: heartbeat scheduling, goals (CEO→team→agent→task), approval gates, budgets, routines
+- Projects & Kanban: 4 views (Board DnD, List, Timeline Gantt, Calendar), task numbering (MKT-1, HR-1)
+- Task detail panel: comments, checklist, activity log, agent execution + approve/reject
+- Knowledge Base: smart tagging (abstract, keywords, category), BM25 search, version history, audit trail
+- Notifications: bell badge, auto-triggers bij agent completion, mark-all-read
+- Dashboard: live data, agent status, recent tasks, quick actions
+- Mobile responsive nav
+- Admin panel: users CRUD, branding, AI providers (7 tabs), audit trail, permissions
+- Security: CSP headers, Zod validation, rate limiting, CORS
+- OAuth Provider Auth: OpenAI via pi-ai, Google, Anthropic, 40+ providers
+- Multi-credential fallback met cooldown + exponential backoff
+- Website scraping: Playwright deep crawl → auto knowledge base
+
+### Sprint 2 — Claw-Code integratie (11 issues)
+- Command Registry: 141 slash commands (/status, /agents, /cost, /plan, /mcp, /plugin, etc.)
+- Tool Registry: 184 tools (agents, memory, subagents, verification, exploration)
+- Hook Pipeline: PreToolUse/PostToolUse (cost tracking, permissions, audit)
+- Session Compaction: token budget + auto-summarize lange gesprekken
+- Agent Memory: persistent across heartbeats
+- MCP Protocol: stdio/remote transport, auto tool discovery
+- Plugin Ecosystem: manifest, registry, lifecycle, marketplace
+- Permission Policies: centraal per-tool allow/deny/ask
+- Admin Chat + Paperclip agents delen dezelfde Tool Registry
+
+### Geinstalleerde Skills (12)
+- SOLARIF: development-workflow, chat-architecture, self-testing
+- gstack (Garry Tan, YC CEO): browse, qa, review, investigate, health, ship, careful, retro
+- WORKFLOW: Build → gstack-review → gstack-qa → gstack-health → gstack-ship
 - **Knowledge Base**: Smart document tagging (abstract, keywords, category) — SQLite-first, geen vector DB
 - **Knowledge → Agents**: Agents lezen bedrijfsdocumenten via field-weighted SQL search
 - **Chat → Agent Dispatch**: Orchestrator delegeert taken aan specialist agents via [DELEGATE:id]

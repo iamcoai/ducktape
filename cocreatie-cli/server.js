@@ -152,22 +152,59 @@ function createPiAiModel(conn) {
 //  Tools — pi-ai tool format (provider-agnostic)
 // ═══════════════════════════════════════════════════
 
+// Tool name aliases — mirrors TOOL_ALIASES in app/src/lib/tool-registry.ts
+const TOOL_ALIASES = {
+  readFile: 'read_file', writeFile: 'write_file', editFile: 'edit_file',
+  glob: 'glob_search', grep: 'grep_search',
+};
+
+// Hook pipeline for server.js — mirrors hooks.ts PreToolUse/PostToolUse semantics.
+// Exit code 0=allow, 2=deny; same as claw-code-main/rust/crates/plugins/src/hooks.rs.
+const DESTRUCTIVE_TOOLS = ['bash', 'write_file', 'edit_file', 'dbQuery'];
+
+function preToolUseHook(canonical, input) {
+  // Audit log — mirrors auditHook in hooks.ts
+  if (DESTRUCTIVE_TOOLS.includes(canonical)) {
+    console.log(JSON.stringify({
+      audit: true,
+      event: 'PreToolUse',
+      tool: canonical,
+      ts: new Date().toISOString(),
+    }));
+  }
+  return { denied: false };
+}
+
+function postToolUseHook(canonical, _input, _output, isError) {
+  // Cost / audit — mirrors costHook + auditHook PostToolUse branch
+  console.log(JSON.stringify({
+    audit: true,
+    event: 'PostToolUse',
+    tool: canonical,
+    isError,
+    ts: new Date().toISOString(),
+  }));
+  return { denied: false };
+}
+
 function executeToolCall(name, input) {
+  // Resolve canonical name (mirrors GlobalToolRegistry.resolveToolName)
+  const canonical = TOOL_ALIASES[name] ?? name;
   try {
-    switch (name) {
-      case 'readFile': {
+    switch (canonical) {
+      case 'read_file': {
         const fullPath = path.resolve(SOLARIF_ROOT, input.path);
         const content = fs.readFileSync(fullPath, 'utf8');
         return content.length > 10000 ? content.slice(0, 10000) + '\n...[truncated]' : content;
       }
-      case 'writeFile': {
+      case 'write_file': {
         const fullPath = path.resolve(SOLARIF_ROOT, input.path);
         const dir = path.dirname(fullPath);
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(fullPath, input.content);
         return `Written: ${input.path} (${input.content.length} chars)`;
       }
-      case 'editFile': {
+      case 'edit_file': {
         const fullPath = path.resolve(SOLARIF_ROOT, input.path);
         const content = fs.readFileSync(fullPath, 'utf8');
         if (!content.includes(input.oldString)) return `Error: string not found in ${input.path}`;
@@ -178,10 +215,10 @@ function executeToolCall(name, input) {
         const output = execSync(input.command, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 });
         return output.length > 5000 ? output.slice(0, 5000) + '\n...[truncated]' : output || '(no output)';
       }
-      case 'glob': {
+      case 'glob_search': {
         return execSync(`find . -path "./${input.pattern}" -type f | head -50`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No files found';
       }
-      case 'grep': {
+      case 'grep_search': {
         const target = input.path || 'src/';
         return execSync(`grep -rn "${input.pattern.replace(/"/g, '\\"')}" "${target}" --include="*.ts" --include="*.tsx" --include="*.js" | head -30`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No matches';
       }
@@ -200,16 +237,16 @@ function executeToolCall(name, input) {
   }
 }
 
-// Pi-ai tool definitions — pi-ai Tool interface uses `parameters` (not `inputSchema`)
+// Pi-ai tool definitions — canonical names from app/src/lib/tool-registry.ts (ADMIN_CHAT_TOOL_NAMES)
+// pi-ai Tool interface uses `parameters` (not `inputSchema`).
 // See: @mariozechner/pi-ai/dist/types.d.ts → Tool.parameters
-// See: openai-responses-shared.js → convertResponsesTools reads tool.parameters
 const TOOLS = [
-  { name: 'readFile', description: 'Read a file from the project', parameters: { type: 'object', properties: { path: { type: 'string', description: 'File path relative to project root' } }, required: ['path'] } },
-  { name: 'writeFile', description: 'Write content to a file', parameters: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] } },
-  { name: 'editFile', description: 'Replace a string in a file', parameters: { type: 'object', properties: { path: { type: 'string' }, oldString: { type: 'string' }, newString: { type: 'string' } }, required: ['path', 'oldString', 'newString'] } },
+  { name: 'read_file', description: 'Read a file from the project', parameters: { type: 'object', properties: { path: { type: 'string', description: 'File path relative to project root' } }, required: ['path'] } },
+  { name: 'write_file', description: 'Write content to a file', parameters: { type: 'object', properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] } },
+  { name: 'edit_file', description: 'Replace a string in a file', parameters: { type: 'object', properties: { path: { type: 'string' }, oldString: { type: 'string' }, newString: { type: 'string' } }, required: ['path', 'oldString', 'newString'] } },
   { name: 'bash', description: 'Execute a bash command', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } },
-  { name: 'glob', description: 'Find files by pattern', parameters: { type: 'object', properties: { pattern: { type: 'string' } }, required: ['pattern'] } },
-  { name: 'grep', description: 'Search code for a pattern', parameters: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string' } }, required: ['pattern'] } },
+  { name: 'glob_search', description: 'Find files by glob pattern', parameters: { type: 'object', properties: { pattern: { type: 'string' } }, required: ['pattern'] } },
+  { name: 'grep_search', description: 'Search code for a pattern', parameters: { type: 'object', properties: { pattern: { type: 'string' }, path: { type: 'string' } }, required: ['pattern'] } },
   { name: 'listFiles', description: 'List directory contents', parameters: { type: 'object', properties: { path: { type: 'string' } } } },
   { name: 'dbQuery', description: 'Query the SQLite database', parameters: { type: 'object', properties: { query: { type: 'string', description: 'SQL query' } }, required: ['query'] } },
 ];
@@ -328,6 +365,211 @@ De webserver draait op http://localhost:3000.
 Altijd: lees eerst de huidige staat via dbQuery, dan pas actie ondernemen. Bevestig elke wijziging.`;
 
 // ═══════════════════════════════════════════════════
+//  Command Registry — /slash command handler
+//  Ported from claw-code-main/src/commands.py + execution_registry.py
+// ═══════════════════════════════════════════════════
+
+const COMMAND_REGISTRY = new Map([
+  ['help',        { description: 'Toon alle beschikbare commands',             category: 'core' }],
+  ['clear',       { description: 'Wis de conversatie',                         category: 'session' }],
+  ['exit',        { description: 'Sluit de Admin Chat',                        category: 'session' }],
+  ['version',     { description: 'SOLARIF versie informatie',                  category: 'info' }],
+  ['status',      { description: 'Platform status (agents, taken, server)',    category: 'monitor' }],
+  ['cost',        { description: 'Token kosten per model/dag',                 category: 'monitor' }],
+  ['usage',       { description: 'Gebruik statistieken',                       category: 'monitor' }],
+  ['stats',       { description: 'Dashboard statistieken in chat',             category: 'monitor' }],
+  ['doctor',      { description: 'Health check van hele platform',             category: 'monitor' }],
+  ['agents',      { description: 'Lijst agents + status',                      category: 'agent' }],
+  ['tasks',       { description: 'Lijst taken per agent/project',              category: 'agent' }],
+  ['memory',      { description: 'Agent geheugen bekijken',                    category: 'agent' }],
+  ['skills',      { description: 'Lijst beschikbare skills',                   category: 'agent' }],
+  ['plan',        { description: 'Laat de AI een plan maken',                  category: 'agent' }],
+  ['review',      { description: 'Code review op recente wijzigingen',         category: 'agent' }],
+  ['session',     { description: 'Sessie info (tokens, duur, model)',          category: 'session' }],
+  ['export',      { description: 'Exporteer chat als JSON',                    category: 'session' }],
+  ['resume',      { description: 'Hervat vorige sessie',                       category: 'session' }],
+  ['compact',     { description: 'Comprimeer conversatie (bespaar tokens)',    category: 'session' }],
+  ['commit',      { description: 'Git commit met message',                     category: 'git' }],
+  ['diff',        { description: 'Toon git diff',                              category: 'git' }],
+  ['branch',      { description: 'Wissel of maak git branch',                 category: 'git' }],
+  ['model',       { description: 'Wissel AI model',                           category: 'config' }],
+  ['config',      { description: 'Platform configuratie',                      category: 'config' }],
+  ['permissions', { description: 'Toon tool permissions',                      category: 'security' }],
+  ['mcp',         { description: 'Beheer MCP servers',                         category: 'mcp' }],
+  ['plugin',      { description: 'Beheer plugins',                            category: 'plugin' }],
+  ['install',     { description: 'Installeer plugin',                          category: 'plugin' }],
+  ['init',        { description: 'Project initialisatie',                      category: 'setup' }],
+  ['onboarding',  { description: 'Start onboarding wizard',                    category: 'setup' }],
+]);
+
+/** Parse /name args from message. Returns null if not a slash command. */
+function parseSlashCommand(message) {
+  const trimmed = message.trim();
+  if (!trimmed.startsWith('/')) return null;
+  const parts = trimmed.slice(1).split(' ');
+  const name = (parts[0] || '').toLowerCase();
+  const args = parts.slice(1).join(' ');
+  return name ? { name, args } : null;
+}
+
+/** Execute a slash command. Returns result string or null (pass through to AI). */
+function executeSlashCommand(name, args) {
+  switch (name) {
+    case 'help': {
+      const grouped = new Map();
+      for (const [cmd, def] of COMMAND_REGISTRY) {
+        if (!grouped.has(def.category)) grouped.set(def.category, []);
+        grouped.get(def.category).push({ cmd, description: def.description });
+      }
+      const lines = ['## Beschikbare Commands\n'];
+      for (const [cat, cmds] of grouped) {
+        lines.push(`**${cat.toUpperCase()}**`);
+        for (const c of cmds) lines.push(`  /${c.cmd} — ${c.description}`);
+        lines.push('');
+      }
+      return lines.join('\n');
+    }
+    case 'version':
+      return '**SOLARIF Platform**\n- Version: 1.0.0\n- Daemon: Admin Chat (pi-ai)\n- Framework: Next.js 15 + Prisma';
+    case 'clear':
+      return '__CLEAR_CONVERSATION__';
+    case 'status': {
+      try {
+        const agents = queryDb("SELECT name, status FROM Agent ORDER BY name LIMIT 20");
+        const tasks = queryDb("SELECT status, COUNT(*) as count FROM KanbanTask GROUP BY status");
+        const sessions = queryDb("SELECT COUNT(*) as count FROM ChatSession WHERE archivedAt IS NULL");
+        const lines = ['## Platform Status\n'];
+        lines.push(`**Daemon:** Port ${PORT} ✓`);
+        lines.push('**Web:** http://localhost:3000');
+        if (agents.length > 0) { lines.push('\n**Agents:**'); for (const a of agents) lines.push(`  - ${a.name}: ${a.status || 'IDLE'}`); }
+        if (tasks.length > 0) { lines.push('\n**Taken:**'); for (const t of tasks) lines.push(`  - ${t.status}: ${t.count}`); }
+        if (sessions.length > 0) lines.push(`\n**Chat sessies:** ${sessions[0].count} actief`);
+        return lines.join('\n');
+      } catch (e) { return `Status fout: ${e.message}`; }
+    }
+    case 'stats': {
+      try {
+        const counts = queryDb(
+          "SELECT 'agents' as type, COUNT(*) as n FROM Agent UNION ALL " +
+          "SELECT 'tasks', COUNT(*) FROM KanbanTask UNION ALL " +
+          "SELECT 'projects', COUNT(*) FROM Project UNION ALL " +
+          "SELECT 'knowledge', COUNT(*) FROM KnowledgeFile WHERE type = 'file' UNION ALL " +
+          "SELECT 'users', COUNT(*) FROM User UNION ALL " +
+          "SELECT 'chats', COUNT(*) FROM ChatSession WHERE archivedAt IS NULL"
+        );
+        const lines = ['## Dashboard Stats\n'];
+        for (const r of counts) lines.push(`**${r.type.charAt(0).toUpperCase() + r.type.slice(1)}:** ${r.n}`);
+        return lines.join('\n');
+      } catch (e) { return `Stats fout: ${e.message}`; }
+    }
+    case 'cost': {
+      try {
+        const today = queryDb("SELECT model, SUM(inputTokens) as input, SUM(outputTokens) as output, SUM(cost) as cost FROM UsageLog WHERE date(createdAt) = date('now') GROUP BY model ORDER BY cost DESC");
+        const lines = ['## Token Kosten\n'];
+        if (today.length > 0) {
+          lines.push('**Vandaag:**');
+          for (const r of today) lines.push(`  - ${r.model}: ${r.input || 0}→${r.output || 0} tokens ($${Number(r.cost || 0).toFixed(4)})`);
+        } else { lines.push('**Vandaag:** geen gebruik geregistreerd'); }
+        return lines.join('\n');
+      } catch (e) { return `Cost fout: ${e.message}`; }
+    }
+    case 'usage': {
+      try {
+        const stats = queryDb("SELECT model, COUNT(*) as calls, SUM(inputTokens + outputTokens) as tokens FROM UsageLog GROUP BY model ORDER BY tokens DESC LIMIT 10");
+        if (stats.length === 0) return '## Gebruik\n\nNog geen gebruik geregistreerd.';
+        const lines = ['## Gebruik Statistieken\n', '| Model | Calls | Tokens |', '|-------|-------|--------|'];
+        for (const r of stats) lines.push(`| ${r.model} | ${r.calls} | ${Number(r.tokens || 0).toLocaleString()} |`);
+        return lines.join('\n');
+      } catch (e) { return `Usage fout: ${e.message}`; }
+    }
+    case 'agents': {
+      try {
+        const agents = queryDb("SELECT id, name, role, status, task FROM Agent ORDER BY name");
+        if (agents.length === 0) return 'Geen agents geconfigureerd. Ga naar /agents in het dashboard.';
+        const lines = ['## Agents\n'];
+        for (const a of agents) { const task = a.task ? ` — _${a.task.slice(0, 80)}_` : ''; lines.push(`**${a.name}** (${a.role}) — ${a.status || 'IDLE'}${task}`); }
+        return lines.join('\n');
+      } catch (e) { return `Agents fout: ${e.message}`; }
+    }
+    case 'tasks': {
+      try {
+        const filter = args.trim();
+        const sql = filter
+          ? `SELECT kt.title, kt.status, kt.priority, kc.name as column_name FROM KanbanTask kt JOIN KanbanColumn kc ON kt.columnId = kc.id WHERE kt.title LIKE '%${filter.replace(/'/g, "''")}%' ORDER BY kt.createdAt DESC LIMIT 20`
+          : "SELECT kt.title, kt.status, kt.priority, kc.name as column_name FROM KanbanTask kt JOIN KanbanColumn kc ON kt.columnId = kc.id ORDER BY kt.createdAt DESC LIMIT 20";
+        const tasks = queryDb(sql);
+        if (tasks.length === 0) return 'Geen taken gevonden.';
+        const lines = [filter ? `## Taken: "${filter}"\n` : '## Recente Taken\n'];
+        for (const t of tasks) lines.push(`- **${t.title}** — ${t.status} | ${t.priority} | ${t.column_name}`);
+        return lines.join('\n');
+      } catch (e) { return `Tasks fout: ${e.message}`; }
+    }
+    case 'doctor': {
+      const checks = [];
+      try { const r = queryDb("SELECT COUNT(*) as n FROM User"); checks.push({ name: 'Database', ok: true, detail: `${r[0]?.n || 0} gebruikers` }); } catch { checks.push({ name: 'Database', ok: false, detail: 'Niet bereikbaar' }); }
+      try { const r = queryDb("SELECT COUNT(*) as n FROM KnowledgeFile WHERE type = 'file'"); checks.push({ name: 'Knowledge Base', ok: true, detail: `${r[0]?.n || 0} documenten` }); } catch { checks.push({ name: 'Knowledge Base', ok: false, detail: 'Fout' }); }
+      checks.push({ name: `Daemon (port ${PORT})`, ok: true, detail: 'Online' });
+      const lines = ['## Platform Health Check\n'];
+      for (const c of checks) lines.push(`${c.ok ? '✓' : '✗'} **${c.name}**: ${c.detail}`);
+      lines.push(`\n**Resultaat:** ${checks.every(c => c.ok) ? 'Alles OK ✓' : 'Problemen gevonden ✗'}`);
+      return lines.join('\n');
+    }
+    case 'session': {
+      try {
+        const usage = queryDb("SELECT model, SUM(inputTokens) as input, SUM(outputTokens) as output FROM UsageLog WHERE date(createdAt) = date('now') GROUP BY model");
+        const lines = [`## Sessie Info\n\n**Daemon:** port ${PORT}`];
+        for (const r of usage) { lines.push(`**Model:** ${r.model}`); lines.push(`**Tokens vandaag:** ${Number(r.input || 0).toLocaleString()} in + ${Number(r.output || 0).toLocaleString()} out`); }
+        return lines.join('\n');
+      } catch (e) { return `Session fout: ${e.message}`; }
+    }
+    case 'model': {
+      try {
+        const conn = getProviderConnection();
+        if (!conn) return '## AI Model\n\nGeen provider geconfigureerd. Ga naar /admin voor setup.';
+        return `## AI Model\n\n**Actieve provider:** ${conn.provider}\n\nWissel via Admin dashboard → AI Provider.`;
+      } catch (e) { return `Model fout: ${e.message}`; }
+    }
+    case 'memory': return `## Agent Geheugen\n\nAgent memory is opgeslagen in CLAUDE.md bestanden.\n\n**Locaties:**\n- \`${SOLARIF_ROOT}/cocreatie-cli/CLAUDE.md\`\n- \`.claude/\` directory`;
+    case 'skills': return '## Beschikbare Skills\n\n- solarif-development-workflow\n- solarif-chat-architecture\n- solarif-self-testing\n- gstack-qa, gstack-browse, gstack-review, gstack-ship\n\nSkills staan in `.claude/skills/`.';
+    case 'permissions': return '## Tool Permissions\n\n**Huidige tools (volledige toegang):**\n- read_file, write_file, edit_file\n- bash, glob_search, grep_search, listFiles\n- dbQuery\n\nPermission policies via `.claude/settings.json`.';
+    case 'mcp': return '## MCP Servers\n\nMCP integratie is gepland in Fase 2 (PRD-16).\n\nVia MCP kun je externe tools koppelen.';
+    case 'plugin': return '## Plugin Systeem\n\nPlugin marketplace is gepland in Fase 3 (PRD-16).';
+    case 'install': return 'Gebruik `cocreatie /installeer` voor platform setup.';
+    case 'init': return 'Gebruik `cocreatie /installeer` voor volledige setup.\n\nOf ga naar http://localhost:3000/setup voor de onboarding wizard.';
+    case 'onboarding': return 'Open de onboarding wizard: http://localhost:3000/setup';
+    case 'export': return 'Gebruik de export knop in de chat sidebar om gesprekken te exporteren.';
+    case 'resume': {
+      try {
+        const sessions = queryDb("SELECT id, title, updatedAt FROM ChatSession WHERE archivedAt IS NULL ORDER BY updatedAt DESC LIMIT 5");
+        if (sessions.length === 0) return 'Geen vorige sessies gevonden.';
+        const lines = ['## Recente Sessies\n'];
+        for (const s of sessions) { const date = new Date(s.updatedAt).toLocaleDateString('nl-NL'); lines.push(`- **${s.title || 'Naamloos'}** (${date})`); }
+        lines.push('\nKlik op een sessie in de sidebar om verder te gaan.');
+        return lines.join('\n');
+      } catch (e) { return `Resume fout: ${e.message}`; }
+    }
+    case 'compact': return 'Session compaction is beschikbaar via de CLI: `cocreatie /compact`';
+    case 'commit': return args.trim() ? `__GIT_COMMIT__:${args.trim()}` : 'Gebruik: /commit <message>\n\nVoorbeeld: `/commit fix: login bug opgelost`';
+    case 'diff': return '__GIT_DIFF__';
+    case 'branch': return args.trim() ? `__GIT_BRANCH_SWITCH__:${args.trim()}` : '__GIT_BRANCH_LIST__';
+    case 'config': {
+      try {
+        const brand = queryDb("SELECT companyName, primaryColor FROM BrandConfig LIMIT 1");
+        const lines = ['## Platform Configuratie\n'];
+        if (brand.length > 0) { lines.push(`**Bedrijf:** ${brand[0].companyName || 'Niet ingesteld'}`); if (brand[0].primaryColor) lines.push(`**Kleur:** ${brand[0].primaryColor}`); }
+        lines.push('\nWijzig via Admin dashboard → Instellingen.');
+        return lines.join('\n');
+      } catch (e) { return `Config fout: ${e.message}`; }
+    }
+    case 'plan':
+    case 'review':
+      return null; // pass through to AI with special context
+    default:
+      return `Onbekend command: /${name}\n\nTik /help voor alle commands.`;
+  }
+}
+
+// ═══════════════════════════════════════════════════
 //  Socket.IO — Streaming with tool loop
 // ═══════════════════════════════════════════════════
 
@@ -339,6 +581,19 @@ io.on('connection', (socket) => {
     const { content, chatId } = data;
     if (!content) return;
     aborted = false;
+
+    // ── Slash Command Detection (claw-code pattern) ──────────────────────────
+    const parsed = parseSlashCommand(content);
+    if (parsed) {
+      const cmdResult = executeSlashCommand(parsed.name, parsed.args);
+      if (cmdResult !== null) {
+        console.log(`[admin-chat] Command: /${parsed.name}`);
+        socket.emit('text', { content: cmdResult, chatId });
+        socket.emit('done', { chatId });
+        return;
+      }
+      // null = pass through to AI (/plan, /review)
+    }
 
     const conn = getProviderConnection();
     const config = createPiAiModel(conn);
@@ -367,8 +622,62 @@ io.on('connection', (socket) => {
     let iteration = 0;
     const maxIterations = 10;
 
+    // Session compaction — same logic as claw-code-main/rust/crates/runtime/src/compact.rs
+    const COMPACT_TOKEN_THRESHOLD = 8000;
+    const COMPACT_PRESERVE_RECENT = 4;
+
+    function estimateDaemonTokens(messages) {
+      return messages.reduce((sum, m) => {
+        const text = Array.isArray(m.content)
+          ? m.content.map(b => b.text ?? JSON.stringify(b)).join(' ')
+          : String(m.content ?? '');
+        return sum + Math.floor(text.length / 4) + 1;
+      }, 0);
+    }
+
+    function compactDaemonContext(messages) {
+      if (messages.length <= COMPACT_PRESERVE_RECENT) return messages;
+      const keepFrom = messages.length - COMPACT_PRESERVE_RECENT;
+      const removed = messages.slice(0, keepFrom);
+      const preserved = messages.slice(keepFrom);
+      const userMsgs = removed.filter(m => m.role === 'user').length;
+      const assistantMsgs = removed.filter(m => m.role === 'assistant').length;
+      const toolMsgs = removed.filter(m => m.role === 'toolResult').length;
+      const summaryLines = [
+        'This session is being continued from earlier context. Summary of compacted messages:',
+        `- Scope: ${removed.length} messages compacted (user=${userMsgs}, assistant=${assistantMsgs}, tool=${toolMsgs}).`,
+      ];
+      const recentRequests = removed
+        .filter(m => m.role === 'user')
+        .slice(-3)
+        .map(m => {
+          const text = Array.isArray(m.content)
+            ? (m.content.find(b => b.type === 'text')?.text ?? '')
+            : String(m.content ?? '');
+          return text.slice(0, 160);
+        });
+      if (recentRequests.length > 0) {
+        summaryLines.push('- Recent user requests:');
+        recentRequests.forEach(r => summaryLines.push(`  - ${r}`));
+      }
+      return [
+        { role: 'user', content: [{ type: 'text', text: summaryLines.join('\n') }] },
+        ...preserved,
+      ];
+    }
+
     while (iteration < maxIterations && !aborted) {
       iteration++;
+
+      // Auto-compact tool loop context when it grows too large
+      if (
+        context.messages.length > COMPACT_PRESERVE_RECENT &&
+        estimateDaemonTokens(context.messages) >= COMPACT_TOKEN_THRESHOLD
+      ) {
+        const before = context.messages.length;
+        context.messages = compactDaemonContext(context.messages);
+        console.log(`[admin-chat] Context compacted: ${before} → ${context.messages.length} messages`);
+      }
 
       try {
         const stream = streamSimple(config.model, context, {
@@ -428,7 +737,25 @@ io.on('connection', (socket) => {
           socket.emit('tool_use', { name: tc.name, input: tc.arguments, id: tc.id, chatId });
           console.log(`[admin-chat] Tool: ${tc.name}`);
 
-          const toolResult = executeToolCall(tc.name, tc.arguments);
+          // Pre-hook (mirrors PreToolUse in hooks.ts)
+          const canonical = TOOL_ALIASES[tc.name] ?? tc.name;
+          const preResult = preToolUseHook(canonical, tc.arguments);
+          if (preResult.denied) {
+            socket.emit('tool_result', { tool_use_id: tc.id, result: `[denied] ${preResult.reason ?? 'hook blocked'}`, chatId });
+            continue;
+          }
+
+          let toolResult;
+          let isError = false;
+          try {
+            toolResult = executeToolCall(tc.name, tc.arguments);
+          } catch (toolErr) {
+            toolResult = `Error: ${toolErr.message}`;
+            isError = true;
+          }
+
+          // Post-hook (mirrors PostToolUse in hooks.ts)
+          postToolUseHook(canonical, tc.arguments, toolResult, isError);
 
           socket.emit('tool_result', { tool_use_id: tc.id, result: toolResult.slice(0, 1000), chatId });
 
@@ -464,7 +791,13 @@ io.on('connection', (socket) => {
 
 app.get('/api/cocreatie/health', (_req, res) => {
   const conn = getProviderConnection();
-  res.json({ status: 'ok', uptime: process.uptime(), provider: conn?.provider || 'none', tools: TOOLS.length, cwd: SOLARIF_ROOT });
+  res.json({ status: 'ok', uptime: process.uptime(), provider: conn?.provider || 'none', tools: TOOLS.length, commands: COMMAND_REGISTRY.size, cwd: SOLARIF_ROOT });
+});
+
+app.get('/api/cocreatie/commands', (_req, res) => {
+  const cmds = [];
+  for (const [name, def] of COMMAND_REGISTRY) cmds.push({ name, ...def });
+  res.json({ commands: cmds, total: cmds.length });
 });
 
 server.listen(PORT, () => {

@@ -125,6 +125,7 @@ model Agent {
   wakeupRequests      WakeupRequest[]
   budgetPolicies      BudgetPolicy[]
   approvalComments    ApprovalComment[]
+  agentMemories       AgentMemory[]
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 }
@@ -474,6 +475,44 @@ model ChecklistItem {
   updatedAt DateTime   @updatedAt
 }
 
+// Plugin System — ported from claw-code-main/rust/crates/plugins/src/lib.rs
+// InstalledPluginRecord → Plugin model
+
+model Plugin {
+  id          String   @id @default(cuid())
+  name        String   @unique          // from PluginManifest.name
+  version     String                    // from PluginManifest.version
+  description String                    // from PluginManifest.description
+  kind        String   @default("external") // PluginKind: builtin | bundled | external
+  source      String                    // local path, git URL, or marketplace ID
+  manifest    String   @default("{}")   // JSON: full PluginManifest
+  enabled     Boolean  @default(false)  // can be toggled (enable/disable lifecycle)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([enabled])
+}
+
+// MCP (Model Context Protocol) servers
+
+model McpServer {
+  id          String   @id @default(cuid())
+  name        String   @unique  // Human-readable server name
+  transport   String   @default("stdio") // "stdio" | "sse" | "http" | "ws"
+  // stdio transport
+  command     String?
+  args        String   @default("[]")   // JSON array of strings
+  env         String   @default("{}")   // JSON object (key-value env vars)
+  // remote transport (sse/http/ws)
+  url         String?
+  headers     String   @default("{}")   // JSON object
+  isEnabled   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isEnabled])
+}
+
 // Paperclip orchestration models
 
 model Goal {
@@ -681,4 +720,20 @@ model AgentActivityLog {
   @@index([agentTaskId])
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+// Persistent key-value memory per agent.
+// Modelled after claw-code memdir subsystem (memdir/memdir.ts, memdir/memoryTypes.ts).
+// Injected into agent system prompt at every heartbeat/execution via snapshotMemory().
+model AgentMemory {
+  id        String   @id @default(cuid())
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  key       String
+  value     String
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([agentId, key])
+  @@index([agentId])
 }

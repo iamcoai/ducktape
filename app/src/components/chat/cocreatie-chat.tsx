@@ -2,8 +2,41 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { Send, Square, Wrench, Loader2, Plus, Clock, ChevronRight, ChevronDown, Check, X, Zap } from 'lucide-react';
+import { Send, Square, Wrench, Loader2, Plus, Clock, ChevronRight, ChevronDown, Check, X, Zap, Terminal } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+// Command catalog — mirrors COMMAND_REGISTRY in cocreatie-cli/server.js
+// Ported from claw-code-main/src/reference_data/commands_snapshot.json
+const SLASH_COMMANDS = [
+  { name: 'help',        description: 'Toon alle beschikbare commands',          category: 'core' },
+  { name: 'status',      description: 'Platform status (agents, taken, server)', category: 'monitor' },
+  { name: 'stats',       description: 'Dashboard statistieken in chat',          category: 'monitor' },
+  { name: 'cost',        description: 'Token kosten per model/dag',              category: 'monitor' },
+  { name: 'usage',       description: 'Gebruik statistieken',                    category: 'monitor' },
+  { name: 'doctor',      description: 'Health check van hele platform',          category: 'monitor' },
+  { name: 'agents',      description: 'Lijst agents + status',                   category: 'agent' },
+  { name: 'tasks',       description: 'Lijst taken per agent/project',           category: 'agent' },
+  { name: 'plan',        description: 'Laat de AI een plan maken',               category: 'agent' },
+  { name: 'review',      description: 'Code review op recente wijzigingen',      category: 'agent' },
+  { name: 'memory',      description: 'Agent geheugen bekijken',                 category: 'agent' },
+  { name: 'skills',      description: 'Lijst beschikbare skills',                category: 'agent' },
+  { name: 'session',     description: 'Sessie info (tokens, duur, model)',       category: 'session' },
+  { name: 'clear',       description: 'Wis de conversatie',                      category: 'session' },
+  { name: 'compact',     description: 'Comprimeer conversatie (bespaar tokens)', category: 'session' },
+  { name: 'export',      description: 'Exporteer chat als JSON',                 category: 'session' },
+  { name: 'resume',      description: 'Hervat vorige sessie',                    category: 'session' },
+  { name: 'commit',      description: 'Git commit met message',                  category: 'git' },
+  { name: 'diff',        description: 'Toon git diff',                           category: 'git' },
+  { name: 'branch',      description: 'Wissel of maak git branch',              category: 'git' },
+  { name: 'model',       description: 'Wissel AI model',                        category: 'config' },
+  { name: 'config',      description: 'Platform configuratie',                   category: 'config' },
+  { name: 'permissions', description: 'Toon tool permissions',                   category: 'security' },
+  { name: 'mcp',         description: 'Beheer MCP servers',                      category: 'mcp' },
+  { name: 'plugin',      description: 'Beheer plugins',                         category: 'plugin' },
+  { name: 'init',        description: 'Project initialisatie',                   category: 'setup' },
+  { name: 'onboarding',  description: 'Start onboarding wizard',                 category: 'setup' },
+  { name: 'version',     description: 'SOLARIF versie informatie',               category: 'info' },
+] as const;
 
 interface CCMessage { role: 'user' | 'assistant'; content: string; timestamp: number }
 interface CCTool { name: string; input: Record<string, unknown>; id: string; status: 'running' | 'done' | 'error'; result?: string }
@@ -13,6 +46,8 @@ export function AdminChat({ chatId }: { chatId: string }) {
   const [toolCalls, setToolCalls] = useState<CCTool[]>([]);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
+  const [suggestions, setSuggestions] = useState<typeof SLASH_COMMANDS[number][]>([]);
+  const [suggestionIdx, setSuggestionIdx] = useState(0);
   const [connected, setConnected] = useState(false);
   // Open-WebUI pattern: use ref for streaming buffer to avoid double-render
   // Only messages state triggers renders. Buffer ref is read during render but doesn't cause re-render.
@@ -40,7 +75,9 @@ export function AdminChat({ chatId }: { chatId: string }) {
     s.on('done', () => {
       const text = bufferRef.current;
       bufferRef.current = null; // null ref FIRST — UI immediately stops showing buffer
-      if (text) {
+      if (text === '__CLEAR_CONVERSATION__') {
+        setMessages([]);
+      } else if (text) {
         setMessages(m => [...m, { role: 'assistant', content: text, timestamp: Date.now() }]);
       }
       setStreaming(false);
@@ -55,12 +92,49 @@ export function AdminChat({ chatId }: { chatId: string }) {
 
   const send = useCallback(() => {
     const m = input.trim(); if (!m || streaming || !sockRef.current) return;
-    setMessages(p => [...p, { role: 'user', content: m, timestamp: Date.now() }]);
+    setSuggestions([]);
+    // Don't show /clear in messages — the done handler clears conversation silently
+    if (m !== '/clear') {
+      setMessages(p => [...p, { role: 'user', content: m, timestamp: Date.now() }]);
+    }
     setInput(''); setStreaming(true); bufferRef.current = ''; setToolCalls([]);
     sockRef.current.emit('message', { content: m, chatId });
   }, [input, streaming, chatId]);
 
   const abort = useCallback(() => sockRef.current?.emit('abort', { chatId }), [chatId]);
+
+  const handleInputChange = useCallback((value: string) => {
+    setInput(value);
+    if (value.startsWith('/') && !value.includes(' ')) {
+      const query = value.slice(1).toLowerCase();
+      const filtered = query
+        ? SLASH_COMMANDS.filter(c => c.name.startsWith(query) || c.description.toLowerCase().includes(query))
+        : [...SLASH_COMMANDS];
+      setSuggestions(filtered.slice(0, 8));
+      setSuggestionIdx(0);
+    } else {
+      setSuggestions([]);
+    }
+  }, []);
+
+  const applySuggestion = useCallback((name: string) => {
+    setInput(`/${name} `);
+    setSuggestions([]);
+  }, []);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (suggestions.length > 0) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setSuggestionIdx(i => Math.min(i + 1, suggestions.length - 1)); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setSuggestionIdx(i => Math.max(i - 1, 0)); return; }
+      if (e.key === 'Tab' || (e.key === 'Enter' && suggestions.length > 0 && input.startsWith('/') && !input.includes(' '))) {
+        e.preventDefault();
+        applySuggestion(suggestions[suggestionIdx].name);
+        return;
+      }
+      if (e.key === 'Escape') { setSuggestions([]); return; }
+    }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  }, [suggestions, suggestionIdx, input, applySuggestion, send]);
 
   const toggle = (id: string) => {
     const n = new Set(expanded);
@@ -112,8 +186,20 @@ export function AdminChat({ chatId }: { chatId: string }) {
 
         <div className="px-[1.5rem] pb-[1.25rem] pt-[0.5rem]">
           <div className="max-w-[44rem] mx-auto">
+            {/* Command autocomplete — claw-code /slash command pattern */}
+            {suggestions.length > 0 && (
+              <div className="rounded-[0.75rem] mb-[0.375rem] overflow-hidden" style={{ background: '#fff', boxShadow: '0 4px 16px rgba(0,0,0,0.12)', border: '1px solid #e5e5e0' }}>
+                {suggestions.map((cmd, i) => (
+                  <button key={cmd.name} onMouseDown={e => { e.preventDefault(); applySuggestion(cmd.name); }} className="w-full flex items-center gap-[0.75rem] px-[1rem] py-[0.5rem] text-left hover:bg-[#f5f5f0] transition-colors" style={{ background: i === suggestionIdx ? '#f5f5f0' : 'transparent' }}>
+                    <Terminal className="h-[0.875rem] w-[0.875rem] shrink-0" style={{ color: '#c4917b' }} />
+                    <span className="text-[0.875rem] font-medium" style={{ color: '#1a1a1a', minWidth: '6rem' }}>/{cmd.name}</span>
+                    <span className="text-[0.8125rem] truncate" style={{ color: '#6b6b6b' }}>{cmd.description}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="rounded-[1.5rem] overflow-hidden" style={{ background: '#fff', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}>
-              <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask me anything..." disabled={streaming} rows={1} className="w-full border-none outline-none resize-none text-[1rem] leading-[1.5]" style={{ padding: '1.25rem 1.5rem 0.75rem', background: 'transparent', color: '#1a1a1a', minHeight: '1.5rem', maxHeight: '12.5rem', fontFamily: 'inherit' }} />
+              <textarea value={input} onChange={e => handleInputChange(e.target.value)} onKeyDown={handleKeyDown} placeholder="Ask me anything... or type / for commands" disabled={streaming} rows={1} className="w-full border-none outline-none resize-none text-[1rem] leading-[1.5]" style={{ padding: '1.25rem 1.5rem 0.75rem', background: 'transparent', color: '#1a1a1a', minHeight: '1.5rem', maxHeight: '12.5rem', fontFamily: 'inherit' }} />
               <div className="flex justify-between items-center" style={{ padding: '0.5rem 0.75rem 0.75rem' }}>
                 <div className="flex items-center gap-[0.25rem]">
                   <button className="h-[2.25rem] w-[2.25rem] flex items-center justify-center rounded-[0.5rem]" style={{ color: '#9a9a9a' }}><Plus className="h-[1.25rem] w-[1.25rem]" /></button>
@@ -170,12 +256,12 @@ function getToolLabel(tc: CCTool): string {
   const p = (tc.input.path as string) || (tc.input.file as string) || '';
   const name = p.split('/').pop() || p;
   switch (tc.name) {
-    case 'readFile': return `Lezen: ${name}`;
-    case 'writeFile': return `Schrijven: ${name}`;
-    case 'editFile': return `Bewerken: ${name}`;
+    case 'read_file': case 'readFile': return `Lezen: ${name}`;
+    case 'write_file': case 'writeFile': return `Schrijven: ${name}`;
+    case 'edit_file': case 'editFile': return `Bewerken: ${name}`;
     case 'bash': return `Uitvoeren: ${String(tc.input.command || '').slice(0, 40)}`;
-    case 'glob': return `Zoeken: ${tc.input.pattern as string || ''}`;
-    case 'grep': return `Doorzoeken: ${tc.input.pattern as string || ''}`;
+    case 'glob_search': case 'glob': return `Zoeken: ${tc.input.pattern as string || ''}`;
+    case 'grep_search': case 'grep': return `Doorzoeken: ${tc.input.pattern as string || ''}`;
     case 'listFiles': return `Map: ${name || '.'}`;
     case 'dbQuery': return `Query: ${String(tc.input.query || '').slice(0, 40)}`;
     default: return tc.name;

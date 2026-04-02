@@ -17,6 +17,7 @@ import {
   parseDelegations,
   executeDelegatedAgent,
 } from '@/lib/agent-dispatch';
+import { compactMessages, shouldCompact } from '@/lib/session-compaction';
 
 const MAX_DOC_CHARS = 8000;
 const MAX_TOTAL_CHARS = 20000;
@@ -211,6 +212,28 @@ export async function POST(
           content: m.content,
         }));
 
+    // --- Session compaction: summarise old messages when context grows too long ---
+    // Translated from claw-code-main/rust/crates/runtime/src/compact.rs
+    const messagesForCompaction = augmentedMessages.map((m) => ({
+      role: m.role as 'user' | 'assistant' | 'system' | 'tool',
+      content: m.content,
+    }));
+    let finalMessages = augmentedMessages;
+    if (shouldCompact(messagesForCompaction)) {
+      const compactionResult = compactMessages(messagesForCompaction);
+      if (compactionResult.removedMessageCount > 0) {
+        console.log(
+          `[stream] Session compacted — removed ${compactionResult.removedMessageCount} messages, preserved ${messagesForCompaction.length - compactionResult.removedMessageCount}`
+        );
+        finalMessages = compactionResult.compactedMessages.map((m) => ({
+          role: m.role as 'user' | 'assistant' | 'system',
+          content: typeof m.content === 'string'
+            ? m.content
+            : m.content.map((b) => b.text ?? JSON.stringify(b)).join(' '),
+        }));
+      }
+    }
+
     // --- Streaming: OpenAI Codex OAuth uses pi-ai, everything else uses Vercel AI SDK ---
     const { providerId, modelName } = parseModelId(selectedModel);
     const startTime = Date.now();
@@ -230,7 +253,7 @@ export async function POST(
           const piResponse = streamCodexResponse({
             model: modelName,
             apiKey: decrypted.apiKey,
-            messages: augmentedMessages,
+            messages: finalMessages,
             systemPrompt: systemParts.length > 0 ? systemParts.join('\n\n') : undefined,
           });
 
@@ -251,7 +274,7 @@ export async function POST(
 
     const result = streamText({
       model: aiModel,
-      messages: augmentedMessages,
+      messages: finalMessages,
       ...routingMetadata,
       onFinish: async ({ text, usage }) => {
         try {

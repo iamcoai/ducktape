@@ -3,6 +3,7 @@ import { streamText } from 'ai';
 import { getModelForUser } from '@/lib/provider-routing';
 import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
 import { createTask, startTask, completeTask, failTask } from '@/lib/task-tracker';
+import { snapshotMemory } from '@/lib/agent-memory';
 
 /**
  * Agent dispatch system for chat → agent delegation.
@@ -124,6 +125,14 @@ export async function executeDelegatedAgent(params: {
       agentTools.knowledgeMode === 'auto';
 
     let systemPrompt = agent.systemPrompt;
+
+    // Inject persistent memory — claw-code memdir pattern (autoMemoryEnabled).
+    // snapshotMemory() returns '' when agent has no memories.
+    const memoryBlock = await snapshotMemory(agent.id);
+    if (memoryBlock) {
+      systemPrompt = `${systemPrompt}\n\n${memoryBlock}`;
+    }
+
     if (hasKnowledge) {
       const results = await queryKnowledgeForAgent(agent.id, params.instruction, {
         limit: 5,
@@ -133,7 +142,7 @@ export async function executeDelegatedAgent(params: {
         const context = results
           .map(r => `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`)
           .join('\n\n');
-        systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\n${context}`;
+        systemPrompt = `${systemPrompt}\n\n## Bedrijfskennis\n${context}`;
       }
     }
 

@@ -41,6 +41,8 @@ import {
   ClipboardList,
   Check,
   RefreshCw,
+  Link2,
+  Puzzle,
 } from 'lucide-react';
 import { AIProviderTab } from './ai-provider-tab';
 import { useOnboardingStore } from '@/lib/stores/onboarding-store';
@@ -50,7 +52,7 @@ import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-type TabKey = 'client-setup' | 'branding' | 'users' | 'ai-provider' | 'audit';
+type TabKey = 'client-setup' | 'branding' | 'users' | 'ai-provider' | 'mcp' | 'plugins' | 'audit';
 
 
 interface UserRecord {
@@ -70,6 +72,8 @@ const tabs: { key: TabKey; label: string; icon: typeof Globe }[] = [
   { key: 'branding', label: 'Branding', icon: Palette },
   { key: 'users', label: 'Users', icon: Users },
   { key: 'ai-provider', label: 'AI Provider', icon: Cpu },
+  { key: 'mcp', label: 'Externe Koppelingen', icon: Link2 },
+  { key: 'plugins', label: 'Uitbreidingen', icon: Puzzle },
   { key: 'audit', label: 'Audit Trail', icon: ClipboardList },
 ];
 
@@ -116,6 +120,8 @@ export default function AdminPage() {
       {activeTab === 'branding' && <BrandingTab />}
       {activeTab === 'users' && <UsersTab />}
       {activeTab === 'ai-provider' && <AIProviderTab />}
+      {activeTab === 'mcp' && <McpTab />}
+      {activeTab === 'plugins' && <PluginsTab />}
       {activeTab === 'audit' && <AuditTrailTab />}
     </div>
   );
@@ -886,6 +892,298 @@ function UsersTab() {
 }
 
 /* ================================================================== */
+/*  Externe Koppelingen Tab (MCP)                                      */
+/* ================================================================== */
+
+interface McpServerRecord {
+  id: string;
+  name: string;
+  transport: string;
+  command: string | null;
+  args: string;
+  env: string;
+  url: string | null;
+  headers: string;
+  isEnabled: boolean;
+  createdAt: string;
+}
+
+function McpTab() {
+  const [servers, setServers] = useState<McpServerRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showDialog, setShowDialog] = useState(false);
+  const [editing, setEditing] = useState<McpServerRecord | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    name: '',
+    transport: 'stdio' as 'stdio' | 'sse' | 'http' | 'ws',
+    command: '',
+    args: '',
+    env: '',
+    url: '',
+    isEnabled: true,
+  });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/mcp');
+      if (res.ok) setServers(await res.json());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  function openAdd() {
+    setEditing(null);
+    setForm({ name: '', transport: 'stdio', command: '', args: '', env: '', url: '', isEnabled: true });
+    setShowDialog(true);
+  }
+
+  function openEdit(s: McpServerRecord) {
+    setEditing(s);
+    const args = JSON.parse(s.args || '[]') as string[];
+    const env = JSON.parse(s.env || '{}') as Record<string, string>;
+    setForm({
+      name: s.name,
+      transport: s.transport as 'stdio' | 'sse' | 'http' | 'ws',
+      command: s.command ?? '',
+      args: args.join(' '),
+      env: Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n'),
+      url: s.url ?? '',
+      isEnabled: s.isEnabled,
+    });
+    setShowDialog(true);
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const args = form.args.trim() ? form.args.trim().split(/\s+/) : [];
+      const envObj: Record<string, string> = {};
+      for (const line of form.env.split('\n')) {
+        const eq = line.indexOf('=');
+        if (eq > 0) envObj[line.slice(0, eq)] = line.slice(eq + 1);
+      }
+      const body = {
+        name: form.name,
+        transport: form.transport,
+        command: form.transport === 'stdio' ? form.command : undefined,
+        args,
+        env: envObj,
+        url: form.transport !== 'stdio' ? form.url : undefined,
+        isEnabled: form.isEnabled,
+      };
+
+      const url = editing ? `/api/admin/mcp/${editing.id}` : '/api/admin/mcp';
+      const method = editing ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (res.ok) {
+        setShowDialog(false);
+        await load();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('Weet je zeker dat je deze server wilt verwijderen?')) return;
+    setDeleting(id);
+    try {
+      await fetch(`/api/admin/mcp/${id}`, { method: 'DELETE' });
+      await load();
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  async function handleToggle(server: McpServerRecord) {
+    await fetch(`/api/admin/mcp/${server.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isEnabled: !server.isEnabled }),
+    });
+    await load();
+  }
+
+  return (
+    <div className="flex flex-col gap-[1.5rem]">
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-[0.5rem]">
+                <Link2 className="h-[1.25rem] w-[1.25rem]" />
+                Externe Koppelingen
+              </CardTitle>
+              <CardDescription>
+                Koppel externe tools via MCP (Model Context Protocol). De AI assistent kan deze tools gebruiken.
+              </CardDescription>
+            </div>
+            <Button onClick={openAdd} size="sm" className="gap-[0.375rem]">
+              <Plus className="h-[1rem] w-[1rem]" />
+              Toevoegen
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex justify-center py-[2rem]">
+              <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
+            </div>
+          ) : servers.length === 0 ? (
+            <div className="rounded-[var(--radius)] border border-dashed p-[2rem] text-center text-muted-foreground text-[0.875rem]">
+              Nog geen externe koppelingen. Klik op &ldquo;Toevoegen&rdquo; om er een aan te maken.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-[0.75rem]">
+              {servers.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center gap-[1rem] rounded-[var(--radius)] border p-[1rem]"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-[0.5rem]">
+                      <span className="font-medium text-[0.9375rem]">{s.name}</span>
+                      <Badge variant={s.isEnabled ? 'default' : 'secondary'} className="text-[0.75rem]">
+                        {s.isEnabled ? 'actief' : 'uitgeschakeld'}
+                      </Badge>
+                      <Badge variant="outline" className="text-[0.75rem]">
+                        {s.transport}
+                      </Badge>
+                    </div>
+                    <p className="text-[0.8125rem] text-muted-foreground mt-[0.125rem] font-mono truncate">
+                      {s.transport === 'stdio' ? s.command : s.url}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-[0.5rem] shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleToggle(s)}
+                      title={s.isEnabled ? 'Uitschakelen' : 'Inschakelen'}
+                    >
+                      <Check className={`h-[1rem] w-[1rem] ${s.isEnabled ? 'text-green-500' : 'text-muted-foreground'}`} />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
+                      <Pencil className="h-[1rem] w-[1rem]" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDelete(s.id)}
+                      disabled={deleting === s.id}
+                    >
+                      {deleting === s.id
+                        ? <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
+                        : <Trash2 className="h-[1rem] w-[1rem] text-destructive" />
+                      }
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Server bewerken' : 'Nieuwe koppeling toevoegen'}</DialogTitle>
+            <DialogDescription>
+              Configureer een MCP server om externe tools beschikbaar te maken voor de AI assistent.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-[1rem] py-[0.5rem]">
+            <div className="flex flex-col gap-[0.375rem]">
+              <label className="text-[0.875rem] font-medium">Naam</label>
+              <Input
+                placeholder="bijv. playwright, database-tools"
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </div>
+            <div className="flex flex-col gap-[0.375rem]">
+              <label className="text-[0.875rem] font-medium">Transport</label>
+              <Select
+                value={form.transport}
+                onValueChange={(v) => setForm((f) => ({ ...f, transport: v as typeof f.transport }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="stdio">stdio (lokaal proces)</SelectItem>
+                  <SelectItem value="sse">SSE (server-sent events)</SelectItem>
+                  <SelectItem value="http">HTTP</SelectItem>
+                  <SelectItem value="ws">WebSocket</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {form.transport === 'stdio' ? (
+              <>
+                <div className="flex flex-col gap-[0.375rem]">
+                  <label className="text-[0.875rem] font-medium">Command</label>
+                  <Input
+                    placeholder="bijv. npx, uvx, python"
+                    value={form.command}
+                    onChange={(e) => setForm((f) => ({ ...f, command: e.target.value }))}
+                  />
+                </div>
+                <div className="flex flex-col gap-[0.375rem]">
+                  <label className="text-[0.875rem] font-medium">Argumenten (spatie-gescheiden)</label>
+                  <Input
+                    placeholder="bijv. @playwright/mcp@latest"
+                    value={form.args}
+                    onChange={(e) => setForm((f) => ({ ...f, args: e.target.value }))}
+                  />
+                </div>
+                <div className="flex flex-col gap-[0.375rem]">
+                  <label className="text-[0.875rem] font-medium">Omgevingsvariabelen (KEY=value per regel)</label>
+                  <Textarea
+                    placeholder={'API_KEY=geheim\nDEBUG=1'}
+                    value={form.env}
+                    onChange={(e) => setForm((f) => ({ ...f, env: e.target.value }))}
+                    rows={3}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-[0.375rem]">
+                <label className="text-[0.875rem] font-medium">URL</label>
+                <Input
+                  placeholder="https://mcp.example.com/sse"
+                  value={form.url}
+                  onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDialog(false)}>Annuleren</Button>
+            <Button onClick={handleSave} disabled={saving || !form.name}>
+              {saving ? <Loader2 className="h-[1rem] w-[1rem] animate-spin mr-[0.5rem]" /> : null}
+              {editing ? 'Opslaan' : 'Toevoegen'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/* ================================================================== */
 /*  Audit Trail Tab                                                    */
 /* ================================================================== */
 
@@ -1048,6 +1346,308 @@ function AuditTrailTab() {
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/* ================================================================== */
+/*  Plugins Tab — Uitbreidingen                                        */
+/*  Ported from claw-code-main plugin ecosystem (manifest/lifecycle)  */
+/* ================================================================== */
+
+interface PluginRecord {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  kind: string;
+  source: string;
+  manifest: string;
+  enabled: boolean;
+  createdAt: string;
+}
+
+function PluginsTab() {
+  const [plugins, setPlugins] = useState<PluginRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showDialog, setShowDialog] = useState(false);
+  const [editing, setEditing] = useState<PluginRecord | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const [form, setForm] = useState({
+    name: '',
+    version: '1.0.0',
+    description: '',
+    kind: 'external' as 'builtin' | 'bundled' | 'external',
+    source: '',
+    manifest: '',
+    enabled: false,
+  });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/plugins');
+      if (res.ok) setPlugins(await res.json());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  function openAdd() {
+    setEditing(null);
+    setForm({ name: '', version: '1.0.0', description: '', kind: 'external', source: '', manifest: '', enabled: false });
+    setShowDialog(true);
+  }
+
+  function openEdit(p: PluginRecord) {
+    setEditing(p);
+    setForm({
+      name: p.name,
+      version: p.version,
+      description: p.description,
+      kind: p.kind as 'builtin' | 'bundled' | 'external',
+      source: p.source,
+      manifest: p.manifest,
+      enabled: p.enabled,
+    });
+    setShowDialog(true);
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const body = {
+        name: form.name,
+        version: form.version,
+        description: form.description,
+        kind: form.kind,
+        source: form.source,
+        manifest: form.manifest || undefined,
+        enabled: form.enabled,
+      };
+
+      const url = editing ? `/api/admin/plugins/${editing.id}` : '/api/admin/plugins';
+      const method = editing ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (res.ok) {
+        setShowDialog(false);
+        await load();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm('Weet je zeker dat je deze plugin wilt verwijderen?')) return;
+    setDeleting(id);
+    try {
+      await fetch(`/api/admin/plugins/${id}`, { method: 'DELETE' });
+      await load();
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  async function handleToggle(plugin: PluginRecord) {
+    await fetch(`/api/admin/plugins/${plugin.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: !plugin.enabled }),
+    });
+    await load();
+  }
+
+  const kindLabel: Record<string, string> = {
+    builtin: 'ingebouwd',
+    bundled: 'meegeleverd',
+    external: 'extern',
+  };
+
+  return (
+    <div className="flex flex-col gap-[1.5rem]">
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-[0.5rem]">
+                <Puzzle className="h-[1.25rem] w-[1.25rem]" />
+                Uitbreidingen
+              </CardTitle>
+              <CardDescription>
+                Installeer plugins om extra tools, commands en hook-scripts toe te voegen aan de AI assistent.
+              </CardDescription>
+            </div>
+            <Button onClick={openAdd} size="sm" className="gap-[0.375rem]">
+              <Plus className="h-[1rem] w-[1rem]" />
+              Installeren
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex justify-center py-[2rem]">
+              <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
+            </div>
+          ) : plugins.length === 0 ? (
+            <div className="rounded-[var(--radius)] border border-dashed p-[2rem] text-center text-muted-foreground text-[0.875rem]">
+              Nog geen plugins geïnstalleerd. Klik op &ldquo;Installeren&rdquo; om er een toe te voegen.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-[0.75rem]">
+              {plugins.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center gap-[1rem] rounded-[var(--radius)] border p-[1rem]"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-[0.5rem]">
+                      <span className="font-medium text-[0.9375rem]">{p.name}</span>
+                      <Badge variant="outline" className="text-[0.75rem]">
+                        v{p.version}
+                      </Badge>
+                      <Badge variant={p.enabled ? 'default' : 'secondary'} className="text-[0.75rem]">
+                        {p.enabled ? 'actief' : 'uitgeschakeld'}
+                      </Badge>
+                      <Badge variant="outline" className="text-[0.75rem]">
+                        {kindLabel[p.kind] ?? p.kind}
+                      </Badge>
+                    </div>
+                    <p className="text-[0.8125rem] text-muted-foreground mt-[0.125rem] truncate">
+                      {p.description}
+                    </p>
+                    {p.source && (
+                      <p className="text-[0.75rem] text-muted-foreground font-mono mt-[0.125rem] truncate">
+                        {p.source}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-[0.5rem] shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleToggle(p)}
+                      title={p.enabled ? 'Uitschakelen' : 'Inschakelen'}
+                    >
+                      <Check className={`h-[1rem] w-[1rem] ${p.enabled ? 'text-green-500' : 'text-muted-foreground'}`} />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => openEdit(p)}>
+                      <Pencil className="h-[1rem] w-[1rem]" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDelete(p.id)}
+                      disabled={deleting === p.id}
+                    >
+                      {deleting === p.id
+                        ? <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
+                        : <Trash2 className="h-[1rem] w-[1rem] text-destructive" />
+                      }
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Install / Edit dialog */}
+      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Plugin bewerken' : 'Plugin installeren'}</DialogTitle>
+            <DialogDescription>
+              {editing
+                ? 'Pas de plugin instellingen aan.'
+                : 'Voeg een nieuwe plugin toe aan de AI assistent. Plugins kunnen extra tools en hook-scripts bieden.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-[1rem] py-[0.5rem]">
+            <div className="flex flex-col gap-[0.375rem]">
+              <label className="text-[0.875rem] font-medium">Naam</label>
+              <Input
+                placeholder="bijv. mijn-plugin"
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </div>
+            <div className="flex gap-[0.75rem]">
+              <div className="flex flex-col gap-[0.375rem] flex-1">
+                <label className="text-[0.875rem] font-medium">Versie</label>
+                <Input
+                  placeholder="1.0.0"
+                  value={form.version}
+                  onChange={(e) => setForm((f) => ({ ...f, version: e.target.value }))}
+                />
+              </div>
+              <div className="flex flex-col gap-[0.375rem] flex-1">
+                <label className="text-[0.875rem] font-medium">Type</label>
+                <Select
+                  value={form.kind}
+                  onValueChange={(v) => setForm((f) => ({ ...f, kind: v as typeof f.kind }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="external">Extern</SelectItem>
+                    <SelectItem value="bundled">Meegeleverd</SelectItem>
+                    <SelectItem value="builtin">Ingebouwd</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="flex flex-col gap-[0.375rem]">
+              <label className="text-[0.875rem] font-medium">Beschrijving</label>
+              <Input
+                placeholder="Wat doet deze plugin?"
+                value={form.description}
+                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              />
+            </div>
+            <div className="flex flex-col gap-[0.375rem]">
+              <label className="text-[0.875rem] font-medium">Bron (pad of URL)</label>
+              <Input
+                placeholder="bijv. /pad/naar/plugin of https://github.com/..."
+                value={form.source}
+                onChange={(e) => setForm((f) => ({ ...f, source: e.target.value }))}
+              />
+            </div>
+            <div className="flex flex-col gap-[0.375rem]">
+              <label className="text-[0.875rem] font-medium">Manifest JSON (optioneel)</label>
+              <Textarea
+                placeholder={'{\n  "name": "mijn-plugin",\n  "version": "1.0.0",\n  "description": "...",\n  "hooks": { "PreToolUse": ["./hooks/pre.sh"] }\n}'}
+                value={form.manifest}
+                onChange={(e) => setForm((f) => ({ ...f, manifest: e.target.value }))}
+                className="font-mono text-[0.8125rem] min-h-[8rem]"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDialog(false)}>
+              Annuleren
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={saving || !form.name || !form.version || !form.description}
+            >
+              {saving ? <Loader2 className="mr-[0.375rem] h-[1rem] w-[1rem] animate-spin" /> : null}
+              {editing ? 'Opslaan' : 'Installeren'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
