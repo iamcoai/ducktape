@@ -1,0 +1,77 @@
+#!/bin/bash
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$SOLARIF_ROOT/app"
+
+R='\033[0m'; B='\033[1m'; DIM='\033[2m'
+C1='\033[38;2;255;183;77m'; C2='\033[38;2;255;138;48m'; C3='\033[38;2;92;84;112m'
+C4='\033[38;2;160;160;170m'; C5='\033[38;2;120;255;180m'; C6='\033[38;2;255;95;95m'
+
+banner() {
+  clear; echo ""
+  echo -e "${C1}${B}"
+  echo "      ██████╗ ██████╗         ██████╗██████╗ ███████╗ █████╗ ████████╗██╗███████╗"
+  echo "     ██╔════╝██╔═══██╗       ██╔════╝██╔══██╗██╔════╝██╔══██╗╚══██╔══╝██║██╔════╝"
+  echo "     ██║     ██║   ██║ █████╗██║     ██████╔╝█████╗  ███████║   ██║   ██║█████╗  "
+  echo "     ██║     ██║   ██║ ╚════╝██║     ██╔══██╗██╔══╝  ██╔══██║   ██║   ██║██╔══╝  "
+  echo "     ╚██████╗╚██████╔╝       ╚██████╗██║  ██║███████╗██║  ██║   ██║   ██║███████╗"
+  echo "      ╚═════╝ ╚═════╝         ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝   ╚═╝  ╚═╝╚══════╝"
+  echo -e "${R}"
+  echo -e "      ${C2}${B}AI Native Workspace Engine${R}                          ${DIM}${C4}v1.0.0${R}"
+  echo ""
+  echo -e "      ${C3}────────────────────────────────────────────────────────────────────${R}"
+  echo ""
+}
+
+status_block() {
+  local web_s="${C6}offline${R}" db_s="${C6}no database${R}"
+  curl -s -o /dev/null -w "" http://localhost:3000/login 2>/dev/null && web_s="${C5}● live${R}  ${DIM}localhost:3000${R}"
+  [ -f "$APP_DIR/prisma/dev.db" ] && db_s="${C5}● connected${R}"
+  echo -e "      ${C3}│${R}  ${C4}Dashboard${R}       $(echo -e "$web_s")"
+  echo -e "      ${C3}│${R}  ${C4}Database${R}        $(echo -e "$db_s")"
+  echo -e "      ${C3}│${R}  ${C4}Project${R}         $(basename "$SOLARIF_ROOT")"
+  echo -e "      ${C3}│${R}  ${C4}Engine${R}          Claude Code v2.1.87"
+  echo ""; echo -e "      ${C3}────────────────────────────────────────────────────────────────────${R}"; echo ""
+}
+
+help_block() {
+  echo -e "      ${C2}${B}Workspace${R}"
+  echo -e "      ${C1}cocreatiecli${R}                         ${C4}Start interactive workspace${R}"
+  echo -e "      ${C1}cocreatiecli${R} ${DIM}\"build a form\"${R}          ${C4}Direct AI execution${R}"
+  echo ""
+  echo -e "      ${C2}${B}Platform${R}"
+  echo -e "      ${C1}/installeer${R}                          ${C4}Full setup → PM2 → browser${R}"
+  echo -e "      ${C1}/status${R}                              ${C4}System health check${R}"
+  echo -e "      ${C1}/update${R}                              ${C4}Git pull → build → reload${R}"
+  echo -e "      ${C1}/restart${R}                             ${C4}Restart all services${R}"
+  echo -e "      ${C1}/logs${R}                                ${C4}Live server output${R}"
+  echo ""
+  echo -e "      ${C2}${B}Data${R}"
+  echo -e "      ${C1}/scrape${R} ${DIM}<url>${R}                        ${C4}Playwright deep crawl${R}"
+  echo -e "      ${C1}/backup${R}                              ${C4}Database snapshot${R}"
+  echo -e "      ${C1}/db-studio${R}                           ${C4}Visual database browser${R}"
+  echo ""
+  echo -e "      ${C3}────────────────────────────────────────────────────────────────────${R}"
+  echo -e "      ${DIM}40+ tools · context compaction · subagents · dreaming · voice${R}"
+  echo ""
+}
+
+case "${1:-}" in
+  /installeer) banner; shift; bash "$SCRIPT_DIR/installer.sh" "$@" ;;
+  /status) banner; echo -e "      ${C2}${B}System Status${R}"; echo ""; status_block; pm2 status 2>/dev/null ;;
+  /logs) banner; pm2 logs --lines 30 ;;
+  /restart) banner; echo -e "      ${C1}↻${R} Restarting..."; pm2 restart all 2>/dev/null; echo -e "      ${C5}✓${R} Done" ;;
+  /update) banner; bash "$SCRIPT_DIR/bin/cocreatie" /update ;;
+  /scrape) banner; [ -z "$2" ] && { echo -e "      ${C6}Usage:${R} cocreatiecli /scrape <url>"; exit 1; }; bash "$SCRIPT_DIR/bin/cocreatie" /scrape "$2" ;;
+  /backup) banner; bash "$SCRIPT_DIR/bin/cocreatie" /backup ;;
+  /db-studio) banner; cd "$APP_DIR" && npx prisma studio ;;
+  /help|--help|-h) banner; status_block; help_block ;;
+  "") banner; status_block; echo -e "      ${C2}${B}Launching workspace...${R}"; echo -e "      ${DIM}All tools loaded. Full access to files, terminal, database.${R}"; echo ""; echo -e "      ${C3}────────────────────────────────────────────────────────────────────${R}"; echo ""; cd "$APP_DIR"; exec node "$SCRIPT_DIR/claude-engine.js" ;;
+  *) banner; echo -e "      ${C1}◉${R}  ${B}$*${R}"; echo ""; cd "$APP_DIR"; exec node "$SCRIPT_DIR/claude-engine.js" -p "$*" ;;
+esac

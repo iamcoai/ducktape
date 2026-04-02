@@ -24,7 +24,7 @@ import { useSidebarStore } from '@/lib/stores/sidebar-store';
 const navItems = [
   { label: 'Dashboard', href: '/', icon: LayoutDashboard },
   { label: 'Chat', href: '/chat', icon: MessageSquare },
-  { label: 'Kanban', href: '/kanban', icon: Kanban },
+  { label: 'Projects', href: '/projects', icon: Kanban },
   { label: 'Knowledge', href: '/knowledge', icon: BookOpen },
   { label: 'Agents', href: '/agents', icon: Bot },
   { label: 'Analytics', href: '/analytics', icon: BarChart3 },

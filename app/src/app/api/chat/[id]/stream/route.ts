@@ -1,14 +1,22 @@
 import { NextRequest } from 'next/server';
 import { streamText } from 'ai';
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import {
-  getOpenRouterApiKey,
   getDefaultModel,
   getRoutingConfig,
   checkGuardrails,
 } from '@/lib/openrouter-config';
+import { getModelForUser } from '@/lib/provider-routing';
+import { streamCodexResponse } from '@/lib/providers/pi-ai-adapter';
+import { parseModelId } from '@/lib/providers/registry';
+import { resolveProviderCredentialOrder, getDecryptedCredential } from '@/lib/providers/auth-profiles';
+import { logUsage, createUsageAccumulator, mergeUsageIntoAccumulator } from '@/lib/providers/usage-tracker';
+import {
+  buildOrchestratorContext,
+  parseDelegations,
+  executeDelegatedAgent,
+} from '@/lib/agent-dispatch';
 
 const MAX_DOC_CHARS = 8000;
 const MAX_TOTAL_CHARS = 20000;
@@ -19,9 +27,11 @@ export async function POST(
 ) {
   try {
     const { id: sessionId } = await params;
+    console.log('[stream] POST request received for session:', sessionId);
 
     const authSession = await auth();
     let userId = authSession?.user?.id;
+    console.log('[stream] Auth session userId:', userId);
 
     // Fallback: if auth() doesn't return an ID, try to get first user (dev only)
     if (!userId) {
@@ -172,11 +182,24 @@ export async function POST(
       }
     }
 
-    const augmentedMessages = documentContext
+    // Build orchestrator context (available specialist agents)
+    const orchestratorContext = await buildOrchestratorContext(userId);
+
+    const systemParts: string[] = [];
+    if (documentContext) {
+      systemParts.push(
+        `The user has tagged the following knowledge base documents for reference:\n\n${documentContext}\n\nUse these documents as context when responding.`
+      );
+    }
+    if (orchestratorContext) {
+      systemParts.push(orchestratorContext);
+    }
+
+    const augmentedMessages = systemParts.length > 0
       ? [
           {
             role: 'system' as const,
-            content: `The user has tagged the following knowledge base documents for reference:\n\n${documentContext}\n\nUse these documents as context when responding. You can quote from them and answer questions about their contents.`,
+            content: systemParts.join('\n\n'),
           },
           ...messages.map((m: { role: string; content: string }) => ({
             role: m.role as 'user' | 'assistant' | 'system',
@@ -188,24 +211,57 @@ export async function POST(
           content: m.content,
         }));
 
-    const apiKey = await getOpenRouterApiKey();
-    const openrouter = createOpenRouter({
-      apiKey: apiKey || process.env.OPENROUTER_API_KEY,
-    });
-
-    // Get routing config for provider preferences
-    const routingConfig = await getRoutingConfig();
+    // --- Streaming: OpenAI Codex OAuth uses pi-ai, everything else uses Vercel AI SDK ---
+    const { providerId, modelName } = parseModelId(selectedModel);
     const startTime = Date.now();
+    const usageAcc = createUsageAccumulator();
+
+    // Check if this is an OpenAI OAuth credential → needs pi-ai (chatgpt.com/backend-api)
+    // From OpenClaw: openai-codex-provider.ts — Codex tokens only work on chatgpt.com
+    if (providerId === 'openai') {
+      const credentials = await resolveProviderCredentialOrder(userId, 'openai');
+      const oauthCred = credentials.find((c) => c.authType === 'oauth');
+      if (oauthCred) {
+        const decrypted = await getDecryptedCredential(oauthCred.id);
+        if (decrypted) {
+          console.log('[stream] Using pi-ai Codex adapter for OpenAI OAuth');
+
+          // Save assistant message after streaming completes (fire-and-forget)
+          const piResponse = streamCodexResponse({
+            model: modelName,
+            apiKey: decrypted.apiKey,
+            messages: augmentedMessages,
+            systemPrompt: systemParts.length > 0 ? systemParts.join('\n\n') : undefined,
+          });
+
+          return piResponse;
+        }
+      }
+    }
+
+    // --- All other providers: Vercel AI SDK ---
+    const { model: aiModel, isDirect, credentialId } = await getModelForUser(userId, selectedModel);
+    console.log('[stream] Model resolved:', selectedModel, 'isDirect:', isDirect, 'credentialId:', credentialId);
+
+    const routingConfig = !isDirect ? await getRoutingConfig() : null;
+
+    const routingMetadata = !isDirect && routingConfig?.provider
+      ? { experimental_providerMetadata: { openrouter: routingConfig.provider as Record<string, string> } }
+      : {};
 
     const result = streamText({
-      model: openrouter(selectedModel),
+      model: aiModel,
       messages: augmentedMessages,
-      ...(routingConfig?.provider
-        ? { experimental_providerMetadata: { openrouter: routingConfig.provider as Record<string, string> } }
-        : {}),
+      ...routingMetadata,
       onFinish: async ({ text, usage }) => {
         try {
           const latencyMs = Date.now() - startTime;
+
+          mergeUsageIntoAccumulator(usageAcc, {
+            input: usage?.promptTokens,
+            output: usage?.completionTokens,
+            total: usage?.totalTokens,
+          });
 
           await prisma.message.create({
             data: {
@@ -222,18 +278,38 @@ export async function POST(
             data: { updatedAt: new Date() },
           });
 
-          if (usage?.totalTokens) {
-            await prisma.usageLog.create({
-              data: {
+          // Check for agent delegations in the response
+          const delegations = parseDelegations(text);
+          for (const delegation of delegations) {
+            try {
+              const agentOutput = await executeDelegatedAgent({
+                agentId: delegation.agentId,
+                instruction: delegation.instruction,
                 userId,
-                model: selectedModel,
-                tokens: usage.totalTokens,
-                promptTokens: usage.promptTokens ?? 0,
-                completionTokens: usage.completionTokens ?? 0,
-                cost: estimateCost(selectedModel, usage.totalTokens),
-                endpoint: `/api/chat/${sessionId}/stream`,
-                latencyMs,
-              },
+                chatSessionId: sessionId,
+              });
+              await prisma.message.create({
+                data: {
+                  sessionId,
+                  role: 'ASSISTANT',
+                  content: agentOutput,
+                  model: selectedModel,
+                  metadata: JSON.stringify({ delegatedAgentId: delegation.agentId }),
+                },
+              });
+            } catch (delegateErr) {
+              console.error('[stream/onFinish] Delegation error:', delegateErr);
+            }
+          }
+
+          // Log usage with real per-model costs from registry
+          if (usage?.totalTokens) {
+            await logUsage({
+              userId,
+              model: selectedModel,
+              usage: usageAcc,
+              endpoint: `/api/chat/${sessionId}/stream`,
+              latencyMs,
             });
           }
         } catch (err) {
@@ -247,17 +323,4 @@ export async function POST(
     console.error('[POST /api/chat/[id]/stream] Error:', error);
     return new Response('Internal server error', { status: 500 });
   }
-}
-
-function estimateCost(model: string, tokens: number): number {
-  const rates: Record<string, number> = {
-    'openai/gpt-4o': 0.000005,
-    'openai/gpt-4o-mini': 0.00000015,
-    'anthropic/claude-sonnet-4': 0.000003,
-    'anthropic/claude-3.5-haiku': 0.0000008,
-    'google/gemini-2.0-flash-001': 0.0000001,
-    'meta-llama/llama-3.1-70b-instruct': 0.0000009,
-  };
-  const rate = rates[model] ?? 0.000003;
-  return parseFloat((tokens * rate).toFixed(6));
 }

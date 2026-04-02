@@ -4,31 +4,15 @@ import { parseSitemap } from './sitemap-parser';
 import { categorisePage } from './categorizer';
 import { extractContent, extractInternalLinks, extractBranding } from './content-extractor';
 
-const FETCH_TIMEOUT = 10_000; // 10s per page
+const PAGE_TIMEOUT = 15_000; // 15s per page
 const CONCURRENCY = 3;
-const MAX_CRAWL_TIME = 5 * 60 * 1000; // 5 minutes
-const USER_AGENT = 'Mozilla/5.0 (compatible; SOLARIFBot/1.0; +https://solarif.io)';
+const MAX_CRAWL_TIME = 15 * 60 * 1000; // 15 minutes
 
 type SendFn = (event: CrawlEvent) => void;
 
 /**
- * Fetch a URL with timeout and our user agent.
- */
-async function fetchPage(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT),
-    redirect: 'follow',
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
-}
-
-/**
- * Run the full deep crawl pipeline.
+ * Run the full deep crawl pipeline using Playwright (real browser).
+ * Falls back to fetch() if Playwright is not available.
  * Streams CrawlEvents via the send callback.
  */
 export async function runCrawl(inputUrl: string, send: SendFn): Promise<void> {
@@ -47,120 +31,129 @@ export async function runCrawl(inputUrl: string, send: SendFn): Promise<void> {
     return;
   }
 
+  // Launch Playwright browser
+  let browser;
+  let context;
+  try {
+    const { chromium } = await import('playwright');
+    browser = await chromium.launch({ headless: true });
+    context = await browser.newContext({
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      viewport: { width: 1280, height: 720 },
+    });
+    send({ type: 'phase', phase: 'discovery', progress: 10 });
+  } catch (err) {
+    console.error('[crawler] Playwright launch failed, falling back to fetch:', err);
+    // Fallback to fetch-based crawling
+    return runCrawlFetch(targetUrl, baseOrigin, baseDomain, send, startTime);
+  }
+
   const visited = new Set<string>();
   const queue: string[] = [];
   let robotsRules: RobotsRules = { disallowed: [] };
 
   /* ---- Phase 1: Discovery ---- */
 
-  // 1a. Fetch robots.txt
+  // 1a. Fetch robots.txt (lightweight, no browser needed)
   try {
-    const robotsTxt = await fetchPage(`${baseOrigin}/robots.txt`);
-    robotsRules = parseRobotsTxt(robotsTxt);
+    const res = await fetch(`${baseOrigin}/robots.txt`, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) robotsRules = parseRobotsTxt(await res.text());
   } catch {
-    // No robots.txt — allow everything
+    // No robots.txt
   }
   send({ type: 'phase', phase: 'discovery', progress: 25 });
 
   // 1b. Fetch sitemap.xml
   let sitemapUrls: string[] = [];
   try {
-    const sitemapXml = await fetchPage(`${baseOrigin}/sitemap.xml`);
-    sitemapUrls = parseSitemap(sitemapXml, baseDomain);
+    const res = await fetch(`${baseOrigin}/sitemap.xml`, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) sitemapUrls = parseSitemap(await res.text(), baseDomain);
   } catch {
-    // No sitemap — rely on link discovery
+    // No sitemap
   }
   send({ type: 'phase', phase: 'discovery', progress: 50 });
 
-  // 1c. Fetch homepage and extract links
+  // 1c. Load homepage with Playwright (renders JavaScript!)
   let homepageHtml = '';
   try {
-    homepageHtml = await fetchPage(targetUrl);
-    const homepageLinks = extractInternalLinks(homepageHtml, targetUrl);
+    const page = await context.newPage();
+    await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: PAGE_TIMEOUT });
+    homepageHtml = await page.content();
+    await page.close();
 
-    // Combine sitemap + homepage links
+    const homepageLinks = extractInternalLinks(homepageHtml, targetUrl);
     const allDiscovered = new Set([targetUrl, ...sitemapUrls, ...homepageLinks]);
 
-    // Filter out disallowed URLs
     for (const url of allDiscovered) {
       try {
         const u = new URL(url);
-        if (!isDisallowed(u.pathname, robotsRules)) {
+        if (u.hostname === baseDomain && !isDisallowed(u.pathname, robotsRules)) {
           queue.push(url);
         }
       } catch {
         // Skip invalid
       }
     }
-  } catch {
-    // If homepage fails, try with sitemap URLs only
-    queue.push(...sitemapUrls.filter((url) => {
-      try {
-        return !isDisallowed(new URL(url).pathname, robotsRules);
-      } catch {
-        return false;
-      }
-    }));
+  } catch (err) {
+    console.error('[crawler] Homepage load failed:', err);
+    queue.push(...sitemapUrls);
     if (queue.length === 0) queue.push(targetUrl);
   }
 
   send({ type: 'phase', phase: 'discovery', progress: 100, totalUrls: queue.length });
 
-  /* ---- Phase 2: Scraping ---- */
+  /* ---- Phase 2: Scraping (with Playwright) ---- */
 
-  const rawPages: Array<{
-    url: string;
-    html: string;
-    title: string;
-    description: string;
-  }> = [];
+  const rawPages: Array<{ url: string; html: string; title: string; description: string }> = [];
 
-  // If we already fetched the homepage, add it
+  // Add homepage if we already have it
   if (homepageHtml) {
     const { title, description } = extractContent(homepageHtml, targetUrl);
     rawPages.push({ url: targetUrl, html: homepageHtml, title, description });
     visited.add(normaliseUrl(targetUrl));
   }
 
-  let scraped = rawPages.length;
-  const total = queue.length;
-
-  // Process remaining URLs with concurrency control
   const remaining = queue.filter((url) => !visited.has(normaliseUrl(url)));
-  let index = scraped;
+  let index = rawPages.length;
+  // scraped count tracked via index
 
   const processUrl = async (url: string): Promise<void> => {
     const normUrl = normaliseUrl(url);
     if (visited.has(normUrl)) return;
     visited.add(normUrl);
 
-    // Check time limit
     if (Date.now() - startTime > MAX_CRAWL_TIME) return;
 
     const currentIndex = ++index;
+    const total = Math.max(queue.length, remaining.length + rawPages.length);
     send({ type: 'page-start', url: shortenUrl(url, baseOrigin), index: currentIndex, total });
 
     try {
-      const html = await fetchPage(url);
+      const page = await context!.newPage();
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT });
+      // Wait a bit for JS rendering
+      await page.waitForTimeout(1000);
+      const html = await page.content();
+      await page.close();
+
       const { title, description } = extractContent(html, url);
       rawPages.push({ url, html, title, description });
 
-      // Discover new links from this page
+      // Discover new links
       const newLinks = extractInternalLinks(html, url);
       for (const link of newLinks) {
         const normLink = normaliseUrl(link);
-        if (!visited.has(normLink) && !remaining.includes(link)) {
+        if (!visited.has(normLink)) {
           try {
-            if (!isDisallowed(new URL(link).pathname, robotsRules)) {
+            const u = new URL(link);
+            if (u.hostname === baseDomain && !isDisallowed(u.pathname, robotsRules)) {
               remaining.push(link);
             }
-          } catch {
-            // Skip
-          }
+          } catch { /* skip */ }
         }
       }
 
-      scraped++;
+      // scraped++
       send({
         type: 'page-done',
         url: shortenUrl(url, baseOrigin),
@@ -184,31 +177,30 @@ export async function runCrawl(inputUrl: string, send: SendFn): Promise<void> {
   let cursor = 0;
   while (cursor < remaining.length) {
     if (Date.now() - startTime > MAX_CRAWL_TIME) break;
-
     const batch = remaining.slice(cursor, cursor + CONCURRENCY);
     cursor += batch.length;
     await Promise.allSettled(batch.map(processUrl));
   }
 
+  // Close browser
+  await browser.close();
+
   /* ---- Phase 3: Analysis ---- */
 
   send({ type: 'phase', phase: 'analysis', progress: 0 });
 
-  // Extract branding from homepage
   const branding: BrandingData = homepageHtml
     ? extractBranding(homepageHtml, targetUrl)
     : defaultBranding();
 
   send({ type: 'phase', phase: 'analysis', progress: 30, branding });
 
-  // Convert all pages to CrawledPage with Markdown content and categories
   const pages: CrawledPage[] = [];
   for (let i = 0; i < rawPages.length; i++) {
     const raw = rawPages[i];
     const { markdown } = extractContent(raw.html, raw.url);
     const category = categorisePage(raw.url, raw.title);
 
-    // Skip pages with no meaningful content
     if (!markdown || markdown.length < 50) continue;
 
     pages.push({
@@ -222,7 +214,6 @@ export async function runCrawl(inputUrl: string, send: SendFn): Promise<void> {
       selected: true,
     });
 
-    // Progress updates
     const progress = Math.round(30 + ((i + 1) / rawPages.length) * 70);
     send({ type: 'phase', phase: 'analysis', progress });
   }
@@ -231,7 +222,6 @@ export async function runCrawl(inputUrl: string, send: SendFn): Promise<void> {
 
   send({ type: 'phase', phase: 'structuring', progress: 50 });
 
-  // Deduplicate pages by URL
   const seen = new Set<string>();
   const uniquePages = pages.filter((p) => {
     const key = normaliseUrl(p.url);
@@ -241,10 +231,123 @@ export async function runCrawl(inputUrl: string, send: SendFn): Promise<void> {
   });
 
   send({ type: 'phase', phase: 'structuring', progress: 100 });
-
-  /* ---- Complete ---- */
-
   send({ type: 'complete', pages: uniquePages, branding });
+}
+
+/**
+ * Fallback: fetch-based crawling without Playwright.
+ */
+async function runCrawlFetch(
+  targetUrl: string,
+  baseOrigin: string,
+  baseDomain: string,
+  send: SendFn,
+  startTime: number
+): Promise<void> {
+  const visited = new Set<string>();
+  const queue: string[] = [targetUrl];
+  let robotsRules: RobotsRules = { disallowed: [] };
+
+  try {
+    const res = await fetch(`${baseOrigin}/robots.txt`, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) robotsRules = parseRobotsTxt(await res.text());
+  } catch { /* no robots */ }
+  send({ type: 'phase', phase: 'discovery', progress: 30 });
+
+  try {
+    const res = await fetch(`${baseOrigin}/sitemap.xml`, { signal: AbortSignal.timeout(5000) });
+    if (res.ok) {
+      const urls = parseSitemap(await res.text(), baseDomain);
+      queue.push(...urls);
+    }
+  } catch { /* no sitemap */ }
+  send({ type: 'phase', phase: 'discovery', progress: 100, totalUrls: queue.length });
+
+  const rawPages: Array<{ url: string; html: string; title: string; description: string }> = [];
+  const remaining = [...queue];
+  let index = 0;
+
+  let cursor = 0;
+  while (cursor < remaining.length) {
+    if (Date.now() - startTime > MAX_CRAWL_TIME) break;
+    const batch = remaining.slice(cursor, cursor + CONCURRENCY);
+    cursor += batch.length;
+
+    await Promise.allSettled(batch.map(async (url) => {
+      const normUrl = normaliseUrl(url);
+      if (visited.has(normUrl)) return;
+      visited.add(normUrl);
+
+      const currentIndex = ++index;
+      send({ type: 'page-start', url: shortenUrl(url, baseOrigin), index: currentIndex, total: remaining.length });
+
+      try {
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SOLARIFBot/1.0)' },
+          signal: AbortSignal.timeout(10000),
+          redirect: 'follow',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const html = await res.text();
+        const { title, description } = extractContent(html, url);
+        rawPages.push({ url, html, title, description });
+
+        const newLinks = extractInternalLinks(html, url);
+        for (const link of newLinks) {
+          if (!visited.has(normaliseUrl(link))) {
+            try {
+              const u = new URL(link);
+              if (u.hostname === baseDomain && !isDisallowed(u.pathname, robotsRules)) {
+                remaining.push(link);
+              }
+            } catch { /* skip */ }
+          }
+        }
+
+        send({
+          type: 'page-done',
+          url: shortenUrl(url, baseOrigin),
+          title: title.slice(0, 100),
+          category: categorisePage(url, title),
+          index: currentIndex,
+          total: remaining.length,
+        });
+      } catch (err) {
+        send({
+          type: 'page-error',
+          url: shortenUrl(url, baseOrigin),
+          error: err instanceof Error ? err.message : 'Unknown error',
+          index: currentIndex,
+          total: remaining.length,
+        });
+      }
+    }));
+  }
+
+  send({ type: 'phase', phase: 'analysis', progress: 0 });
+  const branding = rawPages.length > 0 ? extractBranding(rawPages[0].html, targetUrl) : defaultBranding();
+  send({ type: 'phase', phase: 'analysis', progress: 30, branding });
+
+  const pages: CrawledPage[] = [];
+  for (let i = 0; i < rawPages.length; i++) {
+    const raw = rawPages[i];
+    const { markdown } = extractContent(raw.html, raw.url);
+    if (!markdown || markdown.length < 50) continue;
+    pages.push({
+      id: generateId(),
+      url: raw.url,
+      title: raw.title || shortenUrl(raw.url, baseOrigin),
+      description: raw.description,
+      category: categorisePage(raw.url, raw.title),
+      content: markdown,
+      status: 'done',
+      selected: true,
+    });
+    send({ type: 'phase', phase: 'analysis', progress: Math.round(30 + ((i + 1) / rawPages.length) * 70) });
+  }
+
+  send({ type: 'phase', phase: 'structuring', progress: 100 });
+  send({ type: 'complete', pages, branding });
 }
 
 /* ------------------------------------------------------------------ */
@@ -254,7 +357,6 @@ export async function runCrawl(inputUrl: string, send: SendFn): Promise<void> {
 function normaliseUrl(url: string): string {
   try {
     const u = new URL(url);
-    // Remove trailing slash, hash, and common tracking params
     u.hash = '';
     u.searchParams.delete('utm_source');
     u.searchParams.delete('utm_medium');

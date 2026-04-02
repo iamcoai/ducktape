@@ -1,18 +1,97 @@
 # SOLARIF - AI Native Workspace
 
+Mijn naam is Sol
+
+## Skills (VERPLICHT — gebruik bij elke taak)
+- **solarif-development-workflow** (`.claude/skills/solarif-development-workflow/SKILL.md`) — DE kernmethodiek. NOOIT improviseren, ALTIJD reference repos gebruiken. 4-stappen methode: Analyseer → Zoek reference → Presenteer oplossingen → Integreer beste code. Gebruik bij ELKE feature, bugfix, of code wijziging.
+- **solarif-self-testing** (`.claude/skills/solarif-self-testing/SKILL.md`) — Hoe je ZELF test via Socket.IO clients, curl met auth, DB queries, en logs. Gebruik NA elke code wijziging. Vraag de gebruiker NIET om te testen als je het zelf kunt.
+- **solarif-chat-architecture** (`.claude/skills/solarif-chat-architecture/SKILL.md`) — Volledige referentie voor het dual chat systeem (AI Chat + Admin Chat), provider routing, pi-ai adapter, Admin Chat daemon, en troubleshooting.
+
+## BELANGRIJKE REGELS
+
+### 1. NOOIT IMPROVISEREN — ALTIJD REFERENCE REPOS GEBRUIKEN
+Dit project wordt gebouwd door de beste code te combineren uit bewezen open-source repos. Die code is getest door duizenden developers. Jij improviseert NIET. Wanneer je een feature moet bouwen of een bug moet fixen:
+1. **Analyseer** het huidige probleem in onze codebase
+2. **Zoek** in de relevante reference repo(s) hoe zij dit exact hebben opgelost
+3. **Presenteer** de oplossing(en) uit de reference code
+4. **Integreer** de beste reference code in ons platform
+
+Als er reference code beschikbaar is, gebruik je die. Punt. Je bedenkt geen eigen oplossingen wanneer bewezen code beschikbaar is.
+
+### 2. Reference Repos — Welke repo voor wat
+| Repo | Directory | Domein |
+|------|-----------|--------|
+| **OpenClaw** | `openclaw-reference/` | Admin Chat, daemon, cron jobs, scheduler, connectors, CLI, onboarding, dashboard, provider auth, gateway |
+| **Open-WebUI** | `open-webui-reference/` | Team management, autorisatie, model toewijzing, OpenRouter API key beheer, chat UI patterns |
+| **Context-Hub** | `context-hub-reference/` | SQL database gebruik, knowledge base, hoe data wordt gebruikt door Admin Chat, AI Chat, agents, cron jobs, scheduler, connectors, team management |
+| **OpenViking** | `openviking-reference/` | AI agent harness, agent orchestratie, agent context DB |
+| **Cowork** | `cowork-reference/` | Collaborative workspace patterns, real-time features |
+| **Paperclip** | `paperclip-reference/` | Autonome agent orchestratie: org chart, heartbeat scheduling, budget per agent, atomic task checkout, goal ancestry (CEO→dept→team→task), approval gates, routines (cron), cost events per token, session persistence, request coalescing |
+
+Volledige architectuur: `docs/architecture/SOLARIF-ORGANOGRAM.md`
+
+### 3. Skills bijhouden
+Wanneer je code wijzigt die gedocumenteerd is in een skill, dan MOET je daarna ook de bijbehorende skill updaten in `.claude/skills/`. Dit geldt voor:
+- SKILL.md hoofddocument
+- Alle bestanden in references/ subfolder
+- Nieuwe features, gewijzigde flows, opgeloste bugs, nieuwe providers
+
+## Chat Interface — Architectuur Samenvatting
+
+### Twee Chat Modes (in dezelfde UI)
+1. **AI Chat** — Vercel AI SDK `useChat` hook → `POST /api/chat/{id}/stream` → provider routing
+2. **Admin Chat** — Socket.IO client → `ws://localhost:18800` → Admin Chat daemon met 8 workspace tools
+
+### Provider Routing (AI Chat) — Drie paden
+1. **OpenAI OAuth (Codex)**: Token van `loginOpenAICodex()` → pi-ai `streamSimple()` → `chatgpt.com/backend-api` (NIET api.openai.com). Model mapping: gpt-4o → gpt-5.4. Adapter: `lib/providers/pi-ai-adapter.ts`
+2. **Direct Provider**: Vercel AI SDK `streamText()` → `createOpenAI/Anthropic/Google({ apiKey, baseURL })`. Multi-credential fallback met cooldown.
+3. **OpenRouter Fallback**: `createOpenRouter({ apiKey })` met guardrails (budget, limits, allowlists)
+
+### Admin Chat Daemon
+- **Server**: `cocreatie-cli/server.js` op port 18800
+- **Start**: `cd cocreatie-cli && node server.js`
+- **Leest credentials**: Direct uit SQLite `ProviderConnection` tabel, decrypt met zelfde AES-256-GCM
+- **Tools**: readFile, writeFile, editFile, bash, glob, grep, listFiles, dbQuery
+- **AI**: pi-ai `streamSimple()` met tool loop (max 10 iteraties)
+
+### Kritieke Kennis
+- OpenAI OAuth tokens werken ALLEEN op `chatgpt.com/backend-api`, niet op `api.openai.com`
+- Codex accepteert alleen specifieke model IDs: `gpt-5.4`, `gpt-5.3-codex`, `gpt-5.2-codex`
+- Pi-ai Model objecten MOETEN `cost` veld hebben (niet `pricing`), anders crash
+- ChatGPT backend-api VEREIST een system prompt ("Instructions are required" error)
+- `useChat` hook heeft `chatKey` + `onError` reset pattern nodig om stuck error states te voorkomen
+
 ## Project Overview
-SOLARIF is an AI Native Workspace template combining the best from OpenClaw (gateway/orchestration), Open-WebUI (chat/RAG/session management), Context-Hub (knowledge management), and OpenViking (agent context DB). White-label Docker container customizable per client via automated website scraping.
+SOLARIF is an AI Native Workspace template combining the best from OpenClaw (gateway/orchestration), Open-WebUI (chat/RAG/session management), Context-Hub (knowledge management), and OpenViking (agent context DB). White-label Docker container customizable per client via automated website scraping. Powered by Admin CLI (forked Claude Code v2.1.87) as the AI admin daemon.
 
 ## Current Status
 - **Build**: Passing (TypeScript 0 errors, Next.js build succesvol)
-- **Database**: SQLite (local dev), PostgreSQL (production/Docker)
-- **Dev server**: `npm run dev` op port 3000
-- **Login**: `admin@solarif.ai` / `admin123` (seed data)
-- **PRDs**: 10 documenten in `docs/prd/` + `docs/openrouter-admin-integration.md`
+- **Database**: SQLite (local dev), PostgreSQL (production/Docker) — 25 Prisma models
+- **Production server**: PM2 managed, `cocreatie /installeer` voor full setup
+- **Login**: Admin account via onboarding wizard (`/setup`)
+- **PRDs**: 12 documenten in `docs/prd/`
 - **Open-WebUI features**: Volledig geïntegreerd (chat sidebar, pin/archive/tag/clone/share/folders/search/export)
 - **@Document mention**: Werkend — typ @ in chat om Knowledge Base docs te taggen als AI context
 - **Audit trail**: MEASMA compliant — DocumentVersion + DocumentAuditLog
-- **OpenRouter Admin**: Compleet AI Provider beheer (models, routing, guardrails, per-user access, usage analytics)
+- **OpenRouter Admin**: Compleet AI Provider beheer (7 secties incl. Direct Providers)
+- **OAuth Provider Auth**: OpenAI OAuth via pi-ai (zelfde als OpenClaw), Google OAuth, Anthropic API key
+- **40+ Provider Registry**: Alle OpenClaw providers geport — OpenAI, Anthropic, Google, DeepSeek, Mistral, xAI, Together, Moonshot, HuggingFace, Venice, OpenRouter, custom endpoints
+- **Multi-Credential Fallback**: Meerdere keys per provider, round-robin, cooldown met exponential backoff (van OpenClaw auth-profiles)
+- **Dual Chat Interface**: AI Chat (Vercel AI SDK + OpenRouter) + Admin Chat (Socket.IO daemon + pi-ai + 8 tools)
+- **Admin Chat Daemon**: `cocreatie-cli/server.js` op port 18800 — pi-ai streaming met tool loop, leest OAuth tokens uit DB
+- **Pi-ai Adapter**: OpenAI Codex tokens → `chatgpt.com/backend-api` via `streamSimple()`, geconverteerd naar Vercel AI data stream
+- **Streaming Retry/Fallback**: Credential chain + model fallback + OpenRouter fallback met exponential backoff
+- **Real Cost Tracking**: Per-model kosten uit provider registry, niet meer hardcoded rates
+- **Dual-Auth Routing**: Admin calls routen direct naar provider via credential chain, team calls via OpenRouter
+- **Knowledge Base**: Smart document tagging (abstract, keywords, category) — SQLite-first, geen vector DB
+- **Knowledge → Agents**: Agents lezen bedrijfsdocumenten via field-weighted SQL search
+- **Chat → Agent Dispatch**: Orchestrator delegeert taken aan specialist agents via [DELEGATE:id]
+- **Task Queue**: AgentTask model met status lifecycle (QUEUED→RUNNING→SUCCEEDED/FAILED)
+- **Projects & Kanban**: 12 afdelingen, projecten met task nummering, 4 views (Board/List/Timeline/Calendar)
+- **Notificaties**: Bell met unread count, auto-triggers bij agent task complete/fail
+- **Dashboard**: Live data (geen mock) — agents, tasks, chats, token usage, auto-refresh 30s
+- **Website Scraping**: Playwright-powered deep crawl met live progress, smart categorisatie, auto knowledge base
+- **Admin CLI**: Claude Code v2.1.87 engine met alle 40+ tools, context compaction, subagents, KAIROS dreaming
 
 ## Tech Stack
 | Layer | Technology |
@@ -22,267 +101,277 @@ SOLARIF is an AI Native Workspace template combining the best from OpenClaw (gat
 | Styling | Tailwind CSS v4 + ShadCN/UI |
 | Design System | REM-based (zero px) |
 | State | Zustand + TanStack Query |
-| AI SDK | Vercel AI SDK + OpenRouter streaming |
+| AI SDK | Vercel AI SDK + OpenRouter + direct provider SDKs (@ai-sdk/openai, @ai-sdk/anthropic, @ai-sdk/google) |
 | Auth | NextAuth.js v5 (credentials, JWT, RBAC + canAccessKnowledge + aiEnabled) |
 | ORM | Prisma (SQLite dev / PostgreSQL prod) |
-| Encryption | AES-256-GCM (API keys encrypted at rest) |
+| Encryption | AES-256-GCM (API keys + OAuth tokens encrypted at rest) |
 | AI Gateway | OpenRouter (dynamic key, admin model config, routing, guardrails) |
+| CLI Engine | Claude Code v2.1.87 (forked, 16750 lines, 40+ tools) |
+| Process Manager | PM2 (auto-restart, logs, zero-downtime reload) |
+| Scraping | Playwright + Chromium (headless browser) |
 | Realtime | Socket.IO (WebSocket provider) |
 | DnD | @dnd-kit (Kanban) |
 | Charts | Recharts (Analytics) |
-| Scraping | Cheerio (Admin panel) |
 | Container | Docker (multi-stage, standalone) |
 
-## Architecture Principles
-- Flat component hierarchy — no container-in-container-in-container
-- Left sidebar navigation (collapsible, icon-only mode)
-- Mobile responsive: bottom tab nav < 48rem
-- Server Components by default, `"use client"` only when needed
-- All AI calls routed through OpenRouter for model flexibility
-- Real auth() everywhere — no more getCurrentUserId() TODOs
-- Document context injection via @mention → system message prepend
-- Every document action logged to DocumentAuditLog (MEASMA: who/what/when/where)
+## Architecture
+```
+Mac Mini / Server
+├── PM2 Ecosystem
+│   ├── solarif-web (Next.js :3000) — Dashboard voor gebruikers + admin
+│   └── admin-chat-daemon (server.js :18800) — AI admin brain
+├── SQLite Database (25 models, 407+ knowledge docs)
+├── Playwright + Chromium (website scraping)
+└── Admin CLI (terminal + browser admin interface)
+
+Admin bestuurt via:
+├── Browser → http://localhost:3000 (chat interface, dashboard)
+└── Terminal → cocreatie "doe iets" (Claude Code met alle tools)
+```
 
 ## Project Structure
 ```
-app/
-├── prisma/
-│   ├── schema.prisma          # 15 models (User, ChatSession, Message, Agent, KanbanBoard,
-│   │                          #   ChatFolder, KnowledgeFile, DocumentVersion, DocumentAuditLog,
-│   │                          #   MessageDocumentTag, BrandConfig, UsageLog, AppSettings,
-│   │                          #   ModelConfig + extended User/UsageLog fields)
-│   ├── seed.ts                # Demo data + default agents + knowledge docs
-│   └── dev.db                 # SQLite database (local)
-├── src/
-│   ├── middleware.ts           # Auth + admin role protection
-│   ├── app/
-│   │   ├── page.tsx            # Dashboard
-│   │   ├── chat/               # Enhanced chat sidebar + [sessionId] streaming + @mention + dynamic model selector
-│   │   ├── kanban/             # DnD Kanban board
-│   │   ├── knowledge/          # File tree + document editor (versioned edits)
-│   │   ├── agents/             # Org chart + agent CRUD + execution
-│   │   ├── analytics/          # Recharts usage dashboards
-│   │   ├── admin/              # Scraping + branding + users + AI provider (6 sections) + audit trail
-│   │   ├── settings/           # Profile + API keys (encrypted) + theme
-│   │   ├── login/              # Auth page
-│   │   ├── setup/              # First-run wizard
-│   │   └── api/                # 30+ REST API routes
-│   ├── components/
-│   │   ├── ui/                 # 11 ShadCN components
-│   │   ├── layout/             # AppSidebar, AppHeader, MobileNav, ThemeProvider, ClientLayout
-│   │   ├── chat/               # DocumentMentionPopover, TaggedDocumentChips, DocumentSidePanel
-│   │   └── dashboard/          # Dashboard content component
-│   └── lib/
-│       ├── auth.ts             # NextAuth v5 (credentials + JWT + canAccessKnowledge + aiEnabled)
-│       ├── prisma.ts           # Singleton Prisma client
-│       ├── encryption.ts       # AES-256-GCM encrypt/decrypt/mask for API keys
-│       ├── openrouter-config.ts # getOpenRouterApiKey, getDefaultModel, getRoutingConfig,
-│       │                        # getEnabledModels, checkGuardrails (budget/role/user limits)
-│       ├── utils.ts            # cn() helper
-│       ├── stores/             # 4 Zustand stores (sidebar, chat, agent, kanban)
-│       ├── agents/             # Orchestrator engine (streamText via OpenRouter)
-│       └── ws/                 # Socket.IO provider + event types
-├── Dockerfile                  # Multi-stage build (standalone output)
-├── docker-compose.yml          # App + PostgreSQL + Redis
-└── .env                        # Local environment config
+solarif/
+├── app/                              # Next.js web applicatie
+│   ├── prisma/
+│   │   ├── schema.prisma             # 25 models
+│   │   ├── seed.ts                   # 12 afdelingen + sample projecten + agents
+│   │   └── dev.db                    # SQLite database
+│   ├── src/
+│   │   ├── middleware.ts             # Auth + admin role protection
+│   │   ├── instrumentation.ts       # Node 25 localStorage fix
+│   │   ├── app/
+│   │   │   ├── page.tsx              # Dashboard (live data)
+│   │   │   ├── chat/                 # Chat sidebar + [sessionId] streaming + @mention
+│   │   │   ├── projects/             # Projects overview + [projectId]/board|list|timeline|calendar
+│   │   │   ├── kanban/               # Legacy kanban (redirects to /projects)
+│   │   │   ├── knowledge/            # File tree + document editor
+│   │   │   ├── agents/               # Org chart + CRUD + execution + knowledge selector
+│   │   │   ├── analytics/            # Live usage dashboards (geen mock data)
+│   │   │   ├── admin/                # Client setup + branding + users + AI provider (7 tabs) + audit
+│   │   │   ├── settings/             # Profile + API keys + theme
+│   │   │   ├── login/                # Auth page (auto-redirect naar /setup als geen users)
+│   │   │   ├── setup/                # 5-stap onboarding wizard
+│   │   │   └── api/                  # 70+ REST API routes
+│   │   ├── components/
+│   │   │   ├── ui/                   # 15 ShadCN components (incl. sheet, tabs)
+│   │   │   ├── layout/              # AppSidebar, AppHeader (notificatie bell), ThemeProvider
+│   │   │   ├── chat/                 # DocumentMentionPopover, TaggedDocumentChips, DocumentSidePanel
+│   │   │   ├── tasks/                # TaskDetailPanel (slide-over met comments/checklist/activity)
+│   │   │   ├── onboarding/           # OnboardingWizard (5 stappen, Playwright crawl)
+│   │   │   └── dashboard/            # DashboardContent (live data)
+│   │   └── lib/
+│   │       ├── auth.ts               # NextAuth v5
+│   │       ├── prisma.ts             # Singleton Prisma client
+│   │       ├── encryption.ts         # AES-256-GCM
+│   │       ├── openrouter-config.ts  # getOpenRouterApiKey, checkGuardrails, etc.
+│   │       ├── provider-config.ts    # OAuth endpoints, pi-ai client_id, model mapping
+│   │       ├── provider-routing.ts   # getModelForUser() — dual-auth routing
+│   │       ├── access-control.ts     # hasAccess(), setAccessGrants() — resource-level permissions
+│   │       ├── knowledge-processor.ts # processDocument() — abstract, keywords, category extractie
+│   │       ├── knowledge-query.ts    # queryKnowledgeForAgent() — field-weighted SQL search
+│   │       ├── agent-dispatch.ts     # Chat→Agent delegatie, orchestrator context
+│   │       ├── task-tracker.ts       # AgentTask lifecycle (create/start/complete/fail)
+│   │       ├── notifications.ts      # createNotification(), getUnreadCount()
+│   │       ├── stores/               # 5 Zustand stores
+│   │       ├── crawl/                # Playwright crawler, categorizer, content extractor
+│   │       └── ws/                   # Socket.IO provider
+│   ├── scripts/
+│   │   └── backfill-knowledge-metadata.ts  # Re-process existing docs
+│   └── .env                          # Environment config (AUTH_TRUST_HOST=true)
+├── cocreatie-cli/
+│   ├── bin/cocreatie                  # CLI entry point (slash commands + claude wrapper)
+│   ├── claude-engine.js              # Claude Code v2.1.87 (16750 lines, ALLE features)
+│   ├── vendor/                       # audio-capture + ripgrep binaries
+│   ├── CLAUDE.md                     # SOLARIF system prompt voor de CLI
+│   ├── installer.sh                  # /installeer command (full setup)
+│   └── package.json                  # type: module
+├── ecosystem.config.js               # PM2 process config (web + daemon)
+├── docs/
+│   ├── prd/                          # 12 PRDs
+│   └── superpowers/                  # Design specs + implementation plans
+└── logs/                             # Install + runtime logs
 ```
+
+## Database Models (25)
+User, ChatSession, ChatFolder, Message, Agent, AgentTask, KanbanBoard, KanbanColumn, KanbanTask, KnowledgeFile, BrandConfig, UsageLog, AppSettings, ModelConfig, DocumentVersion, DocumentAuditLog, MessageDocumentTag, ProviderConnection, AccessGrant, Notification, Department, Project, ProjectMember, TaskComment, TaskActivity, ChecklistItem
 
 ## Code Conventions
 - Use `rem` units everywhere, never `px`
 - ShadCN components as base building blocks
-- Colocate route-specific components in route folders
 - Zustand for client state, TanStack Query for server state
-- Zod for API input validation
-- All enums stored as strings in SQLite (e.g., `"IDLE"`, `"USER"`, `"MEDIUM"`)
-- Labels/tags stored as comma-separated strings in SQLite (split on `,`)
-- API keys encrypted with AES-256-GCM before storage, never returned in plaintext
-- Every document mutation creates a DocumentVersion snapshot + DocumentAuditLog entry
-- Auth via `auth()` from `@/lib/auth` — never use placeholder getCurrentUserId()
-- Use `getOpenRouterApiKey()` from `@/lib/openrouter-config.ts` — never hardcode API keys
-- Call `checkGuardrails(userId, model)` before any AI streaming call
-- Use `getDefaultModel()` for fallback model instead of hardcoded `"openai/gpt-4o"`
+- Use `getModelForUser(userId, modelId)` for all AI calls
+- Use `checkGuardrails(userId, model)` before any AI streaming
+- Use `processDocument()` when creating/updating knowledge files
+- Use `queryKnowledgeForAgent()` for agent knowledge retrieval
+- OAuth tokens + API keys encrypted with AES-256-GCM
+- Tags stored as comma-separated strings in SQLite
+- No mock/dummy data anywhere — all data from real API calls
+- PM2 for production, `npm run dev` for development
+- `AUTH_TRUST_HOST=true` in .env for production NextAuth
+
+## Admin CLI
+```bash
+cocreatie                          # Interactieve AI modus (= Claude Code)
+cocreatie "fix de login pagina"    # Directe opdracht
+cocreatie /installeer              # Full platform setup + PM2 + browser open
+cocreatie /installeer --reset      # Wis DB + opnieuw
+cocreatie /status                  # PM2 + server status
+cocreatie /update                  # Git pull → npm install → build → PM2 reload
+cocreatie /scrape <url>            # Playwright website scrape
+cocreatie /backup                  # Database backup
+cocreatie /restart                 # PM2 restart all
+cocreatie /logs                    # PM2 live logs
+cocreatie /db-studio               # Prisma Studio
+cocreatie /help                    # Alle commands
+```
+
+### Claude Code Features (via claude-engine.js)
+- 40+ permission-gated tools (Read, Write, Edit, Bash, Glob, Grep, WebSearch, Agent, Task, etc.)
+- Context compaction (auto, micro, partial) — geen context verlies bij lange sessies
+- Subagent system — spawn parallelle worker agents
+- KAIROS background dreaming — memory consolidation
+- Session memory — onthoudt dingen tussen sessies
+- Voice input — audio capture
+- Hook system — 25+ lifecycle events
+- Streaming engine — retry, model fallback, token budgeting
 
 ## Key Commands
 ```bash
-npm run dev          # Dev server (localhost:3000)
-npm run build        # Production build
-npm run lint         # ESLint check
-npx prisma db push   # Sync schema to database
-npx prisma generate  # Regenerate Prisma client
-npx prisma studio    # Visual DB browser
-npx tsx prisma/seed.ts  # Seed demo data
-npm run docker       # Build Docker image
+# Development
+npm run dev                    # Dev server (localhost:3000)
+npm run build                  # Production build
+npx prisma db push             # Sync schema
+npx prisma studio              # DB browser
+npx tsx prisma/seed.ts          # Seed data
+npx tsx scripts/backfill-knowledge-metadata.ts  # Re-tag docs
+
+# Production (PM2)
+cocreatie /installeer           # Full setup
+pm2 status                     # Process status
+pm2 logs                       # Live logs
+pm2 monit                      # Resource monitor
+pm2 reload solarif-web          # Zero-downtime restart
 ```
 
-## API Routes
+## API Routes (70+)
+### Auth & OAuth
 | Route | Methods | Purpose |
 |-------|---------|---------|
 | `/api/auth/[...nextauth]` | GET, POST | NextAuth endpoints |
 | `/api/auth/setup` | POST | First-run admin account creation |
-| `/api/chat` | GET, POST | List/create sessions (excl. archived) |
-| `/api/chat/[id]` | GET, PATCH, DELETE | Single session ops |
-| `/api/chat/[id]/stream` | POST | SSE streaming + @doc injection + audit |
-| `/api/chat/[id]/pin` | GET, POST | Toggle pin status |
-| `/api/chat/[id]/archive` | POST | Toggle archive status |
-| `/api/chat/[id]/share` | POST, DELETE | Generate/remove share link |
-| `/api/chat/[id]/clone` | POST | Duplicate chat with messages |
-| `/api/chat/[id]/tags` | GET, POST, DELETE | Tag management per chat |
-| `/api/chat/search` | GET | Full-text search across chats |
-| `/api/chat/archived` | GET | List archived chats |
-| `/api/chat/pinned` | GET | List pinned chats |
-| `/api/chat/tags` | GET | List all unique tags |
-| `/api/chat/folders` | GET, POST | Chat folder CRUD |
-| `/api/chat/folders/[id]` | PATCH, DELETE | Update/delete folder |
-| `/api/chat/import` | POST | Import chats from JSON |
-| `/api/chat/export` | GET | Export all chats as JSON |
+| `/api/auth/check-setup` | GET | Check if setup is needed |
+| `/api/auth/provider/[provider]/authorize` | GET | OAuth redirect |
+| `/api/auth/provider/[provider]/callback` | GET | OAuth token exchange |
+| `/api/auth/provider/[provider]/oauth-start` | POST | OpenAI pi-ai OAuth flow (SSE) |
+| `/api/auth/provider/apikey` | POST | Direct API key storage |
+| `/api/auth/provider/connections` | GET | List connected providers |
+| `/api/auth/provider/connections/[id]` | DELETE | Disconnect provider |
+| `/api/auth/provider/connections/[id]/refresh` | POST | Force token refresh |
+
+### Chat
+| Route | Methods | Purpose |
+|-------|---------|---------|
+| `/api/chat` | GET, POST | List/create sessions |
+| `/api/chat/[id]` | GET, PATCH, DELETE | Session ops |
+| `/api/chat/[id]/stream` | POST | SSE streaming + @doc injection + agent dispatch |
+| `/api/chat/[id]/pin` | GET, POST | Toggle pin |
+| `/api/chat/[id]/archive` | POST | Toggle archive |
+| `/api/chat/[id]/share` | POST, DELETE | Share link |
+| `/api/chat/[id]/clone` | POST | Duplicate chat |
+| `/api/chat/[id]/tags` | GET, POST, DELETE | Tags |
+| `/api/chat/search` | GET | Full-text search |
+| `/api/chat/archived` | GET | Archived chats |
+| `/api/chat/pinned` | GET | Pinned chats |
+| `/api/chat/tags` | GET | All unique tags |
+| `/api/chat/folders` | GET, POST | Folder CRUD |
+| `/api/chat/folders/[id]` | PATCH, DELETE | Folder ops |
+| `/api/chat/import` | POST | Import JSON |
+| `/api/chat/export` | GET | Export JSON |
+
+### Agents & Tasks
+| Route | Methods | Purpose |
+|-------|---------|---------|
 | `/api/agents` | GET, POST | List/create agents |
-| `/api/agents/[id]` | GET, PATCH, DELETE | Single agent ops |
-| `/api/agents/[id]/execute` | POST | Execute agent (streaming) |
+| `/api/agents/[id]` | GET, PATCH, DELETE | Agent ops |
+| `/api/agents/[id]/execute` | POST | Execute with knowledge injection |
+| `/api/tasks` | GET | List agent tasks |
+| `/api/tasks/[id]` | GET, PATCH | Task detail + cancel |
+
+### Projects & Kanban
+| Route | Methods | Purpose |
+|-------|---------|---------|
+| `/api/departments` | GET, POST | Department CRUD |
+| `/api/projects` | GET, POST | Project CRUD |
+| `/api/projects/[id]` | GET, PATCH, DELETE | Project ops |
+| `/api/projects/[id]/members` | GET, POST, DELETE | Member management |
+| `/api/projects/[id]/progress` | GET | Progress stats |
 | `/api/kanban/boards` | GET, POST | Board CRUD |
 | `/api/kanban/columns` | POST, PATCH, DELETE | Column CRUD |
-| `/api/kanban/tasks` | GET, POST, PATCH | Task CRUD + reorder |
-| `/api/knowledge/files` | GET, POST, PATCH, DELETE | File tree CRUD |
-| `/api/knowledge/documents` | GET, PUT | Document content (versioned + audited) |
-| `/api/knowledge/documents/[id]/versions` | GET | Document version history |
+| `/api/kanban/tasks` | GET, POST, PATCH | Task CRUD + auto-numbering + activity logging |
+| `/api/kanban/tasks/[id]` | GET | Task detail (comments, activity, checklist, subtasks) |
+| `/api/kanban/tasks/[id]/checklist` | GET, POST, PATCH, DELETE | Checklist items |
+| `/api/kanban/tasks/[id]/comments` | GET, POST | Task comments |
+| `/api/kanban/tasks/[id]/activity` | GET | Activity log |
+| `/api/kanban/tasks/[id]/agent-execute` | POST | Run agent on task |
+| `/api/kanban/tasks/[id]/agent-approve` | POST | Approve/reject agent result |
+
+### Knowledge
+| Route | Methods | Purpose |
+|-------|---------|---------|
+| `/api/knowledge/files` | GET, POST, PATCH, DELETE | File tree CRUD + smart tagging |
+| `/api/knowledge/documents` | GET, PUT | Document content + auto processDocument() |
+| `/api/knowledge/documents/[id]/versions` | GET | Version history |
 | `/api/knowledge/search` | GET | Full-text search |
-| `/api/knowledge/search-for-mention` | GET | @mention autocomplete (permission-gated) |
-| `/api/analytics` | GET | Usage metrics (aggregated) |
-| `/api/admin/scrape` | POST | Website scraping (Cheerio) |
+| `/api/knowledge/search-for-mention` | GET | @mention autocomplete |
+
+### Admin
+| Route | Methods | Purpose |
+|-------|---------|---------|
+| `/api/admin/users` | GET, POST, PATCH, DELETE | User CRUD (real, no mock) |
+| `/api/admin/crawl` | POST | Playwright deep crawl (SSE) |
+| `/api/admin/crawl/create-knowledge` | POST | Smart knowledge tree creation |
 | `/api/admin/branding` | GET, POST | Brand config |
-| `/api/admin/deploy` | GET | Deployment health check |
-| `/api/admin/audit-log` | GET | Document audit trail (filterable, paginated) |
-| `/api/admin/users/[id]/permissions` | PUT | Toggle canAccessKnowledge per user |
-| `/api/admin/openrouter/status` | GET | Live connection test + account info |
-| `/api/admin/openrouter/key` | POST | Update/rotate API key (encrypted) |
-| `/api/models` | GET | Public: enabled models for chat selector (from ModelConfig) |
-| `/api/admin/openrouter/models` | GET, POST | GET: curated catalog (recommended+premium+enabled). POST: Smart Sync (enables only 3 recommended, disables rest) |
-| `/api/admin/openrouter/models/config` | POST | Enable/disable models, set default |
-| `/api/admin/openrouter/routing` | GET, POST | Routing prefs (sort, providers, fallbacks, pricing) |
-| `/api/admin/openrouter/usage` | GET | Usage analytics (per date/model/user, with filters) |
-| `/api/admin/openrouter/usage/export` | GET | CSV export of usage data |
-| `/api/admin/openrouter/guardrails` | GET, POST | Budget limits, request limits, model allowlists |
-| `/api/admin/openrouter/users` | GET, PATCH | Per-user AI access, allowlists, budget overrides |
-| `/api/settings` | GET, POST | App settings (encrypted for API keys) |
-| `/api/settings/profile` | GET, PATCH | User profile update |
+| `/api/admin/audit-log` | GET | Audit trail |
+| `/api/admin/openrouter/*` | Various | Status, key, models, routing, usage, guardrails, users |
+| `/api/analytics` | GET | Usage metrics |
+| `/api/models` | GET | Enabled models for chat selector |
+| `/api/notifications` | GET | User notifications |
+| `/api/notifications/unread-count` | GET | Unread badge count |
+| `/api/notifications/[id]` | PATCH | Mark as read |
+| `/api/notifications/mark-all-read` | POST | Mark all read |
 
-## Dashboard Pages
-| Route | Page | Key Features |
-|-------|------|-------------|
-| `/` | Dashboard | Metrics, agent status, activity feed, quick actions |
-| `/chat` | Chat Sidebar | Pinned section, folders, time-grouped list, search, tags filter, context menu (rename/pin/archive/clone/share/move/delete), import/export, archived modal |
-| `/chat/[sessionId]` | Chat Session | Streaming, markdown+code, @document mention, tagged doc chips, message actions, stop generation, doc side panel, **dynamic model selector from API** |
-| `/kanban` | Kanban Board | 5 columns, DnD, priority badges, filters |
-| `/knowledge` | Knowledge Base | File tree, document editor, auto-save, tags |
-| `/agents` | Agent Management | Org chart, CRUD, streaming execution |
-| `/analytics` | Usage Analytics | Token/cost charts, agent performance |
-| `/settings` | Settings | Profile save, encrypted API key storage, theme toggle |
-| `/admin` | Admin Panel | Client setup, branding, users, **AI Provider** (6 sections), **audit trail** |
-| `/login` | Login | Email + password |
-| `/setup` | Setup Wizard | Account, API key, optional website scrape |
+## Onboarding Flow
+1. `cocreatie /installeer` → PM2 start → browser opent `/setup`
+2. Account aanmaken → auto-login via NextAuth
+3. AI Provider → OAuth (OpenAI via pi-ai, Google) of API key (Anthropic) of OpenRouter
+4. Team Setup → OpenRouter key voor medewerkers (conditioneel)
+5. Website Scrape → Playwright deep crawl → smart knowledge base met folders/categories
+6. Done → Dashboard
 
-## Chat Features (Open-WebUI Parity)
-### Session Management
-Pin, archive, rename (inline), delete (with confirm), clone, share (link), tags, move to folder, search, time grouping (Today/Yesterday/Last 7 Days/Last 30 Days/Older), import/export JSON
+## What Needs Testing
+- [ ] Chat streaming met OpenAI direct provider (OAuth connected, geen OpenRouter)
+- [ ] Agent execution met knowledge injection — test of bedrijfskennis in antwoord zit
+- [ ] Chat → Agent dispatch — typ iets dat de orchestrator zou moeten delegeren
+- [ ] Projects: maak project aan, maak taken, test alle 4 views
+- [ ] Task detail panel: checklist, comments, activity log
+- [ ] Agent taak executie: "Run Agent" knop → approve/reject flow
+- [ ] Notificaties: verschijnt er een na agent task completion?
+- [ ] Website scrape: test met andere website dan solarif.com
+- [ ] Knowledge Base: open document, edit, save, check versie historie
+- [ ] Admin users: maak nieuwe user aan, test permissions
+- [ ] Admin CLI: `cocreatie "wat zijn de agents?"` — test interactieve modus
+- [ ] Admin CLI: `cocreatie /status` — test PM2 status
+- [ ] Admin CLI: `cocreatie /update` — test git pull + rebuild
+- [ ] Mobile responsive: test op smaller scherm
+- [ ] Dark/light mode toggle
+- [ ] Sign out + opnieuw inloggen
 
-### @Document Mention
-1. User types `@` → autocomplete popover shows Knowledge Base files
-2. Select document → `@[Doc Name]` token in textarea + chip above input
-3. On send: document content injected as system message (max 8K chars/doc, 20K total)
-4. In rendered messages: `@[DocName]` shown as clickable badge → opens DocumentSidePanel
-5. Permission-gated: only users with `canAccessKnowledge=true`
-
-### Document Side Panel (from chat)
-- Slide-in panel: view/edit document name, content, tags
-- Auto-save with 2s debounce
-- Version history viewer
-- All edits create DocumentVersion snapshot + audit log with source="CHAT"
-
-### Message Features
-Markdown rendering, code blocks with syntax label + copy button, message timestamps, copy/edit/delete/regenerate actions on hover, stop generation button
-
-## Audit Trail (MEASMA)
-### Models
-- **DocumentVersion**: id, knowledgeFileId, version, content, name, tags, editedById, source, sessionId, changeNote, createdAt
-- **DocumentAuditLog**: id, action (VIEW/EDIT/TAG_IN_CHAT/DISCUSS), knowledgeFileId, userId, sessionId, messageId, source (CHAT/KNOWLEDGE_PAGE), details (JSON), createdAt
-- **MessageDocumentTag**: messageId ↔ knowledgeFileId join table
-
-### What Gets Logged
-| Action | Trigger | Source |
-|--------|---------|--------|
-| VIEW | Document opened/fetched | KNOWLEDGE_PAGE |
-| EDIT | Document content/name/tags updated | CHAT or KNOWLEDGE_PAGE |
-| TAG_IN_CHAT | Document tagged with @ in chat message | CHAT |
-
-### Admin Audit Tab
-- Filterable by action type, date range
-- Table: date, user, action (color-coded), document, source, session link
-- Paginated (25 per page)
-
-## OpenRouter Admin Integration
-Complete AI provider management built into Admin → AI Provider tab (6 sub-sections):
-
-### Sub-sections
-| Section | Features |
-|---------|----------|
-| **Connection** | Live status check, account info, key rotation |
-| **Models** | Smart Sync: fetches from OpenRouter, auto-enables only 3 recommended (Claude Opus 4.6, GPT-5.4, Grok 4.20), rest disabled. Premium labs first, recent models only. Search/filter/enable per model. |
-| **Routing** | Sort by price/throughput/latency, provider allow/ignore lists, fallback models, data collection, max price |
-| **Usage** | Date-ranged analytics (7/14/30/90d), per-model/user/day breakdowns, CSV export, summary cards |
-| **Guardrails** | Global monthly budget, per-user monthly budget, per-user daily request limit, role-based model allowlists, budget alert banners (>75%) |
-| **User Access** | Per-user AI enable/disable toggle, model allowlists, budget overrides, monthly usage stats |
-
-### Shared Library (`src/lib/openrouter-config.ts`)
-| Function | Purpose |
-|----------|---------|
-| `getOpenRouterApiKey()` | Decrypt API key from DB, fallback to env var |
-| `getDefaultModel()` | Admin-configured default model |
-| `getRoutingConfig()` | Build OpenRouter provider metadata from admin config |
-| `getEnabledModels()` | List of enabled model IDs |
-| `checkGuardrails(userId, model)` | Check ALL limits: aiEnabled, role allowlist, user allowlist, global budget, user budget, daily requests |
-
-### Extended Models
-- **User**: +`aiEnabled`, +`aiModelAllowlist`, +`aiBudgetOverride`
-- **UsageLog**: +`promptTokens`, +`completionTokens`, +`latencyMs`, +`status`
-- **ModelConfig**: new model for per-model admin settings
-
-### Integration Points
-- `POST /api/chat/[id]/stream` — uses dynamic key, guardrails check, routing config, enhanced logging
-- `POST /api/agents/[id]/execute` — uses dynamic key, guardrails check, latency + cost logging
-- `src/lib/agents/orchestrator.ts` — uses dynamic key + default model
-
-## Permission System
-- **User.canAccessKnowledge** (Boolean, default: true) — document @mention access
-- **User.aiEnabled** (Boolean, default: true) — AI chat/agent access
-- **User.aiModelAllowlist** (String, comma-sep) — restrict which models a user can use
-- **User.aiBudgetOverride** (Float, nullable) — custom monthly budget (null = global default)
-- `canAccessKnowledge` propagated through NextAuth JWT → session.user
-- `aiEnabled` + model allowlist + budget checked via `checkGuardrails()` before every AI call
-- Admin toggles via `PUT /api/admin/users/[id]/permissions` and Admin → AI Provider → User Access
-
-## Recommended Models (MKB Nederland)
-Default-enabled via Sync — designed for business users who don't know which model to pick:
-| Model | ID | Output /1M | Why |
-|-------|-----|-----------|-----|
-| **Claude Opus 4.6** | `anthropic/claude-opus-4.6` | $25 | Best reasoning, 1M context, default model |
-| **GPT-5.4** | `openai/gpt-5.4` | $15 | Latest OpenAI flagship |
-| **Grok 4.20 Beta** | `x-ai/grok-4.20-beta` | $6 | Cost-effective, 2M context |
-
-Sync disables everything else. Admin can manually enable more from the catalog. Models tagged `Recommended` with green badge in admin UI. Only premium labs (Anthropic, OpenAI, xAI, Google, Mistral) shown in catalog — no old versions, no niche tools, no :free variants.
-
-## Agent Hierarchy
-- **Orchestrator** — Chief of Staff, coordinates all agents
-  - Research Agent (gpt-4o)
-  - Content Agent (claude-3.5-sonnet)
-  - Task Agent (gpt-4o-mini)
-  - Knowledge Agent (gpt-4o)
-- Custom agents creatable via `/agents` page
-
-## Known Limitations (Local Dev)
-- SQLite: no `mode: 'insensitive'` search, no `skipDuplicates` on createMany, arrays as comma-separated strings
-- OpenRouter API key required for chat/agent streaming (save via Settings or Admin → AI Provider)
-- Socket.IO WebSocket server not yet wired to Next.js custom server (events defined but not broadcasting live)
-- No Redis for local dev (background jobs via BullMQ skipped)
-- Document search in @mention is case-sensitive (SQLite limitation)
-- OpenRouter model catalog cached 5 min in-memory (no Redis cache)
-- Usage analytics charts in AI Provider tab are table-based (Recharts integration planned)
-- Model sync resets all to disabled except 3 recommended — admin must re-enable manually after sync if they want extras
+## Known Issues
+- Website crawl timeout na 5 minuten (grote sites worden afgekapt)
+- Crawl wizard: als crawl faalt zonder resultaten, moet je modal handmatig sluiten
+- "Overige Paginas" categorie is te groot — URL patronen moeten verfijnd worden
+- Sommige documenten in knowledge base heten nog "Solarif" ipv de echte page title
+- Admin Chat daemon (port 18800) werkend — verbonden met frontend via Socket.IO
+- Socket.IO WebSocket server nog niet live (events defined but not broadcasting)
+- Node 25 localStorage warning (gefixt via instrumentation.ts maar warning blijft in logs)

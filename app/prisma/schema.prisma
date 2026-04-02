@@ -24,6 +24,13 @@ model User {
   agents             Agent[]
   documentVersions   DocumentVersion[]  @relation("DocumentVersions")
   auditLogs          DocumentAuditLog[] @relation("AuditLogs")
+  providerConnections ProviderConnection[]
+  requestedTasks     AgentTask[]   @relation("TaskRequester")
+  notifications      Notification[]
+  ownedProjects      Project[]     @relation("ProjectOwner")
+  projectMembers     ProjectMember[]
+  taskComments       TaskComment[]
+  taskActivities     TaskActivity[]
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 }
@@ -90,13 +97,37 @@ model Agent {
   temperature  Float    @default(0.7)
   userId       String
   user         User     @relation(fields: [userId], references: [id])
+  agentTasks   AgentTask[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model AgentTask {
+  id            String    @id @default(cuid())
+  task          String
+  label         String?
+  status        String    @default("QUEUED") // QUEUED | RUNNING | SUCCEEDED | FAILED | CANCELLED
+  agentId       String
+  agent         Agent     @relation(fields: [agentId], references: [id])
+  requesterId   String
+  requester     User      @relation("TaskRequester", fields: [requesterId], references: [id])
+  chatSessionId String?
+  kanbanTaskId  String?
+  input         String?
+  output        String?
+  error         String?
+  progress      Int       @default(0) // 0-100
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 model KanbanBoard {
   id        String         @id @default(cuid())
   name      String
+  projectId String?
+  project   Project?       @relation(fields: [projectId], references: [id])
   columns   KanbanColumn[]
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
@@ -112,20 +143,30 @@ model KanbanColumn {
 }
 
 model KanbanTask {
-  id          String       @id @default(cuid())
-  title       String
-  description String?
-  order       Int
-  priority    String       @default("MEDIUM")
-  labels      String       @default("")
-  columnId    String
-  column      KanbanColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
-  assigneeId  String?
-  assignee    User?        @relation(fields: [assigneeId], references: [id])
-  agentId     String?
-  dueDate     DateTime?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id             String            @id @default(cuid())
+  title          String
+  description    String?
+  order          Int
+  priority       String            @default("MEDIUM")
+  labels         String            @default("")
+  columnId       String
+  column         KanbanColumn      @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  assigneeId     String?
+  assignee       User?             @relation(fields: [assigneeId], references: [id])
+  agentId        String?
+  dueDate        DateTime?
+  taskNumber     String?
+  startDate      DateTime?
+  estimatedHours Float?
+  parentTaskId   String?
+  parentTask     KanbanTask?       @relation("SubTasks", fields: [parentTaskId], references: [id])
+  subtasks       KanbanTask[]      @relation("SubTasks")
+  dependencies   String            @default("")
+  comments       TaskComment[]
+  activities     TaskActivity[]
+  checklist      ChecklistItem[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 }
 
 model KnowledgeFile {
@@ -139,6 +180,11 @@ model KnowledgeFile {
   content     String?
   tags        String               @default("")
   metadata    String?
+  abstract    String?
+  keywords    String               @default("")
+  category    String               @default("other")
+  language    String               @default("nl")
+  wordCount   Int                  @default(0)
   versions    DocumentVersion[]
   auditLogs   DocumentAuditLog[]
   messageTags MessageDocumentTag[]
@@ -231,4 +277,153 @@ model MessageDocumentTag {
   createdAt       DateTime      @default(now())
 
   @@unique([messageId, knowledgeFileId])
+}
+
+model ProviderConnection {
+  id            String    @id @default(cuid())
+  provider      String    // Provider ID from registry (40+ providers)
+  userId        String
+  authType      String    @default("api_key") // "api_key" | "oauth" | "token"
+
+  // Credentials (AES-256-GCM encrypted)
+  accessToken   String?   // API key or OAuth access token
+  refreshToken  String?   // OAuth refresh token
+  expiresAt     DateTime?
+
+  // Multi-credential fallback (from OpenClaw auth-profiles)
+  profileId     String    @default("")
+  displayName   String?
+  priority      Int       @default(0) // Lower = tried first
+  isActive      Boolean   @default(true)
+  lastUsed      DateTime?
+  lastError     String?
+  cooldownUntil DateTime?
+  errorCount    Int       @default(0)
+
+  // Metadata
+  email         String?
+  scopes        String    @default("")
+  metadata      String?   // JSON: extra provider-specific data (e.g. custom baseUrl)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id])
+
+  @@unique([userId, profileId])
+  @@index([userId, provider])
+  @@index([userId, provider, isActive])
+}
+
+model AccessGrant {
+  id            String   @id @default(cuid())
+  resourceType  String   // "knowledge" | "agent" | "project" | "board"
+  resourceId    String
+  principalType String   // "user" | "role"
+  principalId   String   // userId or "ADMIN" / "USER"
+  permission    String   // "read" | "write" | "execute"
+  createdAt     DateTime @default(now())
+
+  @@unique([resourceType, resourceId, principalType, principalId, permission])
+  @@index([resourceType, resourceId])
+  @@index([principalType, principalId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String   // TASK_COMPLETED | TASK_FAILED | MENTION | DUE_SOON | AGENT_UPDATE
+  title     String
+  body      String?
+  link      String?
+  read      Boolean  @default(false)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  actorId   String?
+  metadata  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model Department {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  icon        String    @default("Building2")
+  color       String    @default("#6366F1")
+  order       Int       @default(0)
+  projects    Project[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Project {
+  id            String          @id @default(cuid())
+  name          String
+  description   String?
+  prefix        String          @unique
+  status        String          @default("ACTIVE") // ACTIVE | ON_HOLD | COMPLETED | ARCHIVED
+  color         String          @default("#3B82F6")
+  icon          String          @default("Folder")
+  startDate     DateTime?
+  endDate       DateTime?
+  departmentId  String
+  department    Department      @relation(fields: [departmentId], references: [id])
+  ownerId       String
+  owner         User            @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members       ProjectMember[]
+  boards        KanbanBoard[]
+  taskCounter   Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model ProjectMember {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  role      String   @default("MEMBER") // OWNER | ADMIN | MEMBER | VIEWER
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
+}
+
+model TaskComment {
+  id        String     @id @default(cuid())
+  content   String
+  taskId    String
+  task      KanbanTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User       @relation(fields: [authorId], references: [id])
+  agentId   String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model TaskActivity {
+  id        String     @id @default(cuid())
+  taskId    String
+  task      KanbanTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?      @relation(fields: [userId], references: [id])
+  agentId   String?
+  action    String     // CREATED | ASSIGNED | MOVED | PRIORITY_CHANGED | COMMENTED | STATUS_CHANGED
+  field     String?
+  oldValue  String?
+  newValue  String?
+  metadata  String?
+  createdAt DateTime   @default(now())
+}
+
+model ChecklistItem {
+  id        String     @id @default(cuid())
+  title     String
+  completed Boolean    @default(false)
+  order     Int
+  taskId    String
+  task      KanbanTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 }

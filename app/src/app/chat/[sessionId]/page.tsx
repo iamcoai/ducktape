@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { useChat } from '@ai-sdk/react';
 import {
   Send, Loader2, Bot, User, ArrowLeft, RotateCcw, Square,
@@ -18,6 +19,8 @@ import { cn } from '@/lib/utils';
 import { DocumentMentionPopover } from '@/components/chat/document-mention-popover';
 import { TaggedDocumentChips } from '@/components/chat/tagged-document-chips';
 import { DocumentSidePanel } from '@/components/chat/document-side-panel';
+import { AdminChat } from '@/components/chat/cocreatie-chat';
+import { Terminal, MessageSquare } from 'lucide-react';
 
 // Fallback models if API hasn't been synced yet
 const FALLBACK_MODELS = [
@@ -132,7 +135,11 @@ export default function ChatSessionPage() {
   const router = useRouter();
   const sessionId = params.sessionId;
 
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === 'ADMIN';
+
   const { selectedModel, setSelectedModel, setActiveSession } = useChatStore();
+  const [chatMode, setChatMode] = useState<'ai' | 'admin'>('ai');
 
   // Dynamic model list from API
   const [availableModels, setAvailableModels] = useState(FALLBACK_MODELS);
@@ -161,15 +168,23 @@ export default function ChatSessionPage() {
 
   const taggedDocIds = taggedDocs.map((d) => d.id);
 
+  // chatKey forces useChat to remount after errors (clears stuck error state)
+  const [chatKey, setChatKey] = useState(0);
+
   const {
     messages, input, handleInputChange, handleSubmit, isLoading,
     reload, error, stop, setMessages, setInput,
   } = useChat({
+    id: `chat-${sessionId}-${chatKey}`,
     api: `/api/chat/${sessionId}/stream`,
     body: { model: selectedModel, taggedDocumentIds: taggedDocIds.length > 0 ? taggedDocIds : undefined },
     onFinish: () => {
-      // Clear tagged docs after message is sent
       setTaggedDocs([]);
+    },
+    onError: (err) => {
+      console.error('[useChat] Error:', err.message);
+      // Reset chatKey so next submit creates a fresh useChat instance
+      setTimeout(() => setChatKey((k) => k + 1), 100);
     },
   });
 
@@ -309,6 +324,33 @@ export default function ChatSessionPage() {
     return new Date(date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   }
 
+  // If Admin Chat mode, render the full Admin Chat
+  if (chatMode === 'admin') {
+    return (
+      <div className="flex h-[calc(100vh-3.5rem)] flex-col">
+        <header className="flex items-center gap-[0.75rem] border-b px-[1rem] py-[0.5rem] shrink-0">
+          <Button variant="ghost" size="icon" className="md:hidden h-[2rem] w-[2rem]" onClick={() => router.push('/chat')}>
+            <ArrowLeft className="h-[1rem] w-[1rem]" />
+          </Button>
+          {/* Mode Toggle — Admin Chat only visible to ADMIN role */}
+          {isAdmin && (
+            <div className="flex items-center rounded-[var(--radius)] border bg-muted p-[0.125rem] gap-[0.125rem]">
+              <button onClick={() => setChatMode('ai')} className="flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium text-muted-foreground">
+                <MessageSquare className="h-[0.75rem] w-[0.75rem]" /> AI Chat
+              </button>
+              <button onClick={() => setChatMode('admin')} className="flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium bg-amber-500/20 text-amber-700 dark:text-amber-400 shadow-sm">
+                <Terminal className="h-[0.75rem] w-[0.75rem]" /> Admin Chat
+              </button>
+            </div>
+          )}
+        </header>
+        <div className="flex-1 overflow-hidden">
+          <AdminChat chatId={`admin-${sessionId}`} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-[calc(100vh-3.5rem)]">
     <div className="flex flex-col flex-1 min-w-0">
@@ -317,6 +359,34 @@ export default function ChatSessionPage() {
         <Button variant="ghost" size="icon" className="md:hidden h-[2rem] w-[2rem]" onClick={() => router.push('/chat')}>
           <ArrowLeft className="h-[1rem] w-[1rem]" />
         </Button>
+        {/* Mode Toggle — Admin Chat only visible to ADMIN role */}
+        {isAdmin && (
+          <div className="flex items-center rounded-[var(--radius)] border bg-muted p-[0.125rem] gap-[0.125rem]">
+            <button
+              onClick={() => setChatMode('ai')}
+              className={cn(
+                'flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium transition-colors',
+                chatMode === 'ai' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'
+              )}
+            >
+              <MessageSquare className="h-[0.75rem] w-[0.75rem]" />
+              AI Chat
+            </button>
+            <button
+              onClick={() => setChatMode('admin')}
+              className={cn(
+                'flex items-center gap-[0.25rem] px-[0.5rem] py-[0.25rem] rounded-[calc(var(--radius)-0.125rem)] text-[0.75rem] font-medium transition-colors',
+                (chatMode as string) === 'admin' ? 'bg-amber-500/20 text-amber-700 dark:text-amber-400 shadow-sm' : 'text-muted-foreground'
+              )}
+            >
+              <Terminal className="h-[0.75rem] w-[0.75rem]" />
+              Admin Chat
+            </button>
+          </div>
+        )}
+
+        {/* Model Selector (only in AI Chat mode) */}
+        {chatMode === 'ai' && (
         <Select value={selectedModel} onValueChange={setSelectedModel}>
           <SelectTrigger className="w-[16rem] max-w-full h-[2rem] text-[0.8125rem]">
             <SelectValue placeholder="Select a model" />
@@ -327,6 +397,7 @@ export default function ChatSessionPage() {
             ))}
           </SelectContent>
         </Select>
+        )}
         <div className="flex-1" />
         {isLoading && (
           <Button variant="outline" size="sm" onClick={() => stop()} className="gap-[0.375rem] text-[0.8125rem]">

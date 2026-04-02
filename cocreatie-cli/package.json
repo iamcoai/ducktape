@@ -1,0 +1,29 @@
+{
+  "name": "cocreatie-cli",
+  "version": "1.0.0",
+  "description": "CoCreatie CLI — AI-Powered Admin Daemon voor SOLARIF",
+  "bin": {
+    "cocreatie": "bin/cocreatie"
+  },
+  "scripts": {
+    "start": "node claude-engine.js",
+    "daemon": "node daemon.js",
+    "install-global": "npm link"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.64",
+    "@ai-sdk/google": "^3.0.54",
+    "@ai-sdk/openai": "^3.0.49",
+    "@anthropic-ai/claude-agent-sdk": "^0.2.87",
+    "@mariozechner/pi-ai": "^0.64.0",
+    "ai": "^6.0.142",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "socket.io": "^4.8.3",
+    "zod": "^4.3.6"
+  }
+}

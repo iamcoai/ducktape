@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/auth';
 
 /* ------------------------------------------------------------------ */
-/*  GET /api/analytics                                                 */
+/*  GET /api/analytics  (admin only)                                   */
 /*  Query params: from, to (ISO date strings, optional)                */
 /* ------------------------------------------------------------------ */
 
 export async function GET(request: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const { searchParams } = request.nextUrl;
     const fromParam = searchParams.get('from');
     const toParam = searchParams.get('to');

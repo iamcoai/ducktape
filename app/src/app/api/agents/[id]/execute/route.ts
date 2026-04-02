@@ -1,9 +1,11 @@
 import { NextRequest } from 'next/server';
 import { streamText } from 'ai';
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
-import { getOpenRouterApiKey, checkGuardrails } from '@/lib/openrouter-config';
+import { checkGuardrails } from '@/lib/openrouter-config';
+import { getModelForUser } from '@/lib/provider-routing';
+import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
+import { hasAccess } from '@/lib/access-control';
 
 export async function POST(
   req: NextRequest,
@@ -17,12 +19,19 @@ export async function POST(
 
     const { id } = await params;
 
-    const agent = await prisma.agent.findFirst({
-      where: { id, userId: session.user.id },
-    });
+    const agent = await prisma.agent.findUnique({ where: { id } });
 
     if (!agent) {
       return new Response('Agent not found', { status: 404 });
+    }
+
+    // Allow owner or any user with explicit execute grant (admins always allowed)
+    const isOwner = agent.userId === session.user.id;
+    if (!isOwner) {
+      const allowed = await hasAccess(session.user.id, session.user.role!, 'agent', id, 'execute');
+      if (!allowed) {
+        return new Response('Forbidden', { status: 403 });
+      }
     }
 
     const body = await req.json();
@@ -47,15 +56,36 @@ export async function POST(
       data: { status: 'RUNNING' },
     });
 
-    const apiKey = await getOpenRouterApiKey();
-    const openrouter = createOpenRouter({
-      apiKey: apiKey || process.env.OPENROUTER_API_KEY,
-    });
+    const { model: aiModel } = await getModelForUser(session.user.id, agent.model);
+
+    // Inject knowledge context into agent system prompt
+    const agentTools = agent.tools ? JSON.parse(agent.tools) : {};
+    const hasKnowledge =
+      agentTools.knowledgeIds?.length > 0 ||
+      agentTools.knowledgeCategories?.length > 0 ||
+      agentTools.knowledgeMode === 'auto';
+
+    let systemPrompt = agent.systemPrompt;
+    if (hasKnowledge) {
+      const knowledgeResults = await queryKnowledgeForAgent(agent.id, prompt, {
+        limit: 5,
+        userId: session.user.id,
+      });
+      if (knowledgeResults.length > 0) {
+        const knowledgeContext = knowledgeResults
+          .map(
+            r =>
+              `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`
+          )
+          .join('\n\n');
+        systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\nGebruik onderstaande documenten als context:\n\n${knowledgeContext}`;
+      }
+    }
 
     const startTime = Date.now();
     const result = streamText({
-      model: openrouter(agent.model),
-      system: agent.systemPrompt,
+      model: aiModel,
+      system: systemPrompt,
       prompt,
       temperature: agent.temperature,
       maxTokens: agent.maxTokens,

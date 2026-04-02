@@ -2,3 +2,11 @@ node_modules/
 .next/
 *.tsbuildinfo
 .DS_Store
+openclaw-reference/
+openclaw-reference/
+open-webui-reference/
+context-hub-reference/
+openviking-reference/
+cowork-reference/
+paperclip-reference/
+samantha-cli/

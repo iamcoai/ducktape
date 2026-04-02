@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   Card,
   CardHeader,
@@ -36,13 +36,15 @@ import {
   Pencil,
   Plus,
   Loader2,
-  ExternalLink,
   Image as ImageIcon,
   Cpu,
   ClipboardList,
+  Check,
+  RefreshCw,
 } from 'lucide-react';
 import { AIProviderTab } from './ai-provider-tab';
 import { useOnboardingStore } from '@/lib/stores/onboarding-store';
+import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -50,15 +52,6 @@ import { useOnboardingStore } from '@/lib/stores/onboarding-store';
 
 type TabKey = 'client-setup' | 'branding' | 'users' | 'ai-provider' | 'audit';
 
-interface ScrapedResult {
-  companyName: string;
-  logo: string;
-  primaryColor: string;
-  secondaryColor: string;
-  articles: { title: string; url: string }[];
-  services: string[];
-  toneOfVoice: string;
-}
 
 interface UserRecord {
   id: string;
@@ -67,41 +60,6 @@ interface UserRecord {
   role: 'ADMIN' | 'USER';
   lastLogin: string;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Mock data                                                          */
-/* ------------------------------------------------------------------ */
-
-const mockUsers: UserRecord[] = [
-  {
-    id: '1',
-    name: 'Alice Johnson',
-    email: 'alice@solarif.io',
-    role: 'ADMIN',
-    lastLogin: '2026-03-30 09:14',
-  },
-  {
-    id: '2',
-    name: 'Bob Chen',
-    email: 'bob@solarif.io',
-    role: 'USER',
-    lastLogin: '2026-03-29 17:22',
-  },
-  {
-    id: '3',
-    name: 'Carol Davis',
-    email: 'carol@solarif.io',
-    role: 'USER',
-    lastLogin: '2026-03-28 11:45',
-  },
-  {
-    id: '4',
-    name: 'Dan Erikson',
-    email: 'dan@solarif.io',
-    role: 'USER',
-    lastLogin: '2026-03-27 08:30',
-  },
-];
 
 /* ------------------------------------------------------------------ */
 /*  Inline Tabs                                                        */
@@ -169,247 +127,179 @@ export default function AdminPage() {
 
 function ClientSetupTab() {
   const openOnboardingWizard = useOnboardingStore((s) => s.open);
-  const [url, setUrl] = useState('');
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [result, setResult] = useState<ScrapedResult | null>(null);
+  const setOnboardingUrl = useOnboardingStore((s) => s.setUrl);
+  const [knowledgeStats, setKnowledgeStats] = useState<{
+    totalFiles: number;
+    totalFolders: number;
+    scrapedUrl: string | null;
+    scrapedAt: string | null;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const handleAnalyze = async () => {
-    if (!url.trim()) return;
-    setIsAnalyzing(true);
-    setProgress(0);
-    setResult(null);
-
-    // Simulate progress
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 90) {
-          clearInterval(interval);
-          return 90;
-        }
-        return prev + 10;
-      });
-    }, 300);
-
+  // Load existing knowledge base stats
+  const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/scrape', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-      });
+      const res = await fetch('/api/knowledge/files');
+      if (!res.ok) return;
+      const tree = await res.json();
 
-      if (res.ok) {
-        const data = await res.json();
-        setResult(data);
-      } else {
-        // Fallback mock data on failure
-        setResult({
-          companyName: 'Example Corp',
-          logo: 'https://via.placeholder.com/120x40?text=Logo',
-          primaryColor: '#0066FF',
-          secondaryColor: '#1A1A2E',
-          articles: [
-            { title: 'Getting Started with AI', url: `${url}/blog/ai-intro` },
-            { title: 'Our 2026 Roadmap', url: `${url}/blog/roadmap-2026` },
-          ],
-          services: [
-            'AI Consulting',
-            'Data Analytics',
-            'Cloud Migration',
-            'Custom Development',
-          ],
-          toneOfVoice:
-            'Professional yet approachable. Uses clear, concise language with a focus on innovation and reliability.',
-        });
-      }
-    } catch {
-      // Use mock on network error
-      setResult({
-        companyName: 'Example Corp',
-        logo: 'https://via.placeholder.com/120x40?text=Logo',
-        primaryColor: '#0066FF',
-        secondaryColor: '#1A1A2E',
-        articles: [
-          { title: 'Getting Started with AI', url: `${url}/blog/ai-intro` },
-          { title: 'Our 2026 Roadmap', url: `${url}/blog/roadmap-2026` },
-        ],
-        services: [
-          'AI Consulting',
-          'Data Analytics',
-          'Cloud Migration',
-          'Custom Development',
-        ],
-        toneOfVoice:
-          'Professional yet approachable. Uses clear, concise language with a focus on innovation and reliability.',
-      });
+      // Count files and folders, find scraped URL
+      let totalFiles = 0;
+      let totalFolders = 0;
+      let scrapedUrl: string | null = null;
+      let scrapedAt: string | null = null;
+
+      const walk = (nodes: Array<Record<string, unknown>>) => {
+        for (const n of nodes) {
+          if (n.type === 'FILE') {
+            totalFiles++;
+            // Check metadata for source URL
+            if (!scrapedUrl && n.metadata) {
+              try {
+                const meta = JSON.parse(n.metadata as string);
+                if (meta.sourceUrl) {
+                  const u = new URL(meta.sourceUrl);
+                  scrapedUrl = u.origin;
+                  scrapedAt = meta.scrapedAt || null;
+                }
+              } catch { /* skip */ }
+            }
+          } else {
+            totalFolders++;
+          }
+          if (Array.isArray(n.children)) walk(n.children as Array<Record<string, unknown>>);
+        }
+      };
+      walk(tree);
+
+      setKnowledgeStats({ totalFiles, totalFolders, scrapedUrl, scrapedAt });
     } finally {
-      clearInterval(interval);
-      setProgress(100);
-      setIsAnalyzing(false);
+      setLoading(false);
     }
+  }, []);
+
+  useEffect(() => { fetchStats(); }, [fetchStats]);
+
+  const handleRefresh = async () => {
+    if (!knowledgeStats?.scrapedUrl) return;
+    setRefreshing(true);
+
+    // Delete old scraped files first
+    try {
+      const res = await fetch('/api/knowledge/files');
+      if (res.ok) {
+        const tree = await res.json();
+        // Find and delete all scraped root folders
+        const walk = (nodes: Array<Record<string, unknown>>) => {
+          for (const n of nodes) {
+            if ((n.tags as string || '').includes('scraped') && !n.parentId) {
+              // Delete this root folder (cascades)
+              fetch(`/api/knowledge/files?id=${n.id}`, { method: 'DELETE' }).catch(() => {});
+            }
+          }
+        };
+        walk(tree);
+      }
+    } catch { /* continue anyway */ }
+
+    // Wait a moment for deletes to complete
+    await new Promise(r => setTimeout(r, 1000));
+
+    // Open the wizard with the URL pre-filled
+    setOnboardingUrl(knowledgeStats.scrapedUrl);
+    openOnboardingWizard();
+    setRefreshing(false);
   };
+
+  const handleNewScrape = () => {
+    openOnboardingWizard();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-[10rem]">
+        <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const hasKnowledge = knowledgeStats && knowledgeStats.totalFiles > 0;
+  const scrapedDate = knowledgeStats?.scrapedAt
+    ? new Date(knowledgeStats.scrapedAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+    : null;
 
   return (
     <div className="flex flex-col gap-[1rem]">
-      {/* URL Input */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-[1.125rem]">Website Analysis</CardTitle>
+          <CardTitle className="text-[1.125rem]">Knowledge Base</CardTitle>
           <CardDescription>
-            Enter a client website URL to automatically extract branding,
-            content, and services.
+            Website scraping en knowledge base beheer voor dit platform.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-[1rem]">
-          <div className="flex gap-[0.75rem]">
-            <Input
-              placeholder="https://example.com"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              className="flex-1"
-            />
-            <Button onClick={handleAnalyze} disabled={isAnalyzing || !url.trim()} variant="outline">
-              {isAnalyzing ? (
-                <>
-                  <Loader2 className="mr-[0.5rem] h-[1rem] w-[1rem] animate-spin" />
-                  Analyzing...
-                </>
-              ) : (
-                'Quick Scan'
-              )}
-            </Button>
-            <Button onClick={openOnboardingWizard} className="gap-[0.375rem]">
-              <Cpu className="h-[1rem] w-[1rem]" />
-              Deep Analyse
-            </Button>
-          </div>
+          {hasKnowledge ? (
+            <>
+              {/* Already scraped — show status */}
+              <div className="rounded-[var(--radius)] border border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-800 p-[1rem]">
+                <div className="flex items-center gap-[0.75rem]">
+                  <div className="h-[2.5rem] w-[2.5rem] rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                    <Check className="h-[1.25rem] w-[1.25rem] text-green-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-[0.875rem]">Knowledge Base actief</p>
+                    <p className="text-[0.75rem] text-muted-foreground">
+                      {knowledgeStats.totalFiles} documenten in {knowledgeStats.totalFolders} folders
+                      {scrapedDate && ` · Gescraped op ${scrapedDate}`}
+                    </p>
+                    {knowledgeStats.scrapedUrl && (
+                      <p className="text-[0.75rem] text-muted-foreground">
+                        Bron: {knowledgeStats.scrapedUrl}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
 
-          {/* Progress bar */}
-          {isAnalyzing && (
-            <div className="w-full rounded-full bg-muted h-[0.5rem] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-300"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+              {/* Refresh button with URL pre-filled */}
+              <Button
+                onClick={handleRefresh}
+                disabled={refreshing}
+                variant="outline"
+                className="self-start gap-[0.375rem]"
+              >
+                {refreshing ? (
+                  <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
+                ) : (
+                  <RefreshCw className="h-[1rem] w-[1rem]" />
+                )}
+                Refresh Knowledge Base{knowledgeStats.scrapedUrl ? ` (${new URL(knowledgeStats.scrapedUrl).hostname})` : ''}
+              </Button>
+
+              <p className="text-[0.75rem] text-muted-foreground">
+                Dit verwijdert de huidige gescrapete documenten en scraped de website opnieuw.
+                Handmatig toegevoegde documenten blijven behouden.
+              </p>
+            </>
+          ) : (
+            <>
+              {/* No knowledge base yet */}
+              <div className="rounded-[var(--radius)] border bg-muted/30 p-[1rem] text-center">
+                <p className="text-[0.875rem] text-muted-foreground mb-[0.75rem]">
+                  Nog geen knowledge base. Scrape een website om automatisch alle bedrijfsinformatie te importeren.
+                </p>
+                <Button onClick={handleNewScrape} className="gap-[0.375rem]">
+                  <Cpu className="h-[1rem] w-[1rem]" />
+                  Start Website Deep Analyse
+                </Button>
+              </div>
+            </>
           )}
-
-          <p className="text-[0.75rem] text-muted-foreground">
-            <strong>Quick Scan</strong>: Analyseer alleen de homepage. <strong>Deep Analyse</strong>: Crawl de hele website en importeer alles als knowledge base.
-          </p>
         </CardContent>
       </Card>
 
-      {/* Results */}
-      {result && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[1.125rem]">Extracted Data</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-[1.5rem]">
-            {/* Logo + Name */}
-            <div className="flex items-center gap-[1rem]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={result.logo}
-                alt="Extracted logo"
-                className="h-[2.5rem] rounded-[var(--radius)] border object-contain"
-              />
-              <div>
-                <p className="text-[0.75rem] text-muted-foreground">
-                  Company Name
-                </p>
-                <p className="text-[1rem] font-semibold">{result.companyName}</p>
-              </div>
-            </div>
-
-            {/* Colors */}
-            <div>
-              <p className="mb-[0.5rem] text-[0.875rem] font-medium">
-                Brand Colors
-              </p>
-              <div className="flex gap-[1rem]">
-                <div className="flex items-center gap-[0.5rem]">
-                  <span
-                    className="inline-block h-[2rem] w-[2rem] rounded-[var(--radius)] border"
-                    style={{ backgroundColor: result.primaryColor }}
-                  />
-                  <div>
-                    <p className="text-[0.75rem] text-muted-foreground">
-                      Primary
-                    </p>
-                    <p className="text-[0.8125rem] font-mono">
-                      {result.primaryColor}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-[0.5rem]">
-                  <span
-                    className="inline-block h-[2rem] w-[2rem] rounded-[var(--radius)] border"
-                    style={{ backgroundColor: result.secondaryColor }}
-                  />
-                  <div>
-                    <p className="text-[0.75rem] text-muted-foreground">
-                      Secondary
-                    </p>
-                    <p className="text-[0.8125rem] font-mono">
-                      {result.secondaryColor}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Blog Articles */}
-            <div>
-              <p className="mb-[0.5rem] text-[0.875rem] font-medium">
-                Blog Articles ({result.articles.length})
-              </p>
-              <div className="flex flex-col gap-[0.375rem]">
-                {result.articles.map((article, i) => (
-                  <a
-                    key={i}
-                    href={article.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-[0.5rem] text-[0.875rem] text-primary hover:underline"
-                  >
-                    <ExternalLink className="h-[0.75rem] w-[0.75rem] shrink-0" />
-                    {article.title}
-                  </a>
-                ))}
-              </div>
-            </div>
-
-            {/* Services */}
-            <div>
-              <p className="mb-[0.5rem] text-[0.875rem] font-medium">
-                Services
-              </p>
-              <div className="flex flex-wrap gap-[0.5rem]">
-                {result.services.map((service) => (
-                  <Badge key={service} variant="secondary">
-                    {service}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-
-            {/* Tone of Voice */}
-            <div>
-              <p className="mb-[0.5rem] text-[0.875rem] font-medium">
-                Tone of Voice
-              </p>
-              <p className="text-[0.875rem] text-muted-foreground leading-relaxed">
-                {result.toneOfVoice}
-              </p>
-            </div>
-
-            {/* Apply button */}
-            <Button className="self-start">Apply to Branding</Button>
-          </CardContent>
-        </Card>
-      )}
+      <OnboardingWizard />
     </div>
   );
 }
@@ -680,7 +570,8 @@ function BrandingTab() {
 /* ================================================================== */
 
 function UsersTab() {
-  const [users, setUsers] = useState<UserRecord[]>(mockUsers);
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
 
@@ -689,6 +580,28 @@ function UsersTab() {
   const [formEmail, setFormEmail] = useState('');
   const [formPassword, setFormPassword] = useState('');
   const [formRole, setFormRole] = useState<'ADMIN' | 'USER'>('USER');
+
+  const fetchUsers = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/users');
+      if (res.ok) {
+        const data = await res.json();
+        setUsers(data.map((u: Record<string, unknown>) => ({
+          id: u.id,
+          name: u.name || '',
+          email: u.email,
+          role: u.role,
+          lastLogin: u.updatedAt ? new Date(u.updatedAt as string).toLocaleString('nl-NL') : 'Never',
+        })));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   const openAddDialog = () => {
     setEditingUser(null);
@@ -708,30 +621,38 @@ function UsersTab() {
     setDialogOpen(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (editingUser) {
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === editingUser.id
-            ? { ...u, name: formName, email: formEmail, role: formRole }
-            : u
-        )
-      );
+      await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingUser.id,
+          name: formName,
+          email: formEmail,
+          role: formRole,
+          ...(formPassword ? { password: formPassword } : {}),
+        }),
+      });
     } else {
-      const newUser: UserRecord = {
-        id: crypto.randomUUID(),
-        name: formName,
-        email: formEmail,
-        role: formRole,
-        lastLogin: 'Never',
-      };
-      setUsers((prev) => [...prev, newUser]);
+      await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formName,
+          email: formEmail,
+          password: formPassword,
+          role: formRole,
+        }),
+      });
     }
     setDialogOpen(false);
+    await fetchUsers();
   };
 
-  const handleDelete = (id: string) => {
-    setUsers((prev) => prev.filter((u) => u.id !== id));
+  const handleDelete = async (id: string) => {
+    await fetch(`/api/admin/users?id=${id}`, { method: 'DELETE' });
+    await fetchUsers();
   };
 
   return (

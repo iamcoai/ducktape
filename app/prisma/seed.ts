@@ -118,9 +118,115 @@ async function main() {
     },
   });
 
+  // Create 12 departments for MKB
+  const departments = [
+    { name: 'Sales', slug: 'sales', icon: 'Receipt', color: '#22C55E', order: 0 },
+    { name: 'Marketing', slug: 'marketing', icon: 'Megaphone', color: '#8B5CF6', order: 1 },
+    { name: 'Administratie', slug: 'administratie', icon: 'Building', color: '#64748B', order: 2 },
+    { name: 'Finance', slug: 'finance', icon: 'Coins', color: '#10B981', order: 3 },
+    { name: 'Growth', slug: 'growth', icon: 'TrendingUp', color: '#F97316', order: 4 },
+    { name: 'PR', slug: 'pr', icon: 'Newspaper', color: '#06B6D4', order: 5 },
+    { name: 'HR', slug: 'hr', icon: 'Users', color: '#EC4899', order: 6 },
+    { name: 'Operations', slug: 'operations', icon: 'Settings', color: '#F59E0B', order: 7 },
+    { name: 'Engineering', slug: 'engineering', icon: 'Code', color: '#3B82F6', order: 8 },
+    { name: 'Klantenservice', slug: 'klantenservice', icon: 'Headphones', color: '#14B8A6', order: 9 },
+    { name: 'Legal', slug: 'legal', icon: 'Scale', color: '#EF4444', order: 10 },
+    { name: 'Product', slug: 'product', icon: 'Layout', color: '#7C3AED', order: 11 },
+  ];
+
+  for (const dept of departments) {
+    await prisma.department.upsert({
+      where: { slug: dept.slug },
+      update: {},
+      create: dept,
+    });
+  }
+
+  // Create sample projects
+  const marketingDept = await prisma.department.findUnique({ where: { slug: 'marketing' } });
+  const engineeringDept = await prisma.department.findUnique({ where: { slug: 'engineering' } });
+
+  if (marketingDept) {
+    const project = await prisma.project.upsert({
+      where: { prefix: 'MKT' },
+      update: {},
+      create: {
+        name: 'Q2 Marketing Campagne',
+        description: 'Social media + content marketing voor Q2',
+        prefix: 'MKT',
+        departmentId: marketingDept.id,
+        ownerId: admin.id,
+        color: '#8B5CF6',
+      },
+    });
+
+    // Create board for this project
+    await prisma.kanbanBoard.create({
+      data: {
+        name: 'MKT Board',
+        projectId: project.id,
+        columns: {
+          create: [
+            { name: 'Backlog', order: 0 },
+            { name: 'Todo', order: 1 },
+            { name: 'In Progress', order: 2 },
+            { name: 'Review', order: 3 },
+            { name: 'Done', order: 4 },
+          ],
+        },
+      },
+    });
+
+    // Add admin as project member
+    await prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId: project.id, userId: admin.id } },
+      update: {},
+      create: { projectId: project.id, userId: admin.id, role: 'OWNER' },
+    });
+  }
+
+  if (engineeringDept) {
+    const project = await prisma.project.upsert({
+      where: { prefix: 'ENG' },
+      update: {},
+      create: {
+        name: 'Platform v2.0',
+        description: 'Major platform upgrade met nieuwe features',
+        prefix: 'ENG',
+        departmentId: engineeringDept.id,
+        ownerId: admin.id,
+        color: '#3B82F6',
+      },
+    });
+
+    await prisma.kanbanBoard.create({
+      data: {
+        name: 'ENG Board',
+        projectId: project.id,
+        columns: {
+          create: [
+            { name: 'Backlog', order: 0 },
+            { name: 'Todo', order: 1 },
+            { name: 'In Progress', order: 2 },
+            { name: 'Review', order: 3 },
+            { name: 'Done', order: 4 },
+          ],
+        },
+      },
+    });
+
+    await prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId: project.id, userId: admin.id } },
+      update: {},
+      create: { projectId: project.id, userId: admin.id, role: 'OWNER' },
+    });
+  }
+
   console.log('Seed data created successfully');
   console.log(`  Admin: admin@solarif.ai / admin123`);
   console.log(`  Board: ${board.id}`);
+  console.log(`  Departments: ${departments.length}`);
+  console.log(`  Projects: 2 (MKT, ENG)`);
 }
 
 main()

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/auth';
+import { processDocument } from '@/lib/knowledge-processor';
 
 /* ------------------------------------------------------------------ */
 /*  GET  — Return the full file tree (recursive)                       */
@@ -7,6 +9,14 @@ import { prisma } from '@/lib/prisma';
 
 export async function GET() {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (session.user.role !== 'ADMIN' && !session.user.canAccessKnowledge) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const files = await prisma.knowledgeFile.findMany({
       orderBy: [{ type: 'asc' }, { name: 'asc' }],
     });
@@ -65,6 +75,14 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const body = await req.json();
     const { name, type, parentId } = body as {
       name: string;
@@ -96,6 +114,10 @@ export async function POST(req: NextRequest) {
 
     const path = parentPath ? `${parentPath}/${name}` : `/${name}`;
 
+    const meta = type === 'FILE'
+      ? processDocument(name, '', path)
+      : { abstract: null, keywords: '', category: 'other', language: 'nl', wordCount: 0 };
+
     const file = await prisma.knowledgeFile.create({
       data: {
         name,
@@ -104,6 +126,11 @@ export async function POST(req: NextRequest) {
         parentId: parentId ?? null,
         content: type === 'FILE' ? '' : null,
         tags: '',
+        abstract: meta.abstract,
+        keywords: meta.keywords,
+        category: meta.category,
+        language: meta.language,
+        wordCount: meta.wordCount,
       },
     });
 
@@ -123,6 +150,14 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const body = await req.json();
     const { id, name } = body as { id: string; name: string };
 
@@ -185,6 +220,14 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 

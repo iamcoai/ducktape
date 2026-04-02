@@ -2,6 +2,20 @@
 
 import * as React from 'react';
 
+function isBrowser() {
+  return typeof window !== 'undefined' && typeof window.document !== 'undefined';
+}
+
+function safeGetItem(key: string): string | null {
+  if (!isBrowser()) return null;
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
+function safeSetItem(key: string, value: string): void {
+  if (!isBrowser()) return;
+  try { window.localStorage.setItem(key, value); } catch { /* noop */ }
+}
+
 type Theme = 'dark' | 'light' | 'system';
 
 interface ThemeProviderProps {
@@ -23,12 +37,13 @@ export function ThemeProvider({ children, defaultTheme = 'dark' }: ThemeProvider
   const [theme, setTheme] = React.useState<Theme>(defaultTheme);
 
   React.useEffect(() => {
-    const stored = localStorage.getItem('solarif-theme') as Theme | null;
+    const stored = safeGetItem('solarif-theme') as Theme | null;
     if (stored) setTheme(stored);
   }, []);
 
   React.useEffect(() => {
-    const root = window.document.documentElement;
+    if (!isBrowser()) return;
+    const root = document.documentElement;
     root.classList.remove('light', 'dark');
 
     if (theme === 'system') {
@@ -38,7 +53,7 @@ export function ThemeProvider({ children, defaultTheme = 'dark' }: ThemeProvider
       root.classList.add(theme);
     }
 
-    localStorage.setItem('solarif-theme', theme);
+    safeSetItem('solarif-theme', theme);
   }, [theme]);
 
   return (

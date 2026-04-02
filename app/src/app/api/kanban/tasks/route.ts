@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/auth';
 
 /* ------------------------------------------------------------------ */
 /*  GET  /api/kanban/tasks                                             */
@@ -8,10 +9,31 @@ import { prisma } from '@/lib/prisma';
 
 export async function GET(req: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = req.nextUrl;
     const boardId = searchParams.get('boardId');
     const priority = searchParams.get('priority');
     const label = searchParams.get('label');
+
+    // Non-admins must be a project member when filtering by boardId
+    if (boardId && session.user.role !== 'ADMIN') {
+      const board = await prisma.kanbanBoard.findUnique({
+        where: { id: boardId },
+        select: { projectId: true },
+      });
+      if (board?.projectId) {
+        const membership = await prisma.projectMember.findFirst({
+          where: { projectId: board.projectId, userId: session.user.id },
+        });
+        if (!membership) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+      }
+    }
 
     const where: Record<string, unknown> = {};
     if (boardId) where.boardId = boardId;
@@ -52,8 +74,17 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await req.json();
-    const { title, description, priority, labels, columnId, assigneeId, agentId } = body;
+    const {
+      title, description, priority, labels, columnId,
+      assigneeId, agentId, taskNumber, startDate,
+      estimatedHours, parentTaskId, dueDate,
+    } = body;
 
     if (!title || !columnId) {
       return NextResponse.json(
@@ -68,16 +99,53 @@ export async function POST(req: NextRequest) {
     });
     const nextOrder = (maxOrder._max.order ?? -1) + 1;
 
+    // Non-admins must be a project member to create tasks
+    if (session.user.role !== 'ADMIN') {
+      const col = await prisma.kanbanColumn.findUnique({
+        where: { id: columnId },
+        select: { board: { select: { projectId: true } } },
+      });
+      if (col?.board?.projectId) {
+        const membership = await prisma.projectMember.findFirst({
+          where: { projectId: col.board.projectId, userId: session.user.id },
+        });
+        if (!membership) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+      }
+    }
+
+    // Auto task numbering: if column belongs to a project board, increment counter
+    let finalTaskNumber = taskNumber || null;
+    if (!finalTaskNumber) {
+      const column = await prisma.kanbanColumn.findUnique({
+        where: { id: columnId },
+        include: { board: { include: { project: true } } },
+      });
+      if (column?.board?.project) {
+        const project = await prisma.project.update({
+          where: { id: column.board.project.id },
+          data: { taskCounter: { increment: 1 } },
+        });
+        finalTaskNumber = `${column.board.project.prefix}-${project.taskCounter}`;
+      }
+    }
+
     const task = await prisma.kanbanTask.create({
       data: {
         title,
         description: description ?? null,
         priority: priority ?? 'MEDIUM',
-        labels: labels ?? [],
+        labels: labels ?? '',
         columnId,
         assigneeId: assigneeId ?? null,
         agentId: agentId ?? null,
         order: nextOrder,
+        taskNumber: finalTaskNumber,
+        startDate: startDate ? new Date(startDate) : null,
+        estimatedHours: estimatedHours ?? null,
+        parentTaskId: parentTaskId ?? null,
+        dueDate: dueDate ? new Date(dueDate) : null,
       },
       include: {
         assignee: {
@@ -103,8 +171,9 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const session = await auth();
     const body = await req.json();
-    const { id, columnId, order, title, description, priority, labels, assigneeId, agentId } = body;
+    const { id, columnId, order, title, description, priority, labels, assigneeId, agentId, dueDate, startDate, estimatedHours } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -161,6 +230,9 @@ export async function PATCH(req: NextRequest) {
         ...(labels !== undefined && { labels }),
         ...(assigneeId !== undefined && { assigneeId }),
         ...(agentId !== undefined && { agentId }),
+        ...(dueDate !== undefined && { dueDate: dueDate ? new Date(dueDate) : null }),
+        ...(startDate !== undefined && { startDate: startDate ? new Date(startDate) : null }),
+        ...(estimatedHours !== undefined && { estimatedHours }),
       },
       include: {
         assignee: {
@@ -168,6 +240,24 @@ export async function PATCH(req: NextRequest) {
         },
       },
     });
+
+    // Log activity for important changes
+    const userId = session?.user?.id;
+    if (userId) {
+      const changes: Array<{ action: string; field: string; oldValue: string; newValue: string }> = [];
+      if (priority !== undefined && priority !== existing.priority)
+        changes.push({ action: 'PRIORITY_CHANGED', field: 'priority', oldValue: existing.priority, newValue: priority });
+      if (columnId !== undefined && columnId !== existing.columnId)
+        changes.push({ action: 'MOVED', field: 'columnId', oldValue: existing.columnId, newValue: columnId });
+      if (assigneeId !== undefined && assigneeId !== existing.assigneeId)
+        changes.push({ action: 'ASSIGNED', field: 'assigneeId', oldValue: existing.assigneeId || '', newValue: assigneeId || '' });
+
+      for (const change of changes) {
+        await prisma.taskActivity.create({
+          data: { taskId: id, userId, ...change },
+        }).catch(() => {});
+      }
+    }
 
     return NextResponse.json(task);
   } catch (error) {

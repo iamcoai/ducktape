@@ -23,6 +23,10 @@ import {
   X,
   BookOpen,
   Tag,
+  Clock,
+  Eye,
+  RotateCcw,
+  AlignLeft,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,6 +75,26 @@ interface Document {
   updatedAt: string;
 }
 
+interface DocumentVersion {
+  id: string;
+  version: number;
+  content: string;
+  name: string;
+  tags: string;
+  source: string;
+  changeNote: string | null;
+  createdAt: string;
+  editedBy: { id: string; name: string | null; email: string };
+}
+
+interface SearchResult {
+  id: string;
+  name: string;
+  path: string;
+  tags: string;
+  updatedAt: string;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
@@ -88,6 +112,16 @@ function filterTree(nodes: FileNode[], query: string): FileNode[] {
     }
     return acc;
   }, []);
+}
+
+function formatRelativeTime(dateStr: string): string {
+  const now = Date.now();
+  const then = new Date(dateStr).getTime();
+  const diffSec = Math.floor((now - then) / 1000);
+  if (diffSec < 60) return 'just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return `${Math.floor(diffSec / 86400)}d ago`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -245,6 +279,9 @@ export default function KnowledgePage() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isContentSearch, setIsContentSearch] = useState(false);
+  const [contentSearchResults, setContentSearchResults] = useState<SearchResult[]>([]);
+  const [contentSearchLoading, setContentSearchLoading] = useState(false);
 
   // Document editor state
   const [doc, setDoc] = useState<Document | null>(null);
@@ -253,6 +290,12 @@ export default function KnowledgePage() {
   const [docTags, setDocTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [tagInput, setTagInput] = useState('');
+
+  // Version history state
+  const [showHistory, setShowHistory] = useState(false);
+  const [versions, setVersions] = useState<DocumentVersion[]>([]);
+  const [loadingVersions, setLoadingVersions] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState<DocumentVersion | null>(null);
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -263,6 +306,7 @@ export default function KnowledgePage() {
   const [dialogValue, setDialogValue] = useState('');
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contentSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /* ---- Fetch file tree ---- */
   const fetchTree = useCallback(async () => {
@@ -270,7 +314,16 @@ export default function KnowledgePage() {
       const res = await fetch('/api/knowledge/files');
       if (res.ok) {
         const data = await res.json();
-        setTree(data);
+        // Convert tags from comma-separated string to array recursively
+        const fixTags = (nodes: FileNode[]): FileNode[] =>
+          nodes.map(n => ({
+            ...n,
+            tags: typeof (n.tags as unknown) === 'string'
+              ? (n.tags as unknown as string).split(',').filter(Boolean)
+              : (n.tags ?? []),
+            children: fixTags(n.children || []),
+          }));
+        setTree(fixTags(data));
       }
     } catch (err) {
       console.error('Failed to fetch file tree:', err);
@@ -292,12 +345,82 @@ export default function KnowledgePage() {
         setDoc(data);
         setDocTitle(data.name);
         setDocContent(data.content ?? '');
-        setDocTags(data.tags ?? []);
+        // Tags come as comma-separated string from API, convert to array
+        const rawTags = data.tags as unknown;
+        const tags = typeof rawTags === 'string'
+          ? rawTags.split(',').filter(Boolean)
+          : Array.isArray(rawTags) ? rawTags : [];
+        setDocTags(tags);
+        // Reset history state when switching documents
+        setShowHistory(false);
+        setVersions([]);
+        setPreviewVersion(null);
       }
     } catch (err) {
       console.error('Failed to fetch document:', err);
     }
   }, []);
+
+  /* ---- Fetch version history ---- */
+  const fetchVersions = useCallback(async (id: string) => {
+    setLoadingVersions(true);
+    try {
+      const res = await fetch(`/api/knowledge/documents/${id}/versions`);
+      if (res.ok) {
+        const data: DocumentVersion[] = await res.json();
+        setVersions(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch versions:', err);
+    } finally {
+      setLoadingVersions(false);
+    }
+  }, []);
+
+  const handleToggleHistory = useCallback(() => {
+    setShowHistory(prev => {
+      const next = !prev;
+      if (next && doc && versions.length === 0) {
+        fetchVersions(doc.id);
+      }
+      if (!next) {
+        setPreviewVersion(null);
+      }
+      return next;
+    });
+  }, [doc, versions.length, fetchVersions]);
+
+  /* ---- Restore a previous version ---- */
+  const handleRestoreVersion = useCallback(async (version: DocumentVersion) => {
+    if (!doc) return;
+    setSaving(true);
+    try {
+      await fetch('/api/knowledge/documents', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: doc.id,
+          content: version.content,
+          name: version.name,
+          tags: version.tags,
+        }),
+      });
+      setDocContent(version.content);
+      setDocTitle(version.name);
+      const restoredTags = version.tags
+        ? version.tags.split(',').filter(Boolean)
+        : [];
+      setDocTags(restoredTags);
+      setPreviewVersion(null);
+      setShowHistory(false);
+      // Refresh version list after restore
+      fetchVersions(doc.id);
+    } catch (err) {
+      console.error('Failed to restore version:', err);
+    } finally {
+      setSaving(false);
+    }
+  }, [doc, fetchVersions]);
 
   /* ---- Auto-save with debounce ---- */
   const saveDocument = useCallback(
@@ -307,7 +430,7 @@ export default function KnowledgePage() {
         await fetch('/api/knowledge/documents', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, name: title, content, tags }),
+          body: JSON.stringify({ id, name: title, content, tags: tags.join(',') }),
         });
       } catch (err) {
         console.error('Failed to save document:', err);
@@ -337,6 +460,37 @@ export default function KnowledgePage() {
     };
   }, [docTitle, docContent, docTags, doc, debouncedSave]);
 
+  /* ---- Content search with debounce ---- */
+  const doContentSearch = useCallback(async (query: string) => {
+    if (!query.trim()) {
+      setContentSearchResults([]);
+      return;
+    }
+    setContentSearchLoading(true);
+    try {
+      const res = await fetch(`/api/knowledge/search?q=${encodeURIComponent(query)}`);
+      if (res.ok) {
+        const data: SearchResult[] = await res.json();
+        setContentSearchResults(data);
+      }
+    } catch (err) {
+      console.error('Content search error:', err);
+    } finally {
+      setContentSearchLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isContentSearch) return;
+    if (contentSearchTimerRef.current) clearTimeout(contentSearchTimerRef.current);
+    contentSearchTimerRef.current = setTimeout(() => {
+      doContentSearch(searchQuery);
+    }, 300);
+    return () => {
+      if (contentSearchTimerRef.current) clearTimeout(contentSearchTimerRef.current);
+    };
+  }, [searchQuery, isContentSearch, doContentSearch]);
+
   /* ---- Tree interactions ---- */
   const handleToggle = useCallback((id: string) => {
     setExpandedIds((prev) => {
@@ -352,6 +506,10 @@ export default function KnowledgePage() {
       if (node.type === 'FILE') {
         setSelectedId(node.id);
         fetchDocument(node.id);
+        // Switch back to tree mode when a file is selected
+        setIsContentSearch(false);
+        setSearchQuery('');
+        setContentSearchResults([]);
       }
     },
     [fetchDocument]
@@ -506,154 +664,358 @@ export default function KnowledgePage() {
         </div>
 
         {/* Search */}
-        <div className="px-[0.75rem] py-[0.5rem]">
+        <div className="px-[0.75rem] py-[0.5rem] space-y-[0.375rem]">
           <div className="relative">
             <Search className="absolute left-[0.5rem] top-1/2 h-[0.875rem] w-[0.875rem] -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search files..."
-              className="h-[2rem] pl-[2rem] text-[0.8125rem]"
+              placeholder={isContentSearch ? 'Search content...' : 'Search files...'}
+              className="h-[2rem] pl-[2rem] pr-[2rem] text-[0.8125rem]"
             />
+            {searchQuery && (
+              <button
+                className="absolute right-[0.5rem] top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setSearchQuery('');
+                  setContentSearchResults([]);
+                }}
+              >
+                <X className="h-[0.75rem] w-[0.75rem]" />
+              </button>
+            )}
+          </div>
+          {/* Search mode toggle */}
+          <div className="flex gap-[0.25rem]">
+            <button
+              onClick={() => { setIsContentSearch(false); setContentSearchResults([]); }}
+              className={`flex items-center gap-[0.25rem] rounded-[0.25rem] px-[0.5rem] py-[0.125rem] text-[0.6875rem] transition-colors
+                ${!isContentSearch ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              <FolderClosed className="h-[0.625rem] w-[0.625rem]" />
+              Files
+            </button>
+            <button
+              onClick={() => setIsContentSearch(true)}
+              className={`flex items-center gap-[0.25rem] rounded-[0.25rem] px-[0.5rem] py-[0.125rem] text-[0.6875rem] transition-colors
+                ${isContentSearch ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              <AlignLeft className="h-[0.625rem] w-[0.625rem]" />
+              Content
+            </button>
           </div>
         </div>
 
-        {/* Tree */}
+        {/* Tree or content search results */}
         <ScrollArea className="flex-1">
           <div className="px-[0.5rem] py-[0.25rem]">
-            {loading ? (
-              <p className="px-[0.75rem] py-[2rem] text-center text-[0.8125rem] text-muted-foreground">
-                Loading...
-              </p>
-            ) : filteredTree.length === 0 ? (
-              <div className="flex flex-col items-center gap-[0.5rem] px-[0.75rem] py-[2rem] text-center">
-                <FolderOpen className="h-[2rem] w-[2rem] text-muted-foreground/50" />
-                <p className="text-[0.8125rem] text-muted-foreground">
-                  {searchQuery
-                    ? 'No matching files found.'
-                    : 'No files yet. Create one to get started.'}
+            {isContentSearch ? (
+              /* Content search results */
+              contentSearchLoading ? (
+                <p className="px-[0.75rem] py-[2rem] text-center text-[0.8125rem] text-muted-foreground">
+                  Searching...
                 </p>
-              </div>
+              ) : contentSearchResults.length === 0 ? (
+                <div className="flex flex-col items-center gap-[0.5rem] px-[0.75rem] py-[2rem] text-center">
+                  <Search className="h-[2rem] w-[2rem] text-muted-foreground/50" />
+                  <p className="text-[0.8125rem] text-muted-foreground">
+                    {searchQuery
+                      ? 'No matching documents.'
+                      : 'Type to search document content.'}
+                  </p>
+                </div>
+              ) : (
+                contentSearchResults.map((result) => (
+                  <button
+                    key={result.id}
+                    className={`w-full flex flex-col gap-[0.125rem] rounded-[var(--radius)] px-[0.5rem] py-[0.375rem] text-left hover:bg-accent/50 transition-colors
+                      ${selectedId === result.id ? 'bg-accent text-accent-foreground' : ''}`}
+                    onClick={() => {
+                      setSelectedId(result.id);
+                      fetchDocument(result.id);
+                    }}
+                  >
+                    <div className="flex items-center gap-[0.375rem]">
+                      <FileText className="h-[0.875rem] w-[0.875rem] shrink-0 text-muted-foreground" />
+                      <span className="truncate text-[0.8125rem] font-medium">{result.name}</span>
+                    </div>
+                    <span className="text-[0.6875rem] text-muted-foreground truncate pl-[1.25rem]">
+                      {result.path}
+                    </span>
+                  </button>
+                ))
+              )
             ) : (
-              filteredTree.map((node) => (
-                <FileTreeItem
-                  key={node.id}
-                  node={node}
-                  depth={0}
-                  selectedId={selectedId}
-                  expandedIds={expandedIds}
-                  onSelect={handleSelect}
-                  onToggle={handleToggle}
-                  onContextAction={handleContextAction}
-                />
-              ))
+              /* File tree */
+              loading ? (
+                <p className="px-[0.75rem] py-[2rem] text-center text-[0.8125rem] text-muted-foreground">
+                  Loading...
+                </p>
+              ) : filteredTree.length === 0 ? (
+                <div className="flex flex-col items-center gap-[0.5rem] px-[0.75rem] py-[2rem] text-center">
+                  <FolderOpen className="h-[2rem] w-[2rem] text-muted-foreground/50" />
+                  <p className="text-[0.8125rem] text-muted-foreground">
+                    {searchQuery
+                      ? 'No matching files found.'
+                      : 'No files yet. Create one to get started.'}
+                  </p>
+                </div>
+              ) : (
+                filteredTree.map((node) => (
+                  <FileTreeItem
+                    key={node.id}
+                    node={node}
+                    depth={0}
+                    selectedId={selectedId}
+                    expandedIds={expandedIds}
+                    onSelect={handleSelect}
+                    onToggle={handleToggle}
+                    onContextAction={handleContextAction}
+                  />
+                ))
+              )
             )}
           </div>
         </ScrollArea>
       </aside>
 
-      {/* ==================== Right Panel — Document Editor ==================== */}
-      <main className="flex flex-1 flex-col overflow-hidden">
-        {doc && selectedId ? (
-          <>
-            {/* Title bar */}
-            <div className="flex items-center gap-[0.75rem] border-b px-[1.5rem] py-[0.75rem]">
-              <div className="flex-1">
-                <Input
-                  value={docTitle}
-                  onChange={(e) => setDocTitle(e.target.value)}
-                  className="h-auto border-none bg-transparent p-0 text-[1.25rem] font-semibold shadow-none focus-visible:ring-0"
-                  placeholder="Untitled Document"
-                />
-              </div>
-              <span className="text-[0.75rem] text-muted-foreground">
-                {saving ? 'Saving...' : 'Saved'}
-              </span>
-            </div>
-
-            {/* Tags */}
-            <div className="flex flex-wrap items-center gap-[0.375rem] border-b px-[1.5rem] py-[0.5rem]">
-              <Tag className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-              {docTags.map((tag) => (
-                <Badge
-                  key={tag}
-                  variant="secondary"
-                  className="gap-[0.25rem] text-[0.75rem]"
-                >
-                  {tag}
-                  <button
-                    onClick={() => handleRemoveTag(tag)}
-                    className="ml-[0.125rem] rounded-full hover:bg-muted-foreground/20"
-                  >
-                    <X className="h-[0.625rem] w-[0.625rem]" />
-                  </button>
-                </Badge>
-              ))}
-              <form
-                className="flex items-center gap-[0.25rem]"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleAddTag();
-                }}
-              >
-                <Input
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  placeholder="Add tag..."
-                  className="h-[1.5rem] w-[6rem] border-dashed text-[0.75rem]"
-                />
+      {/* ==================== Right Area — Editor + History ==================== */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* ---- Document Editor ---- */}
+        <main className="flex flex-1 flex-col overflow-hidden">
+          {doc && selectedId ? (
+            <>
+              {/* Title bar */}
+              <div className="flex items-center gap-[0.75rem] border-b px-[1.5rem] py-[0.75rem]">
+                <div className="flex-1">
+                  <Input
+                    value={previewVersion ? previewVersion.name : docTitle}
+                    onChange={(e) => !previewVersion && setDocTitle(e.target.value)}
+                    readOnly={!!previewVersion}
+                    className="h-auto border-none bg-transparent p-0 text-[1.25rem] font-semibold shadow-none focus-visible:ring-0"
+                    placeholder="Untitled Document"
+                  />
+                </div>
+                {previewVersion && (
+                  <Badge variant="secondary" className="text-[0.75rem] gap-[0.25rem]">
+                    <Eye className="h-[0.625rem] w-[0.625rem]" />
+                    Version {previewVersion.version}
+                  </Badge>
+                )}
+                <span className="text-[0.75rem] text-muted-foreground">
+                  {saving ? 'Saving...' : previewVersion ? 'Preview' : 'Saved'}
+                </span>
                 <Button
-                  type="submit"
-                  variant="ghost"
+                  variant={showHistory ? 'secondary' : 'ghost'}
                   size="icon"
-                  className="h-[1.5rem] w-[1.5rem]"
-                  disabled={!tagInput.trim()}
+                  className="h-[1.75rem] w-[1.75rem]"
+                  title="Version History"
+                  onClick={handleToggleHistory}
                 >
-                  <Plus className="h-[0.75rem] w-[0.75rem]" />
+                  <Clock className="h-[0.875rem] w-[0.875rem]" />
                 </Button>
-              </form>
+              </div>
+
+              {/* Tags */}
+              {!previewVersion && (
+                <div className="flex flex-wrap items-center gap-[0.375rem] border-b px-[1.5rem] py-[0.5rem]">
+                  <Tag className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
+                  {docTags.map((tag) => (
+                    <Badge
+                      key={tag}
+                      variant="secondary"
+                      className="gap-[0.25rem] text-[0.75rem]"
+                    >
+                      {tag}
+                      <button
+                        onClick={() => handleRemoveTag(tag)}
+                        className="ml-[0.125rem] rounded-full hover:bg-muted-foreground/20"
+                      >
+                        <X className="h-[0.625rem] w-[0.625rem]" />
+                      </button>
+                    </Badge>
+                  ))}
+                  <form
+                    className="flex items-center gap-[0.25rem]"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAddTag();
+                    }}
+                  >
+                    <Input
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      placeholder="Add tag..."
+                      className="h-[1.5rem] w-[6rem] border-dashed text-[0.75rem]"
+                    />
+                    <Button
+                      type="submit"
+                      variant="ghost"
+                      size="icon"
+                      className="h-[1.5rem] w-[1.5rem]"
+                      disabled={!tagInput.trim()}
+                    >
+                      <Plus className="h-[0.75rem] w-[0.75rem]" />
+                    </Button>
+                  </form>
+                </div>
+              )}
+
+              {/* Content editor or version preview */}
+              <ScrollArea className="flex-1">
+                <div className="p-[1.5rem]">
+                  {previewVersion ? (
+                    <>
+                      {/* Read-only preview of historical version */}
+                      <div className="mb-[1rem] flex items-center justify-between rounded-[0.375rem] bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-[1rem] py-[0.625rem]">
+                        <div className="text-[0.8125rem] text-amber-700 dark:text-amber-400">
+                          Viewing version {previewVersion.version} — saved by{' '}
+                          <span className="font-medium">
+                            {previewVersion.editedBy.name ?? previewVersion.editedBy.email}
+                          </span>{' '}
+                          {formatRelativeTime(previewVersion.createdAt)}
+                        </div>
+                        <div className="flex gap-[0.5rem]">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-[1.75rem] text-[0.75rem]"
+                            onClick={() => setPreviewVersion(null)}
+                          >
+                            Back to current
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="h-[1.75rem] text-[0.75rem] gap-[0.375rem]"
+                            onClick={() => handleRestoreVersion(previewVersion)}
+                          >
+                            <RotateCcw className="h-[0.75rem] w-[0.75rem]" />
+                            Restore
+                          </Button>
+                        </div>
+                      </div>
+                      <pre className="whitespace-pre-wrap font-sans text-[0.875rem] leading-relaxed text-foreground">
+                        {previewVersion.content || (
+                          <span className="text-muted-foreground italic">Empty document</span>
+                        )}
+                      </pre>
+                    </>
+                  ) : (
+                    <Textarea
+                      value={docContent}
+                      onChange={(e) => setDocContent(e.target.value)}
+                      placeholder="Start writing in Markdown..."
+                      className="min-h-[24rem] w-full resize-none border-none bg-transparent p-0 text-[0.875rem] leading-relaxed shadow-none focus-visible:ring-0"
+                    />
+                  )}
+                </div>
+              </ScrollArea>
+            </>
+          ) : (
+            /* Empty state */
+            <div className="flex flex-1 flex-col items-center justify-center gap-[1rem] text-muted-foreground">
+              <BookOpen className="h-[3rem] w-[3rem] opacity-30" />
+              <p className="text-[0.9375rem]">
+                Select a document or create a new one
+              </p>
+              <div className="flex gap-[0.5rem]">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleRootCreate('FOLDER')}
+                >
+                  <FolderPlus className="mr-[0.375rem] h-[0.875rem] w-[0.875rem]" />
+                  New Folder
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleRootCreate('FILE')}
+                >
+                  <FilePlus className="mr-[0.375rem] h-[0.875rem] w-[0.875rem]" />
+                  New Document
+                </Button>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* ==================== History Panel ==================== */}
+        {showHistory && doc && (
+          <aside className="flex w-[16rem] shrink-0 flex-col border-l bg-muted/20">
+            <div className="flex items-center justify-between border-b px-[0.75rem] py-[0.75rem]">
+              <div className="flex items-center gap-[0.375rem]">
+                <Clock className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
+                <h3 className="text-[0.8125rem] font-semibold">Version History</h3>
+              </div>
+              <button
+                className="rounded-sm p-[0.125rem] hover:bg-accent text-muted-foreground hover:text-foreground"
+                onClick={() => { setShowHistory(false); setPreviewVersion(null); }}
+              >
+                <X className="h-[0.875rem] w-[0.875rem]" />
+              </button>
             </div>
 
-            {/* Content editor */}
             <ScrollArea className="flex-1">
-              <div className="p-[1.5rem]">
-                <Textarea
-                  value={docContent}
-                  onChange={(e) => setDocContent(e.target.value)}
-                  placeholder="Start writing in Markdown..."
-                  className="min-h-[24rem] w-full resize-none border-none bg-transparent p-0 text-[0.875rem] leading-relaxed shadow-none focus-visible:ring-0"
-                />
+              <div className="px-[0.5rem] py-[0.5rem] space-y-[0.25rem]">
+                {loadingVersions ? (
+                  <p className="px-[0.5rem] py-[2rem] text-center text-[0.8125rem] text-muted-foreground">
+                    Loading...
+                  </p>
+                ) : versions.length === 0 ? (
+                  <div className="flex flex-col items-center gap-[0.5rem] py-[2rem] text-center">
+                    <Clock className="h-[1.5rem] w-[1.5rem] text-muted-foreground/40" />
+                    <p className="text-[0.8125rem] text-muted-foreground px-[0.5rem]">
+                      No history yet. Versions are saved automatically when you edit.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Current version */}
+                    <button
+                      className={`w-full text-left rounded-[0.375rem] px-[0.5rem] py-[0.5rem] transition-colors hover:bg-accent/50
+                        ${!previewVersion ? 'bg-accent text-accent-foreground' : ''}`}
+                      onClick={() => setPreviewVersion(null)}
+                    >
+                      <div className="text-[0.8125rem] font-medium">Current version</div>
+                      <div className="text-[0.6875rem] text-muted-foreground mt-[0.125rem]">
+                        Now editing
+                      </div>
+                    </button>
+
+                    <div className="h-[1px] bg-border mx-[0.25rem] my-[0.25rem]" />
+
+                    {/* Past versions */}
+                    {versions.map((v) => (
+                      <button
+                        key={v.id}
+                        className={`w-full text-left rounded-[0.375rem] px-[0.5rem] py-[0.5rem] transition-colors hover:bg-accent/50
+                          ${previewVersion?.id === v.id ? 'bg-accent text-accent-foreground' : ''}`}
+                        onClick={() => setPreviewVersion(v)}
+                      >
+                        <div className="flex items-center justify-between gap-[0.25rem]">
+                          <span className="text-[0.8125rem] font-medium">
+                            Version {v.version}
+                          </span>
+                          <Badge variant="outline" className="text-[0.625rem] h-[1rem] px-[0.25rem]">
+                            {v.source === 'CHAT' ? 'Chat' : 'Editor'}
+                          </Badge>
+                        </div>
+                        <div className="text-[0.6875rem] text-muted-foreground mt-[0.125rem]">
+                          {formatRelativeTime(v.createdAt)}
+                        </div>
+                        <div className="text-[0.6875rem] text-muted-foreground truncate">
+                          {v.editedBy.name ?? v.editedBy.email}
+                        </div>
+                      </button>
+                    ))}
+                  </>
+                )}
               </div>
             </ScrollArea>
-          </>
-        ) : (
-          /* Empty state */
-          <div className="flex flex-1 flex-col items-center justify-center gap-[1rem] text-muted-foreground">
-            <BookOpen className="h-[3rem] w-[3rem] opacity-30" />
-            <p className="text-[0.9375rem]">
-              Select a document or create a new one
-            </p>
-            <div className="flex gap-[0.5rem]">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleRootCreate('FOLDER')}
-              >
-                <FolderPlus className="mr-[0.375rem] h-[0.875rem] w-[0.875rem]" />
-                New Folder
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleRootCreate('FILE')}
-              >
-                <FilePlus className="mr-[0.375rem] h-[0.875rem] w-[0.875rem]" />
-                New Document
-              </Button>
-            </div>
-          </div>
+          </aside>
         )}
-      </main>
+      </div>
 
       {/* ==================== Dialog ==================== */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

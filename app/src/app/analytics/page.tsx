@@ -1,107 +1,38 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Card,
   CardHeader,
   CardTitle,
   CardContent,
 } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+
 import {
   DollarSign,
   Coins,
   Users,
   Bot,
-  Calendar,
+  Loader2,
 } from 'lucide-react';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  Legend,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-} from 'recharts';
 
-/* ------------------------------------------------------------------ */
-/*  Mock data                                                          */
-/* ------------------------------------------------------------------ */
-
-const tokenConsumptionData = [
-  { date: '2026-03-24', input: 45200, output: 32100 },
-  { date: '2026-03-25', input: 52800, output: 41300 },
-  { date: '2026-03-26', input: 38900, output: 29700 },
-  { date: '2026-03-27', input: 61400, output: 48200 },
-  { date: '2026-03-28', input: 49100, output: 37800 },
-  { date: '2026-03-29', input: 55600, output: 43500 },
-  { date: '2026-03-30', input: 42300, output: 31900 },
-];
-
-const costBreakdownData = [
-  { model: 'GPT-4o', cost: 48.50, fill: '#6366f1' },
-  { model: 'Claude 3.5 Sonnet', cost: 32.20, fill: '#f59e0b' },
-  { model: 'GPT-4o Mini', cost: 12.80, fill: '#10b981' },
-  { model: 'Gemini Pro', cost: 8.40, fill: '#ef4444' },
-  { model: 'Llama 3.1 70B', cost: 4.10, fill: '#8b5cf6' },
-];
-
-const agentPerformanceData = [
-  {
-    name: 'Research Agent',
-    executions: 284,
-    avgResponseTime: '2.3s',
-    successRate: 97.2,
-    tokensUsed: 182400,
-  },
-  {
-    name: 'Code Review',
-    executions: 156,
-    avgResponseTime: '4.1s',
-    successRate: 94.8,
-    tokensUsed: 298100,
-  },
-  {
-    name: 'Support Bot',
-    executions: 512,
-    avgResponseTime: '1.8s',
-    successRate: 99.1,
-    tokensUsed: 124600,
-  },
-  {
-    name: 'Data Pipeline',
-    executions: 89,
-    avgResponseTime: '6.7s',
-    successRate: 91.0,
-    tokensUsed: 410200,
-  },
-  {
-    name: 'QA Agent',
-    executions: 203,
-    avgResponseTime: '3.5s',
-    successRate: 88.6,
-    tokensUsed: 267300,
-  },
-  {
-    name: 'Deploy Agent',
-    executions: 47,
-    avgResponseTime: '8.2s',
-    successRate: 95.7,
-    tokensUsed: 58900,
-  },
-];
-
-const PIE_COLORS = ['#6366f1', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6'];
-
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
+interface AnalyticsData {
+  totalTokens: number;
+  totalCost: number;
+  promptTokens: number;
+  completionTokens: number;
+  byModel: Array<{
+    model: string;
+    _sum: { tokens: number; cost: number };
+    _count: { id: number };
+  }>;
+  byAgent: Array<{
+    agentId: string;
+    _sum: { tokens: number; cost: number };
+    _count: { id: number };
+    _avg: { latencyMs: number };
+  }>;
+}
 
 function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -109,288 +40,215 @@ function formatTokens(n: number): string {
   return String(n);
 }
 
-function getSuccessRateBadgeVariant(
-  rate: number
-): 'success' | 'warning' | 'destructive' {
-  if (rate >= 95) return 'success';
-  if (rate >= 90) return 'warning';
-  return 'destructive';
-}
-
-/* ------------------------------------------------------------------ */
-/*  Page                                                               */
-/* ------------------------------------------------------------------ */
-
 export default function AnalyticsPage() {
-  const [dateFrom, setDateFrom] = useState('2026-03-24');
-  const [dateTo, setDateTo] = useState('2026-03-30');
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [agents, setAgents] = useState<Array<{ id: string; name: string }>>([]);
+  const [userCount, setUserCount] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  const totalSpend = costBreakdownData.reduce((s, d) => s + d.cost, 0);
-  const totalTokens = agentPerformanceData.reduce(
-    (s, d) => s + d.tokensUsed,
-    0
-  );
+  const fetchData = useCallback(async () => {
+    try {
+      const [analyticsRes, agentsRes] = await Promise.all([
+        fetch('/api/analytics').then(r => r.ok ? r.json() : null),
+        fetch('/api/agents').then(r => r.ok ? r.json() : []),
+      ]);
+
+      if (analyticsRes && !analyticsRes.error) {
+        setData({
+          totalTokens: analyticsRes.summary?.totalTokens || 0,
+          totalCost: analyticsRes.summary?.totalCost || 0,
+          promptTokens: 0,
+          completionTokens: 0,
+          byModel: (analyticsRes.costByModel || []).map((m: Record<string, unknown>) => ({
+            model: m.model,
+            _sum: { tokens: m.tokens || 0, cost: m.cost || 0 },
+            _count: { id: m.requests || 0 },
+          })),
+          byAgent: (analyticsRes.agentPerformance || []).map((a: Record<string, unknown>) => ({
+            agentId: a.agentId,
+            _sum: { tokens: a.tokensUsed || 0, cost: a.cost || 0 },
+            _count: { id: a.executions || 0 },
+            _avg: { latencyMs: 0 },
+          })),
+        });
+        setUserCount(analyticsRes.summary?.activeUsers || 0);
+      }
+
+      // Flatten agent tree
+      const flat: Array<{ id: string; name: string }> = [];
+      const flatten = (list: Array<Record<string, unknown>>) => {
+        for (const a of list) {
+          flat.push({ id: a.id as string, name: a.name as string });
+          if (Array.isArray(a.children)) flatten(a.children as Array<Record<string, unknown>>);
+        }
+      };
+      flatten(agentsRes);
+      setAgents(flat);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-[20rem]">
+        <Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const totalTokens = data?.totalTokens || 0;
+  const totalCost = data?.totalCost || 0;
+  const byModel = data?.byModel || [];
+  const byAgent = data?.byAgent || [];
+
+  // Find most active agent
+  const topAgent = byAgent.length > 0
+    ? byAgent.reduce((a, b) => (a._count.id > b._count.id ? a : b))
+    : null;
+  const topAgentName = topAgent
+    ? agents.find(a => a.id === topAgent.agentId)?.name || topAgent.agentId
+    : 'Geen data';
 
   return (
     <div className="flex flex-col gap-[1.5rem] p-[1.5rem] md:p-[2rem]">
-      {/* ---------- Header + Date Range ---------- */}
-      <div className="flex flex-col gap-[1rem] sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[1.75rem] font-bold tracking-tight">
-            Usage Analytics
-          </h1>
-          <p className="text-[0.875rem] text-muted-foreground">
-            Monitor token consumption, costs, and agent performance.
-          </p>
-        </div>
-        <div className="flex items-center gap-[0.5rem]">
-          <Calendar className="h-[1rem] w-[1rem] text-muted-foreground" />
-          <Input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="w-[10rem]"
-          />
-          <span className="text-[0.875rem] text-muted-foreground">to</span>
-          <Input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="w-[10rem]"
-          />
-        </div>
+      {/* Header */}
+      <div>
+        <h1 className="text-[1.75rem] font-bold tracking-tight">Usage Analytics</h1>
+        <p className="text-[0.875rem] text-muted-foreground">
+          Monitor token consumption, costs, and agent performance.
+        </p>
       </div>
 
-      {/* ---------- Overview Cards ---------- */}
+      {/* Overview Cards */}
       <div className="grid gap-[1rem] sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">
-              Total Spend
-            </CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Total Spend</CardTitle>
             <DollarSign className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-[1.75rem] font-bold">
-              ${totalSpend.toFixed(2)}
-            </div>
-            <p className="text-[0.75rem] text-muted-foreground">
-              +12.3% from last period
-            </p>
+            <div className="text-[1.75rem] font-bold">${totalCost.toFixed(2)}</div>
+            <p className="text-[0.75rem] text-muted-foreground">Alle AI calls</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">
-              Total Tokens
-            </CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Total Tokens</CardTitle>
             <Coins className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-[1.75rem] font-bold">
-              {formatTokens(totalTokens)}
-            </div>
-            <p className="text-[0.75rem] text-muted-foreground">
-              Across all models and agents
-            </p>
+            <div className="text-[1.75rem] font-bold">{formatTokens(totalTokens)}</div>
+            <p className="text-[0.75rem] text-muted-foreground">Alle models en agents</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">
-              Active Users
-            </CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Active Users</CardTitle>
             <Users className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-[1.75rem] font-bold">8</div>
-            <p className="text-[0.75rem] text-muted-foreground">
-              3 new this week
-            </p>
+            <div className="text-[1.75rem] font-bold">{userCount}</div>
+            <p className="text-[0.75rem] text-muted-foreground">Met AI usage</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">
-              Most Active Agent
-            </CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Most Active Agent</CardTitle>
             <Bot className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-[1.75rem] font-bold">Support Bot</div>
+            <div className="text-[1.75rem] font-bold truncate">{topAgentName}</div>
             <p className="text-[0.75rem] text-muted-foreground">
-              512 executions this period
+              {topAgent ? `${topAgent._count.id} executions` : 'Nog geen data'}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* ---------- Charts Row ---------- */}
-      <div className="grid gap-[1rem] lg:grid-cols-3">
-        {/* Token Consumption Chart */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-[1.125rem]">
-              Token Consumption
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[20rem] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={tokenConsumptionData}>
-                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 12 }}
-                    tickFormatter={(v: string) => v.slice(5)}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 12 }}
-                    tickFormatter={(v: number) => formatTokens(v)}
-                  />
-                  <RechartsTooltip
-                    formatter={(value: number, name: string) => [
-                      formatTokens(value),
-                      name === 'input' ? 'Input Tokens' : 'Output Tokens',
-                    ]}
-                    labelFormatter={(label: string) => `Date: ${label}`}
-                  />
-                  <Legend />
-                  <Bar
-                    dataKey="input"
-                    name="Input Tokens"
-                    stackId="tokens"
-                    fill="#6366f1"
-                    radius={[0, 0, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="output"
-                    name="Output Tokens"
-                    stackId="tokens"
-                    fill="#a78bfa"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+      {/* Usage by Model */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[1.125rem]">Usage per Model</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {byModel.length === 0 ? (
+            <p className="text-[0.875rem] text-muted-foreground py-[2rem] text-center">
+              Nog geen usage data. Start een chat of voer een agent uit om data te genereren.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-[0.875rem]">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="pb-[0.75rem] font-medium">Model</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Calls</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Tokens</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {byModel.map((row) => (
+                    <tr key={row.model} className="border-b last:border-0 hover:bg-muted/50">
+                      <td className="py-[0.75rem] font-medium">{row.model}</td>
+                      <td className="py-[0.75rem] text-right tabular-nums">{row._count.id}</td>
+                      <td className="py-[0.75rem] text-right tabular-nums">{formatTokens(row._sum.tokens)}</td>
+                      <td className="py-[0.75rem] text-right tabular-nums">${row._sum.cost.toFixed(4)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </CardContent>
-        </Card>
+          )}
+        </CardContent>
+      </Card>
 
-        {/* Cost Breakdown Pie */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[1.125rem]">Cost by Model</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[20rem] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={costBreakdownData}
-                    dataKey="cost"
-                    nameKey="model"
-                    cx="50%"
-                    cy="45%"
-                    outerRadius={80}
-                    label={({ model, percent }: { model: string; percent: number }) =>
-                      `${model.split(' ')[0]} ${(percent * 100).toFixed(0)}%`
-                    }
-                  >
-                    {costBreakdownData.map((entry, index) => (
-                      <Cell
-                        key={entry.model}
-                        fill={PIE_COLORS[index % PIE_COLORS.length]}
-                      />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip
-                    formatter={(value: number) => [`$${value.toFixed(2)}`, 'Cost']}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            {/* Legend */}
-            <div className="mt-[0.5rem] flex flex-col gap-[0.375rem]">
-              {costBreakdownData.map((entry, i) => (
-                <div
-                  key={entry.model}
-                  className="flex items-center justify-between text-[0.8125rem]"
-                >
-                  <div className="flex items-center gap-[0.5rem]">
-                    <span
-                      className="inline-block h-[0.625rem] w-[0.625rem] rounded-full"
-                      style={{ backgroundColor: PIE_COLORS[i] }}
-                    />
-                    <span>{entry.model}</span>
-                  </div>
-                  <span className="font-medium">${entry.cost.toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ---------- Agent Performance Table ---------- */}
+      {/* Agent Performance */}
       <Card>
         <CardHeader>
           <CardTitle className="text-[1.125rem]">Agent Performance</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[0.875rem]">
-              <thead>
-                <tr className="border-b text-left text-muted-foreground">
-                  <th className="pb-[0.75rem] pr-[1rem] font-medium">
-                    Agent Name
-                  </th>
-                  <th className="pb-[0.75rem] pr-[1rem] font-medium text-right">
-                    Executions
-                  </th>
-                  <th className="pb-[0.75rem] pr-[1rem] font-medium text-right">
-                    Avg Response Time
-                  </th>
-                  <th className="pb-[0.75rem] pr-[1rem] font-medium text-right">
-                    Success Rate
-                  </th>
-                  <th className="pb-[0.75rem] font-medium text-right">
-                    Tokens Used
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {agentPerformanceData.map((agent) => (
-                  <tr
-                    key={agent.name}
-                    className="border-b last:border-0 hover:bg-muted/50 transition-colors"
-                  >
-                    <td className="py-[0.75rem] pr-[1rem] font-medium">
-                      {agent.name}
-                    </td>
-                    <td className="py-[0.75rem] pr-[1rem] text-right tabular-nums">
-                      {agent.executions.toLocaleString()}
-                    </td>
-                    <td className="py-[0.75rem] pr-[1rem] text-right tabular-nums">
-                      {agent.avgResponseTime}
-                    </td>
-                    <td className="py-[0.75rem] pr-[1rem] text-right">
-                      <Badge
-                        variant={getSuccessRateBadgeVariant(agent.successRate)}
-                      >
-                        {agent.successRate}%
-                      </Badge>
-                    </td>
-                    <td className="py-[0.75rem] text-right tabular-nums">
-                      {formatTokens(agent.tokensUsed)}
-                    </td>
+          {byAgent.length === 0 ? (
+            <p className="text-[0.875rem] text-muted-foreground py-[2rem] text-center">
+              Nog geen agent executions. Run een agent om performance data te zien.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-[0.875rem]">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="pb-[0.75rem] font-medium">Agent</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Executions</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Avg Latency</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Tokens</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Cost</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {byAgent.filter(a => a.agentId).map((row) => {
+                    const agentName = agents.find(a => a.id === row.agentId)?.name || row.agentId;
+                    return (
+                      <tr key={row.agentId} className="border-b last:border-0 hover:bg-muted/50">
+                        <td className="py-[0.75rem] font-medium">{agentName}</td>
+                        <td className="py-[0.75rem] text-right tabular-nums">{row._count.id}</td>
+                        <td className="py-[0.75rem] text-right tabular-nums">
+                          {row._avg.latencyMs ? `${(row._avg.latencyMs / 1000).toFixed(1)}s` : '—'}
+                        </td>
+                        <td className="py-[0.75rem] text-right tabular-nums">{formatTokens(row._sum.tokens)}</td>
+                        <td className="py-[0.75rem] text-right tabular-nums">${row._sum.cost.toFixed(4)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

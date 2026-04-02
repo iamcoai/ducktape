@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { processDocument } from '@/lib/knowledge-processor';
 
 export async function GET(req: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (session.user.role !== 'ADMIN' && !session.user.canAccessKnowledge) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 
@@ -24,7 +33,6 @@ export async function GET(req: NextRequest) {
     if (doc.type !== 'FILE') return NextResponse.json({ error: 'Requested item is a folder' }, { status: 400 });
 
     // Log VIEW action
-    const session = await auth();
     if (session?.user?.id) {
       await prisma.documentAuditLog.create({
         data: {
@@ -46,7 +54,13 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     const session = await auth();
-    const userId = session?.user?.id;
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (session.user.role !== 'ADMIN' && !session.user.canAccessKnowledge) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const userId = session.user.id;
 
     const body = await req.json();
     const { id, content, tags, name, source, sessionId } = body as {
@@ -95,6 +109,19 @@ export async function PUT(req: NextRequest) {
       const segments = existing.path.split('/');
       segments[segments.length - 1] = name;
       data.path = segments.join('/');
+    }
+
+    // Re-process metadata when content or name changes
+    if (content !== undefined || name !== undefined) {
+      const docName = (name as string) || existing.name;
+      const docContent = (content as string) ?? existing.content ?? '';
+      const docPath = (data.path as string) || existing.path;
+      const meta = processDocument(docName, docContent, docPath);
+      data.abstract = meta.abstract;
+      data.keywords = meta.keywords;
+      data.category = meta.category;
+      data.language = meta.language;
+      data.wordCount = meta.wordCount;
     }
 
     const updated = await prisma.knowledgeFile.update({

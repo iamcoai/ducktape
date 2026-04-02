@@ -1,0 +1,28 @@
+# Reference repos (383MB — not needed in Docker build)
+openclaw-reference/
+open-webui-reference/
+context-hub-reference/
+openviking-reference/
+cowork-reference/
+paperclip-reference/
+claude-code-source/
+
+# Local dev artifacts
+app/prisma/dev.db
+app/.next/
+app/node_modules/
+cocreatie-cli/node_modules/
+
+# Logs
+logs/
+
+# Git
+.git/
+
+# Docs (not needed at runtime)
+docs/
+instructie.md
+
+# Env files (injected at runtime)
+app/.env
+.env

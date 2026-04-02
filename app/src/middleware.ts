@@ -1,7 +1,7 @@
 import { auth } from './lib/auth';
 import { NextResponse } from 'next/server';
 
-const publicPaths = ['/login', '/setup', '/api/auth'];
+const publicPaths = ['/login', '/setup', '/api/auth', '/api/admin/crawl', '/api/admin/crawl/create-knowledge'];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
@@ -12,6 +12,11 @@ export default auth((req) => {
   const isLoggedIn = !!req.auth;
 
   if (!isLoggedIn) {
+    // API routes return 401 JSON (OpenClaw pattern: sendUnauthorized)
+    // Page routes redirect to login
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const loginUrl = new URL('/login', req.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);

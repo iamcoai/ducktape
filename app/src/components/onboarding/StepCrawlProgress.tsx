@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -43,6 +43,8 @@ export function StepCrawlProgress() {
   const store = useOnboardingStore();
   const abortRef = useRef<AbortController | null>(null);
   const crawlStarted = useRef(false);
+  const [statusText, setStatusText] = useState('Verbinding maken...');
+  const [eventsReceived, setEventsReceived] = useState(0);
 
   const {
     url, crawlPhase, discoveryProgress, scrapingProgress, analysisProgress,
@@ -53,22 +55,34 @@ export function StepCrawlProgress() {
   } = store;
 
   const handleEvent = useCallback((event: CrawlEvent) => {
+    setEventsReceived(prev => prev + 1);
     switch (event.type) {
       case 'phase':
-        if (event.phase === 'discovery') setDiscoveryProgress(event.progress, event.totalUrls);
-        else if (event.phase === 'analysis') setAnalysisProgress(event.progress, event.branding);
-        else if (event.phase === 'structuring') setStructuringProgress(event.progress);
+        if (event.phase === 'discovery') {
+          setDiscoveryProgress(event.progress, event.totalUrls);
+          setStatusText(`Discovery: ${event.totalUrls || 0} pagina's gevonden (${event.progress}%)`);
+        } else if (event.phase === 'analysis') {
+          setAnalysisProgress(event.progress, event.branding);
+          setStatusText(`Analyse: content categoriseren (${event.progress}%)`);
+        } else if (event.phase === 'structuring') {
+          setStructuringProgress(event.progress);
+          setStatusText(`Structurering: knowledge tree opbouwen (${event.progress}%)`);
+        }
         break;
       case 'page-start':
         addPageStart(event.url, event.index, event.total);
+        setStatusText(`Scraping ${event.index + 1}/${event.total}: ${event.url}`);
         break;
       case 'page-done':
         addPageDone(event.url, event.title, event.category, event.index, event.total);
+        setStatusText(`✓ ${event.title} [${event.category}] (${event.index + 1}/${event.total})`);
         break;
       case 'page-error':
         addPageError(event.url, event.error, event.index, event.total);
+        setStatusText(`✗ ${event.url} — ${event.error}`);
         break;
       case 'complete':
+        setStatusText(`Voltooid: ${event.pages.length} pagina's gevonden`);
         setCrawlComplete(event.pages, event.branding);
         break;
     }
@@ -84,6 +98,7 @@ export function StepCrawlProgress() {
 
     (async () => {
       try {
+        setStatusText(`Crawling ${url}...`);
         const res = await fetch('/api/admin/crawl', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -92,9 +107,13 @@ export function StepCrawlProgress() {
         });
 
         if (!res.ok || !res.body) {
+          const errorText = await res.text().catch(() => '');
+          console.error('[crawl] Failed:', res.status, res.statusText, errorText);
+          setStatusText(`Fout: ${res.status} ${res.statusText} — ${errorText.slice(0, 100)}`);
           setCrawlError();
           return;
         }
+        setStatusText('Verbonden — wachten op events...');
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -133,12 +152,14 @@ export function StepCrawlProgress() {
 
   const handleCancel = () => {
     abortRef.current?.abort();
-    // Advance to step 3 with whatever we have
     const s = useOnboardingStore.getState();
     if (s.pages.length > 0 && s.branding) {
+      // We have partial results — go to brand review
       setCrawlComplete(s.pages, s.branding);
     } else {
-      setCrawlError();
+      // No results — go back to URL input so user can try again or close
+      useOnboardingStore.getState().reset();
+      useOnboardingStore.getState().open();
     }
   };
 
@@ -181,6 +202,12 @@ export function StepCrawlProgress() {
           </span>
         </div>
         <Progress value={totalProgress} />
+      </div>
+
+      {/* Live status */}
+      <div className="rounded-[var(--radius)] border bg-muted/30 px-[0.75rem] py-[0.5rem]">
+        <p className="text-[0.8125rem] text-foreground truncate">{statusText}</p>
+        <p className="text-[0.6875rem] text-muted-foreground">{eventsReceived} events ontvangen</p>
       </div>
 
       {/* Phase breakdown */}
@@ -233,17 +260,54 @@ export function StepCrawlProgress() {
       )}
 
       {/* Error/failed count */}
-      {pagesFailed > 0 && (
+      {pagesFailed > 0 && !isError && (
         <p className="text-[0.75rem] text-destructive">
           {pagesFailed} pagina{pagesFailed !== 1 ? 's' : ''} mislukt
         </p>
       )}
 
-      {/* Cancel button */}
+      {/* Error state — clear recovery options */}
+      {isError && (
+        <div className="rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-[0.75rem] py-[0.625rem] space-y-[0.625rem]">
+          <p className="text-[0.8125rem] font-medium text-destructive">Crawl mislukt</p>
+          <p className="text-[0.75rem] text-muted-foreground">
+            {pagesScraped > 0
+              ? `${pagesScraped} pagina${pagesScraped !== 1 ? "'s" : ''} opgehaald vóór de fout. Je kunt doorgaan met deze resultaten of opnieuw proberen.`
+              : 'Er konden geen pagina\'s worden opgehaald. Controleer de URL en probeer opnieuw.'}
+          </p>
+          <div className="flex gap-[0.5rem] flex-wrap">
+            {pagesScraped > 0 && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleCancel}
+                className="gap-[0.375rem]"
+              >
+                <Check className="h-[0.875rem] w-[0.875rem]" />
+                Gebruik {pagesScraped} pagina{pagesScraped !== 1 ? "'s" : ''}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                abortRef.current?.abort();
+                useOnboardingStore.getState().reset();
+                useOnboardingStore.getState().open();
+              }}
+              className="gap-[0.375rem]"
+            >
+              Probeer opnieuw
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel button — visible during active crawl */}
       {!isDone && !isError && (
         <Button variant="outline" size="sm" onClick={handleCancel} className="self-center gap-[0.375rem]">
           <StopCircle className="h-[0.875rem] w-[0.875rem]" />
-          Stop &amp; ga door met huidige resultaten
+          Stop & ga door met huidige resultaten
         </Button>
       )}
     </div>

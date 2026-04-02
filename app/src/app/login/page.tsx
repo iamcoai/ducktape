@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Zap, Loader2 } from 'lucide-react';
@@ -22,6 +22,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // If no users exist yet, redirect to setup
+  useEffect(() => {
+    fetch('/api/auth/check-setup')
+      .then(r => r.json())
+      .then(data => {
+        if (data.needsSetup) router.replace('/setup');
+      })
+      .catch(() => {});
+  }, [router]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

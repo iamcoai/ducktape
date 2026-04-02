@@ -418,6 +418,9 @@ export default function AgentsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [streamOutput, setStreamOutput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [knowledgeFiles, setKnowledgeFiles] = useState<Array<{ id: string; name: string; category: string }>>([]);
+  const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<string[]>([]);
+  const [knowledgeMode, setKnowledgeMode] = useState<'auto' | 'manual'>('manual');
 
   /* Fetch agents */
   const fetchAgents = useCallback(async () => {
@@ -436,6 +439,21 @@ export default function AgentsPage() {
 
   useEffect(() => {
     fetchAgents();
+    // Fetch knowledge files for the selector
+    fetch('/api/knowledge/files')
+      .then(r => r.json())
+      .then((tree: Array<Record<string, unknown>>) => {
+        const flat: Array<{ id: string; name: string; category: string }> = [];
+        const flatten = (nodes: Array<Record<string, unknown>>) => {
+          for (const n of nodes) {
+            if (n.type === 'FILE') flat.push({ id: n.id as string, name: n.name as string, category: (n.category as string) || 'other' });
+            if (Array.isArray(n.children)) flatten(n.children as Array<Record<string, unknown>>);
+          }
+        };
+        flatten(tree);
+        setKnowledgeFiles(flat);
+      })
+      .catch(() => {});
   }, [fetchAgents]);
 
   const selectedAgent = allAgents.find((a) => a.id === selectedAgentId) ?? null;
@@ -444,6 +462,8 @@ export default function AgentsPage() {
   const openCreateDialog = () => {
     setEditingAgent(null);
     setForm(DEFAULT_FORM);
+    setKnowledgeMode('manual');
+    setSelectedKnowledgeIds([]);
     setDialogOpen(true);
   };
 
@@ -458,6 +478,12 @@ export default function AgentsPage() {
       temperature: agent.temperature,
       maxTokens: agent.maxTokens,
     });
+    // Load existing knowledge config from tools JSON
+    const toolsMeta = (agent as unknown as { tools?: string }).tools
+      ? JSON.parse((agent as unknown as { tools?: string }).tools!)
+      : {};
+    setKnowledgeMode(toolsMeta.knowledgeMode || 'manual');
+    setSelectedKnowledgeIds(toolsMeta.knowledgeIds || []);
     setDialogOpen(true);
   };
 
@@ -466,6 +492,10 @@ export default function AgentsPage() {
     setSubmitting(true);
 
     try {
+      const toolsJson = JSON.stringify({
+        knowledgeIds: knowledgeMode === 'manual' ? selectedKnowledgeIds : [],
+        knowledgeMode,
+      });
       const payload = {
         name: form.name.trim(),
         description: form.description.trim() || null,
@@ -474,6 +504,7 @@ export default function AgentsPage() {
         parentId: form.parentId || null,
         temperature: form.temperature,
         maxTokens: form.maxTokens,
+        tools: toolsJson,
       };
 
       if (editingAgent) {
@@ -756,6 +787,56 @@ export default function AgentsPage() {
                   }))
                 }
               />
+            </div>
+
+            {/* Knowledge Base */}
+            <div className="space-y-[0.375rem]">
+              <label className="text-[0.875rem] font-medium">Knowledge Base</label>
+              <Select
+                value={knowledgeMode}
+                onValueChange={(v) => setKnowledgeMode(v as 'auto' | 'manual')}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Alle documenten (auto)</SelectItem>
+                  <SelectItem value="manual">Selecteer documenten</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {knowledgeMode === 'manual' && (
+                <div className="max-h-[10rem] overflow-y-auto rounded-[var(--radius)] border p-[0.5rem] flex flex-col gap-[0.25rem]">
+                  {knowledgeFiles.length === 0 && (
+                    <p className="text-[0.75rem] text-muted-foreground">
+                      Geen documenten in Knowledge Base
+                    </p>
+                  )}
+                  {knowledgeFiles.map((file) => (
+                    <label
+                      key={file.id}
+                      className="flex items-center gap-[0.5rem] text-[0.8125rem] cursor-pointer hover:bg-accent rounded px-[0.25rem] py-[0.125rem]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedKnowledgeIds.includes(file.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedKnowledgeIds([...selectedKnowledgeIds, file.id]);
+                          } else {
+                            setSelectedKnowledgeIds(selectedKnowledgeIds.filter(kid => kid !== file.id));
+                          }
+                        }}
+                        className="rounded"
+                      />
+                      <span className="flex-1 truncate">{file.name}</span>
+                      <Badge variant="outline" className="text-[0.625rem] shrink-0">
+                        {file.category}
+                      </Badge>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

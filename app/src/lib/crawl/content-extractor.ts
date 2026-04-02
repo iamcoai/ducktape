@@ -21,10 +21,26 @@ export function extractContent(html: string, baseUrl: string): { title: string; 
   const $ = cheerio.load(html);
 
   // Extract metadata first
+  const ogSiteName = $('meta[property="og:site_name"]').attr('content')?.trim() || '';
+  const ogTitle = $('meta[property="og:title"]').attr('content')?.trim() || '';
+  const htmlTitle = $('title').text().trim();
+  const h1Text = $('h1').first().text().trim();
+
+  // Strip site name suffix from title strings (e.g. "Page Title | SiteName" → "Page Title")
+  const stripSiteName = (t: string): string => {
+    if (!ogSiteName || !t) return t;
+    return t.replace(
+      new RegExp(`\\s*[-|–—]\\s*${ogSiteName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'),
+      ''
+    ).trim();
+  };
+
+  // Priority: h1 (most specific) → og:title → <title> → og:site_name fallback
   const title =
-    $('meta[property="og:site_name"]').attr('content')?.trim() ||
-    $('meta[property="og:title"]').attr('content')?.trim() ||
-    $('title').text().trim() ||
+    h1Text ||
+    stripSiteName(ogTitle) ||
+    stripSiteName(htmlTitle) ||
+    ogSiteName ||
     '';
 
   const description =

@@ -53,9 +53,10 @@ import {
 /*  Sub-tab types                                                      */
 /* ------------------------------------------------------------------ */
 
-type SubTab = 'connection' | 'models' | 'routing' | 'usage' | 'guardrails' | 'user-access';
+type SubTab = 'direct-providers' | 'connection' | 'models' | 'routing' | 'usage' | 'guardrails' | 'user-access';
 
 const subTabs: { key: SubTab; label: string; icon: typeof Wifi }[] = [
+  { key: 'direct-providers', label: 'Direct Providers', icon: Shield },
   { key: 'connection', label: 'Connection', icon: Wifi },
   { key: 'models', label: 'Models', icon: Settings2 },
   { key: 'routing', label: 'Routing', icon: Zap },
@@ -95,12 +96,175 @@ export function AIProviderTab() {
       </div>
 
       {/* Sub-tab content */}
+      {activeSubTab === 'direct-providers' && <DirectProvidersSection />}
       {activeSubTab === 'connection' && <ConnectionSection />}
       {activeSubTab === 'models' && <ModelsSection />}
       {activeSubTab === 'routing' && <RoutingSection />}
       {activeSubTab === 'usage' && <UsageSection />}
       {activeSubTab === 'guardrails' && <GuardrailsSection />}
       {activeSubTab === 'user-access' && <UserAccessSection />}
+    </div>
+  );
+}
+
+/* ================================================================== */
+/*  Direct Providers Section                                           */
+/* ================================================================== */
+
+interface ProviderConnectionData {
+  id: string;
+  provider: string;
+  email: string | null;
+  isActive: boolean;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const PROVIDER_LABELS: Record<string, string> = {
+  openai: 'OpenAI (ChatGPT)',
+  anthropic: 'Anthropic (Claude)',
+  google: 'Google (Gemini)',
+};
+
+function DirectProvidersSection() {
+  const [connections, setConnections] = useState<ProviderConnectionData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  const loadConnections = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/provider/connections');
+      if (res.ok) {
+        setConnections(await res.json());
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadConnections();
+  }, [loadConnections]);
+
+  const handleDisconnect = async (id: string) => {
+    setActionLoading(id);
+    try {
+      await fetch(`/api/auth/provider/connections/${id}`, { method: 'DELETE' });
+      await loadConnections();
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRefresh = async (id: string) => {
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/auth/provider/connections/${id}/refresh`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error || 'Refresh failed');
+      }
+      await loadConnections();
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // connectedProviderIds and connectionsByProvider available for future health display
+  void connections.map((c) => c.provider);
+
+  return (
+    <div className="flex flex-col gap-[1rem]">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[1rem]">Direct Provider Connections</CardTitle>
+          <CardDescription>
+            OAuth verbindingen voor directe API calls. Admin AI calls gaan via
+            deze verbindingen in plaats van OpenRouter.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-[0.75rem]">
+          {loading && (
+            <div className="flex items-center gap-[0.5rem] text-muted-foreground">
+              <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
+              Loading...
+            </div>
+          )}
+
+          {!loading && connections.length === 0 && (
+            <p className="text-[0.875rem] text-muted-foreground">
+              Geen providers verbonden. Verbind een provider om directe API
+              calls te maken.
+            </p>
+          )}
+
+          {connections.map((conn) => (
+            <div
+              key={conn.id}
+              className="flex items-center gap-[0.75rem] rounded-[var(--radius)] border p-[0.875rem]"
+            >
+              <div
+                className={`h-[0.625rem] w-[0.625rem] rounded-full ${
+                  conn.isActive ? 'bg-green-500' : 'bg-red-500'
+                }`}
+              />
+              <div className="flex-1">
+                <p className="font-medium text-[0.875rem]">
+                  {PROVIDER_LABELS[conn.provider] || conn.provider}
+                </p>
+                {conn.email && (
+                  <p className="text-[0.75rem] text-muted-foreground">
+                    {conn.email}
+                  </p>
+                )}
+                {!conn.isActive && (
+                  <p className="text-[0.75rem] text-red-500">
+                    Verbinding verlopen — vernieuw of verbind opnieuw
+                  </p>
+                )}
+              </div>
+              <div className="flex gap-[0.5rem]">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleRefresh(conn.id)}
+                  disabled={actionLoading === conn.id}
+                >
+                  {actionLoading === conn.id ? (
+                    <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-[0.875rem] w-[0.875rem]" />
+                  )}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleDisconnect(conn.id)}
+                  disabled={actionLoading === conn.id}
+                  className="text-red-500 hover:text-red-600"
+                >
+                  <X className="h-[0.875rem] w-[0.875rem]" />
+                </Button>
+              </div>
+            </div>
+          ))}
+
+          {!loading && (
+            <div className="flex flex-wrap gap-[0.5rem] mt-[0.5rem]">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.location.href = '/setup?step=provider'}
+              >
+                + Provider toevoegen (40+ beschikbaar)
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

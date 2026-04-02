@@ -1,5 +1,25 @@
 # PRD-010: Project Management & Kanban Upgrade — SOLARIF AI Native Workspace
 
+## Status: Not Started
+
+## Pre-requisite: PRD-011 (Cross-Feature Integration) Laag 1-4 moet EERST gebouwd zijn
+
+Dit PRD bouwt voort op de fundamenten uit PRD-011:
+- **Laag 1** (Access Control) — permissions per project/board/taak
+- **Laag 2** (Knowledge → Agents) — agents die bedrijfskennis kunnen raadplegen
+- **Laag 3** (Chat → Agent Dispatch) — agents die vanuit chat taken uitvoeren
+- **Laag 4** (Task Queue) — `AgentTask` model en `task-tracker.ts` library
+
+## Broncode Referenties
+
+| Repo | Pad | Wat we gebruiken |
+|------|-----|-----------------|
+| OpenClaw | `openclaw-reference/src/tasks/` | `TaskRecord` type (task-registry.types.ts:52-75), status lifecycle, task executor |
+| OpenViking | `openviking-reference/openviking/service/task_tracker.py` | TaskStatus enum, create/start/complete/fail pattern |
+| OpenViking | `openviking-reference/openviking/storage/queuefs/semantic_dag.py` | DAG-based task execution, DagStats, concurrency control |
+| Open-WebUI | `open-webui-reference/backend/open_webui/models/access_grants.py` | AccessGrant model voor project/board permissions |
+| Open-WebUI | `open-webui-reference/backend/open_webui/tools/builtin.py` | `query_knowledge_files()` (regels 1989-2167) voor agent-taak knowledge injectie |
+
 ## 1. Overview
 
 Upgrade het huidige basis Kanban-systeem (1 board, 5 kolommen, simpele taakkaarten) naar een volwaardig projectmanagement platform geinspireerd op Asana, Linear en Notion. Het systeem ondersteunt afdelings-gebaseerde organisatie, volledige taak-hierarchie, comments, notificaties, meerdere views, en AI-agent taak integratie met live progress tracking.
@@ -530,70 +550,130 @@ NOTIFICATION_NEW: 'notification:new'           // { userId, notification }
 
 ## 11. Implementatiefasen
 
-### Fase 1: Foundation — Schema + Afdelingen + Projecten
-1. Update `schema.prisma`: Department, Project, ProjectMember + KanbanBoard.projectId
-2. `npx prisma db push`
-3. Update `seed.ts`: 12 afdelingen + sample projecten
-4. API routes: departments, projects, members
-5. `/projects` overzichtspagina
-6. Sidebar: collapsible department/project tree
-7. CreateProjectDialog
+> **Vereiste:** PRD-011 Laag 1-4 moet EERST afgerond zijn. Dit levert: AccessGrant model, knowledge-query.ts, agent-dispatch.ts, AgentTask model, task-tracker.ts.
 
-**Deliverable**: Afdelingen en projecten navigeerbaar in sidebar, project CRUD werkend.
+### Fase 1: Foundation — Schema + Afdelingen + Projecten
+
+**Code referenties:**
+- OpenClaw `task-registry.types.ts:52-75` — TaskRecord patroon voor status lifecycle
+- Open-WebUI `access_grants.py:21-41` — AccessGrant patroon (al gebouwd in PRD-011 Laag 1)
+
+**Taken:**
+- [ ] Update `schema.prisma`: Department, Project, ProjectMember + KanbanBoard.projectId
+- [ ] `npx prisma db push && npx prisma generate`
+- [ ] Update `seed.ts`: 12 afdelingen + sample projecten
+- [ ] AccessGrants aanmaken voor elk nieuw project (via PRD-011 `setAccessGrants()`)
+- [ ] API routes: `/api/departments` (GET, POST, PATCH)
+- [ ] API routes: `/api/projects` (GET, POST, GET/[id], PATCH/[id], DELETE/[id])
+- [ ] API routes: `/api/projects/[id]/members` (GET, POST, DELETE/[userId])
+- [ ] `/projects` overzichtspagina met department grid
+- [ ] Sidebar: collapsible department/project tree (ShadCN Collapsible)
+- [ ] CreateProjectDialog met afdeling selectie, naam, prefix, leden
+- [ ] Permissions: project CRUD alleen voor project owner/admin
+- [ ] TypeScript build check
+- [ ] Commit
+
+**Deliverable**: Afdelingen en projecten navigeerbaar in sidebar, project CRUD werkend met access control.
 
 ### Fase 2: Enhanced Task Systeem
-1. Schema: nieuwe KanbanTask velden + ChecklistItem
-2. Task nummering (MKT-42) in POST route
-3. Subtaak support (parentTaskId self-relation)
-4. Task detail panel (ShadCN Sheet)
-5. Enhanced task cards
-6. Checklist CRUD
-7. Refactor `kanban/page.tsx` → `projects/[projectId]/board/page.tsx`
+
+**Code referenties:**
+- OpenClaw `task-executor.ts:21-102` — `createQueuedTaskRun()` patroon voor taak aanmaak met auto-nummering
+- OpenViking `task_tracker.py` — TaskStatus enum (PENDING/RUNNING/COMPLETED/FAILED) + create/start/complete/fail methods
+
+**Taken:**
+- [ ] Schema: nieuwe KanbanTask velden (taskNumber, startDate, estimatedHours, parentTaskId, dependencies)
+- [ ] Schema: ChecklistItem model
+- [ ] Task nummering: `{project.prefix}-{project.taskCounter++}` in POST route (Prisma atomic increment)
+- [ ] Subtaak support: parentTaskId self-relation + `subtasks` query
+- [ ] Task detail panel: ShadCN Sheet met tabs (Details | Comments | Activity | Checklist)
+- [ ] Enhanced task cards: task nummer, subtask count, checklist progress, agent badge
+- [ ] Checklist CRUD routes: `/api/kanban/tasks/[id]/checklist` (GET, POST, PATCH/[itemId], DELETE/[itemId])
+- [ ] Refactor `kanban/page.tsx` → `projects/[projectId]/board/page.tsx`
+- [ ] `/kanban` redirect naar `/projects`
+- [ ] TypeScript build check
+- [ ] Commit
 
 **Deliverable**: Taken met nummering, subtaken, checklists. Task detail slide-over.
 
-### Fase 3: Comments + Activity + Notificaties
-1. Schema: TaskComment, TaskActivity, Notification
-2. Comment routes + @mention parsing
-3. Activity logging in task PATCH route
-4. Notification routes + `createNotification()` utility
-5. Notification bell in header
-6. Notification dropdown
+### Fase 3: Comments + Activity
 
-**Deliverable**: Comments op taken, activiteitenlog, werkend notificatiesysteem.
+**Code referenties:**
+- OpenViking `message/part.py` — TextPart + ContextPart + ToolPart message systeem
+- OpenClaw `task-executor.ts:85-122` — completeTaskRunByRunId/failTaskRunByRunId voor activity logging
+
+**Taken:**
+- [ ] Schema: TaskComment model (content, taskId, authorId, agentId)
+- [ ] Schema: TaskActivity model (action, field, oldValue, newValue, metadata)
+- [ ] Comment routes: `/api/kanban/tasks/[id]/comments` (GET, POST, PATCH/[commentId], DELETE/[commentId])
+- [ ] Activity logging: automatisch bij task PATCH (status changed, priority changed, assigned, moved)
+- [ ] Activity route: `/api/kanban/tasks/[id]/activity` (GET, paginated)
+- [ ] @mention parsing in comments: detecteer `@username`, maak notificatie (via PRD-011 Laag 7)
+- [ ] UI: comment thread in task detail panel
+- [ ] UI: activity feed timeline in task detail panel
+- [ ] TypeScript build check
+- [ ] Commit
+
+**Deliverable**: Comments op taken, volledige activiteitenlog.
+
+> **Notificaties** zijn al gebouwd in PRD-011 Laag 7. Triggers voor kanban events toevoegen aan bestaande `createNotification()` calls.
 
 ### Fase 4: Meerdere Views
-1. View switcher component
-2. Project layout met breadcrumb + view tabs
-3. List view (ShadCN Table)
-4. Timeline view (custom Gantt)
-5. Calendar view (maand grid)
-6. API routes voor timeline/calendar data
+
+**Taken:**
+- [ ] View switcher component (Board | List | Timeline | Calendar tabs)
+- [ ] Project layout met breadcrumb + view tabs: `/projects/[projectId]/board|list|timeline|calendar`
+- [ ] List view: ShadCN Table (task#, titel, status, assignee, priority, due date), sorteerbaar
+- [ ] Timeline view: horizontale bars per taak (startDate → dueDate), kleur per priority
+- [ ] Calendar view: maand grid met taken op due date
+- [ ] API routes: `/api/projects/[id]/timeline` (GET, taken met start/end dates)
+- [ ] API routes: `/api/projects/[id]/calendar` (GET, taken per due date, maand filter)
+- [ ] TypeScript build check
+- [ ] Commit
 
 **Deliverable**: 4 views (Board, List, Timeline, Calendar) per project.
 
 ### Fase 5: Agent Taak Integratie
-1. Schema: AgentTaskExecution
-2. Agent execution routes
-3. Execution logica via orchestrator.ts
-4. Agent execution panel in task detail
-5. Socket.IO events uitbreiden
-6. Auto-comments en auto-activities bij agent acties
-7. Notificaties bij completion/failure
+
+**Code referenties:**
+- OpenClaw `subagent-spawn.ts:70-124` — `SpawnSubagentParams` type voor agent delegatie
+- OpenClaw `task-executor.ts:21-102` — Task creation met delivery context
+- OpenViking `semantic_dag.py` — DAG executor met concurrency control + progress tracking
+- Open-WebUI `tools/builtin.py:1989-2167` — `query_knowledge_files()` voor knowledge injectie
+
+**Taken:**
+- [ ] Koppel `AgentTask` (PRD-011) aan `KanbanTask` via `kanbanTaskId`
+- [ ] "Run Agent" knop op task detail panel → start agent met taak beschrijving als prompt
+- [ ] Agent krijgt knowledge context via `queryKnowledgeForAgent()` (PRD-011 Laag 2)
+- [ ] Agent output als TaskComment + TaskActivity gelogd
+- [ ] Status flow: QUEUED → RUNNING (progress 0-100%) → AWAITING_APPROVAL → COMPLETED/FAILED
+- [ ] Approve/Reject knoppen in task detail panel
+- [ ] Bij approve: kanban taak verplaatst naar volgende kolom
+- [ ] Bij reject: optioneel opnieuw uitvoeren met feedback
+- [ ] Notificatie bij completion/failure (via PRD-011 Laag 7)
+- [ ] Agent execution panel in task detail: progress bar, status badge, output preview
+- [ ] TypeScript build check
+- [ ] Commit
 
 **Deliverable**: End-to-end agent taak executie met live progress en goedkeuringsflow.
 
 ### Fase 6: Progress Tracking + Polish
-1. Project progress API route
-2. Progress rings op project cards
-3. Department-level voortgangsbalken
-4. Subtask/checklist completion indicatoren
-5. Responsive audit (rem only, mobile support)
-6. Loading states, error boundaries
-7. Seed data uitbreiden
-8. CLAUDE.md updaten
+
+**Taken:**
+- [ ] Project progress API: `/api/projects/[id]/progress` (completed/total taken percentage)
+- [ ] Progress rings op project cards (ShadCN Progress)
+- [ ] Department-level voortgangsbalken (aggregatie over projecten)
+- [ ] Subtask/checklist completion indicatoren op task cards
+- [ ] Responsive audit: rem only, mobile support, bottom tab nav
+- [ ] Loading states + error boundaries per component
+- [ ] Seed data uitbreiden: sample projecten met taken, comments, checklists
+- [ ] CLAUDE.md updaten met alle nieuwe routes, models, componenten
+- [ ] Full build test: `npm run build`
+- [ ] Commit
 
 **Deliverable**: Visuele voortgangstracking, productie-klare polish.
+
+<!-- Oude fasen 5-6 vervangen door bovenstaande versies met code referenties -->
 
 ---
 
