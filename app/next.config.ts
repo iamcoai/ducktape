@@ -42,6 +42,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  compress: false, // Disable compression — it buffers SSE streams
   serverExternalPackages: ['socket.io', 'cheerio', 'bcryptjs', 'playwright'],
   images: {
     remotePatterns: [

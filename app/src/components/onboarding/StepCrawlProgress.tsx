@@ -92,61 +92,62 @@ export function StepCrawlProgress() {
     if (crawlStarted.current) return;
     crawlStarted.current = true;
 
-    const controller = new AbortController();
-    abortRef.current = controller;
     startCrawl();
+    setStatusText(`Crawling ${url}...`);
 
-    (async () => {
-      try {
-        setStatusText(`Crawling ${url}...`);
-        const res = await fetch('/api/admin/crawl', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url }),
-          signal: controller.signal,
-        });
+    // Use XMLHttpRequest instead of fetch — XHR streams properly in Next.js dev mode
+    // fetch() + ReadableStream gets buffered by the Next.js dev proxy
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/crawl', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
 
-        if (!res.ok || !res.body) {
-          const errorText = await res.text().catch(() => '');
-          console.error('[crawl] Failed:', res.status, res.statusText, errorText);
-          setStatusText(`Fout: ${res.status} ${res.statusText} — ${errorText.slice(0, 100)}`);
-          setCrawlError();
-          return;
-        }
-        setStatusText('Verbonden — wachten op events...');
+    let lastIndex = 0;
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
+    xhr.onprogress = () => {
+      const text = xhr.responseText.substring(lastIndex);
+      lastIndex = xhr.responseText.length;
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const event = JSON.parse(line.slice(6)) as CrawlEvent;
-                handleEvent(event);
-              } catch {
-                // Skip malformed lines
-              }
-            }
+      const lines = text.split('\n');
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const event = JSON.parse(line.slice(6)) as CrawlEvent;
+            handleEvent(event);
+          } catch {
+            // Skip malformed lines
           }
         }
-      } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
-          setCrawlError();
+      }
+    };
+
+    xhr.onload = () => {
+      // Process any remaining data
+      const text = xhr.responseText.substring(lastIndex);
+      const lines = text.split('\n');
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const event = JSON.parse(line.slice(6)) as CrawlEvent;
+            handleEvent(event);
+          } catch {
+            // Skip
+          }
         }
       }
-    })();
+    };
+
+    xhr.onerror = () => {
+      console.error('[crawl] XHR error');
+      setCrawlError();
+    };
+
+    xhr.send(JSON.stringify({ url }));
+
+    // Store abort ref
+    abortRef.current = { abort: () => xhr.abort() } as AbortController;
 
     return () => {
-      controller.abort();
+      xhr.abort();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -77,58 +77,73 @@ Wanneer je code wijzigt die gedocumenteerd is in een skill, dan MOET je daarna o
 ## Project Overview
 SOLARIF is an AI Native Workspace template combining the best from OpenClaw (gateway/orchestration), Open-WebUI (chat/RAG/session management), Context-Hub (knowledge management), and OpenViking (agent context DB). White-label Docker container customizable per client via automated website scraping. Powered by Admin CLI (forked Claude Code v2.1.87) as the AI admin daemon.
 
-## Current Status (updated 2 april 2026)
-- **Build**: TypeScript 0 errors, QA passed, server draait
+## Current Status (updated 2 april 2026, 18:30)
+- **Build**: TypeScript 0 errors, server draait op :3000
 - **Database**: SQLite (local dev), PostgreSQL (production/Docker) — 47 Prisma models
-- **PRDs**: 16 documenten in `docs/prd/`, alle critical items done
-- **Paperclip Agent Team**: 8 agents (CTO + 7 engineers) via Paperclip op localhost:3100
-- **82 issues afgerond** in 2 sprints (75 done, 6 cancelled, 1 epic in_progress)
-- **322 bestanden gewijzigd, 96K regels code, 268 nieuwe bestanden**
+- **PRDs**: 17 documenten in `docs/prd/` (incl. PRD-16 Claw-Code, PRD-17 Smart Onboarding)
+- **Paperclip Agent Team**: 9 agents (CTO + PO + 7 engineers) via Paperclip op localhost:3100
+- **Heartbeats: UITGESCHAKELD** — agents worden alleen handmatig getriggerd (rate limit preventie)
+- **95 issues totaal** (88 done, 6 cancelled, 1 in_progress)
+- **360 bestanden gewijzigd, 109K regels code**
+- **Productnaam**: mijnaibedrijf.nl (intern: SOLARIF)
 
-### Sprint 1 — Platform (71 issues)
+### Sprint 1 — Platform + Paperclip (71 issues, ~3 uur)
 - Dual Chat: AI Chat (Vercel AI SDK + 40+ providers) + Admin Chat (Socket.IO daemon + pi-ai + tools)
-- Chat UX compleet: folders, tags, rename, delete, archive, pin, search, message editing, markdown rendering, code highlighting
-- Model selector in chat met search + provider badges
-- @Document mention met knowledge injection (BM25 search)
-- Chat → Agent dispatch via [DELEGATE:agent-id] orchestrator pattern
-- Support Chat: floating '?' help button + AI beantwoordt vragen over SOLARIF platform
-- Paperclip orchestratie: heartbeat scheduling, goals (CEO→team→agent→task), approval gates, budgets, routines
+- Chat UX compleet: folders, tags, rename, delete, archive, pin, search, message editing, markdown rendering
+- Model selector, @Document mention, Support Chat met '?' help button
+- Paperclip orchestratie: heartbeat, goals (Bedrijf→Afdeling→Team→Taak), approval gates, budgets, routines
 - Projects & Kanban: 4 views (Board DnD, List, Timeline Gantt, Calendar), task numbering (MKT-1, HR-1)
 - Task detail panel: comments, checklist, activity log, agent execution + approve/reject
-- Knowledge Base: smart tagging (abstract, keywords, category), BM25 search, version history, audit trail
-- Notifications: bell badge, auto-triggers bij agent completion, mark-all-read
-- Dashboard: live data, agent status, recent tasks, quick actions
-- Mobile responsive nav
-- Admin panel: users CRUD, branding, AI providers (7 tabs), audit trail, permissions
-- Security: CSP headers, Zod validation, rate limiting, CORS
-- OAuth Provider Auth: OpenAI via pi-ai, Google, Anthropic, 40+ providers
-- Multi-credential fallback met cooldown + exponential backoff
+- Knowledge Base: BM25 search, smart tagging, version history, audit trail
+- Notifications, Dashboard (live data), Mobile responsive nav
+- Admin panel: users CRUD, branding, AI providers, permissions
+- Security: CSP headers, Zod validation, rate limiting
+- 40+ provider routing met multi-credential fallback
 - Website scraping: Playwright deep crawl → auto knowledge base
 
-### Sprint 2 — Claw-Code integratie (11 issues)
+### Sprint 2 — Claw-Code integratie (11 issues, ~2 uur)
 - Command Registry: 141 slash commands (/status, /agents, /cost, /plan, /mcp, /plugin, etc.)
 - Tool Registry: 184 tools (agents, memory, subagents, verification, exploration)
 - Hook Pipeline: PreToolUse/PostToolUse (cost tracking, permissions, audit)
-- Session Compaction: token budget + auto-summarize lange gesprekken
+- Session Compaction: token budget + auto-summarize (van claw-code-main/rust/crates/runtime/src/compact.rs)
 - Agent Memory: persistent across heartbeats
 - MCP Protocol: stdio/remote transport, auto tool discovery
 - Plugin Ecosystem: manifest, registry, lifecycle, marketplace
 - Permission Policies: centraal per-tool allow/deny/ask
 - Admin Chat + Paperclip agents delen dezelfde Tool Registry
 
+### Sprint 3 — Smart Onboarding (13 issues, ~1 uur)
+- Website URL → AI analyseert bedrijf → 25 branche templates → compleet AI werkruimte
+- BusinessProfile analyzer: branche detectie, diensten, doelgroep, tone of voice, kernwaarden
+- BranchTemplate model: 25 branche categorieën met docs, agents, projecten, afdelingen per branche
+- 3 template lagen: universeel (8 docs) + branche-specifiek (3-5) + AI-gegenereerd (dynamisch)
+- 4 universele agents + 2-3 branche-specifieke uit pool van ~30 specialisten
+- StepAnalysis, StepBusinessProfile, StepGenerating UI componenten
+- StepManualInput: handmatig formulier voor bedrijven zonder website (PO suggestie)
+- StepFirstAction: guided eerste actie na onboarding (PO suggestie)
+- Product Owner agent: bewaakt MKB perspectief, reviewde design vanuit 3 persona's
+- Volledige B1 Nederlandse UI
+
+### Nachtwatch Monitoring
+- 20+ geautomatiseerde check-ins in docs/nachtwatch/
+- 7 handmatige interventies (build fixes, stuck agents, rate limit, QA unblock)
+- Agents gepauseerd na rate limiting (429) — heartbeats uitgeschakeld
+- Nachtwatch cron nu ook gestopt (niet nodig als agents niet draaien)
+
+### Known Issues (actief)
+- **SSE Crawl streaming werkt niet in browser** — Next.js 15 dev proxy buffert fetch() ReadableStream en XHR onprogress. API werkt wel via curl/node. Bezig met fix: polling-based aanpak (POST start crawl → GET poll events)
+- **Rate limiting** — 9 agents op dezelfde Claude Max subscription veroorzaakt 429 errors. Heartbeats uitgeschakeld als mitigatie.
+- **Claw-Code rate limit retry**: claw-code-main/rust/crates/api/src/providers/claw_provider.rs heeft exponential backoff (200ms initial, 2s max, 2 retries). Dit pattern moet in onze provider-routing.ts.
+
 ### Geinstalleerde Skills (12)
 - SOLARIF: development-workflow, chat-architecture, self-testing
 - gstack (Garry Tan, YC CEO): browse, qa, review, investigate, health, ship, careful, retro
 - WORKFLOW: Build → gstack-review → gstack-qa → gstack-health → gstack-ship
-- **Knowledge Base**: Smart document tagging (abstract, keywords, category) — SQLite-first, geen vector DB
-- **Knowledge → Agents**: Agents lezen bedrijfsdocumenten via field-weighted SQL search
-- **Chat → Agent Dispatch**: Orchestrator delegeert taken aan specialist agents via [DELEGATE:id]
-- **Task Queue**: AgentTask model met status lifecycle (QUEUED→RUNNING→SUCCEEDED/FAILED)
-- **Projects & Kanban**: 12 afdelingen, projecten met task nummering, 4 views (Board/List/Timeline/Calendar)
-- **Notificaties**: Bell met unread count, auto-triggers bij agent task complete/fail
-- **Dashboard**: Live data (geen mock) — agents, tasks, chats, token usage, auto-refresh 30s
-- **Website Scraping**: Playwright-powered deep crawl met live progress, smart categorisatie, auto knowledge base
-- **Admin CLI**: Claude Code v2.1.87 engine met alle 40+ tools, context compaction, subagents, KAIROS dreaming
+
+### Architecture Docs
+- `docs/architecture/SOLARIF-ORGANOGRAM.md` — Technisch organogram (7 repos, 5 lagen)
+- `docs/architecture/MIJNAIBEDRIJF-ORGANOGRAM.md` — Product organogram voor MKB (6 user flows)
+- `docs/superpowers/specs/2026-04-02-smart-onboarding-design.md` — Smart Onboarding spec
 
 ## Tech Stack
 | Layer | Technology |
@@ -405,10 +420,60 @@ pm2 reload solarif-web          # Zero-downtime restart
 - [ ] Sign out + opnieuw inloggen
 
 ## Known Issues
-- Website crawl timeout na 5 minuten (grote sites worden afgekapt)
-- Crawl wizard: als crawl faalt zonder resultaten, moet je modal handmatig sluiten
-- "Overige Paginas" categorie is te groot — URL patronen moeten verfijnd worden
-- Sommige documenten in knowledge base heten nog "Solarif" ipv de echte page title
-- Admin Chat daemon (port 18800) werkend — verbonden met frontend via Socket.IO
-- Socket.IO WebSocket server nog niet live (events defined but not broadcasting)
+- **BLOCKER: SSE crawl streaming werkt niet in browser** — Next.js 15 dev proxy buffert zowel fetch() ReadableStream als XHR onprogress. API werkt via curl/node maar niet in de browser. Huidige fix: migratie naar polling (POST start → GET poll). In progress.
+- **Rate limiting (429)** — 9 Paperclip agents op dezelfde Claude Max subscription. Heartbeats uitgeschakeld. Agents alleen handmatig triggeren. Claw-code heeft retry pattern: exponential backoff 200ms→2s, max 2 retries (zie claw-code-main/rust/crates/api/src/providers/claw_provider.rs)
+- Website crawl timeout na 15 minuten (verhoogd van 5, grote sites nog steeds afgekapt)
+- "Overige Paginas" categorie te groot — URL patronen moeten verfijnd worden
+- Admin Chat daemon (port 18800) werkend maar Socket.IO events niet broadcasting naar frontend
 - Node 25 localStorage warning (gefixt via instrumentation.ts maar warning blijft in logs)
+- Reference repos (openclaw, open-webui, context-hub, openviking) zijn verwijderd — alleen paperclip-reference/ en claw-code-main/ bestaan nog als reference
+
+## Vandaag Gebouwd (2 april 2026) — Volledige Tijdlijn
+
+### Fase 1: Samantha Voice Assistant (verwijderd)
+- Fish Audio TTS + Google STT + Claude CLI voice wrapper
+- Getest met AirPods, latency geoptimaliseerd
+- Uiteindelijk Gemini 2.0 Flash als brain geprobeerd (0.7s vs 10s)
+- Besluit: verwijderd, niet nodig voor het product
+
+### Fase 2: Architectuur & Organogram
+- Volledige SOLARIF architectuur uitgetekend (5 lagen, 7 repos)
+- docs/architecture/SOLARIF-ORGANOGRAM.md — technisch
+- docs/architecture/MIJNAIBEDRIJF-ORGANOGRAM.md — product/MKB perspectief
+- Elke repo → wat we gebruiken → waar het in SOLARIF zit
+
+### Fase 3: Paperclip Agent Team
+- Paperclip geinstalleerd (localhost:3100)
+- Company "Solarif" aangemaakt, project gekoppeld aan /Desktop/solarif
+- CTO agent hired 7 engineers (Frontend, Backend, Agent, Database, DevOps, QA, Integration)
+- Alle agents AGENTS.md geschreven met SOLARIF context, skills, B1 UX regels
+- Goals hiërarchie aangemaakt (Ship v1.0 → Fix bugs → Integrate Paperclip → Production)
+
+### Fase 4: Sprint 1 — Platform (65/71 done, ~3 uur autonoom)
+- Agents werkten autonoom via heartbeats
+- Nachtwatch monitoring (20+ check-ins, 7 interventies)
+- Build fixes, stuck agent restarts, QA unblock
+- 71 issues afgerond in 3 uur
+
+### Fase 5: gstack Integratie
+- 8 skills van Garry Tan (YC CEO): browse, qa, review, investigate, health, ship, careful, retro
+- Alle agent instructions geüpdatet met gstack workflow
+
+### Fase 6: Sprint 2 — Claw-Code (10/11 done, ~2 uur)
+- 141 commands, 184 tools, hooks, session compaction, agent memory, MCP, plugins, permissions
+- Alles gekopieerd uit claw-code-main/ en vertaald naar TypeScript
+- QA failde SOL-76 (hooks), agent fixte het, QA passeerde daarna
+
+### Fase 7: Sprint 3 — Smart Onboarding (12/13 done, ~1 uur)
+- Product Owner agent aangemaakt (beoordeelt vanuit MKB perspectief)
+- PO reviewde design vanuit 3 persona's, vond 5 kritieke gaten
+- CTO maakte implementatieplan, team bouwde 13 issues
+- 25 branche templates, business profile analyzer, workspace generator
+- StepManualInput + StepFirstAction (PO suggesties)
+
+### Fase 8: Testing & Bug Fixing (nu)
+- Database gereset voor schone onboarding test
+- SSE streaming bug ontdekt (Next.js buffert in browser)
+- Crawl API werkt server-side maar niet in browser frontend
+- Rate limiting ontdekt door agent heartbeats → heartbeats uitgeschakeld
+- Bezig met fix: polling-based crawl events
