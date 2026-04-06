@@ -38,6 +38,7 @@ model User {
   invoices           Invoice[]
   calendarEvents     CalendarEvent[]    @relation("CalendarOrganizer")
   calendarAttendances CalendarAttendee[] @relation("CalendarAttendance")
+  saleOrders         SaleOrder[]   @relation("SaleOrderUser")
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 }
@@ -1092,6 +1093,67 @@ model ModuleVersion {
 }
 
 // ============================================================================
+// Contacts Module — extracted from Odoo addons/contacts + base/res.partner
+// Contact = Odoo res.partner (is_company, parent_id self-relation, category_id tags)
+// ============================================================================
+
+model Contact {
+  id            String    @id @default(cuid())
+  name          String
+  type          String    @default("person")   // "person" | "company" (Odoo: company_type)
+  isCompany     Boolean   @default(false)       // Odoo: is_company
+  title         String?                         // Odoo: title — "dhr." | "mevr."
+  jobTitle      String?                         // Odoo: function (Job Position)
+  email         String?
+  phone         String?                         // Odoo: phone
+  mobile        String?                         // Odoo: mobile
+  website       String?                         // Odoo: website
+
+  // Address (Odoo address fields)
+  street        String?
+  street2       String?
+  city          String?
+  zip           String?
+  state         String?                         // Province / state
+  country       String?
+
+  // Business info
+  vatNumber     String?                         // Odoo: vat (Tax ID)
+  companyRegistry String?                       // Odoo: company_registry (KvK nummer)
+  ref           String?                         // Odoo: ref (Internal Reference)
+
+  // Classification (Odoo customer/supplier booleans + category_id tags)
+  isCustomer    Boolean   @default(false)
+  isSupplier    Boolean   @default(false)
+  tags          String    @default("")          // JSON array: ["VIP", "B2B"]
+  color         Int       @default(0)           // Odoo: color index for kanban
+
+  // Company → Person relation (Odoo: parent_id / child_ids)
+  parentId      String?
+  parent        Contact?  @relation("ContactCompany", fields: [parentId], references: [id])
+  children      Contact[] @relation("ContactCompany")
+
+  // Notes
+  notes         String?                         // Odoo: comment (Internal notes)
+  avatar        String?                         // Base64 or URL
+
+  // Ownership
+  userId        String                          // Who created this contact
+
+  active        Boolean   @default(true)        // Odoo: active (for archiving)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([type])
+  @@index([isCustomer])
+  @@index([isSupplier])
+  @@index([parentId])
+  @@index([active])
+}
+
+// ============================================================================
 // Invoicing Module — simplified MKB invoicing (inspired by Odoo account.move)
 // ============================================================================
 
@@ -1283,4 +1345,477 @@ model CalendarAttendee {
   @@index([eventId])
   @@index([userId])
   @@unique([eventId, email])
+}
+
+// ============================================================================
+// Sales Module — extracted from Odoo sale.order + sale.order.line
+// Workflow: draft (Offerte) → sent (Verstuurd) → confirmed (Bevestigd) → done (Afgerond)
+// Confirming a SaleOrder auto-creates a linked Invoice
+// ============================================================================
+
+model SaleOrder {
+  id              String          @id @default(cuid())
+  number          String          @unique           // Auto-generated: SO-2026-0001
+  customerName    String                            // Odoo: partner_id.name
+  customerEmail   String?                           // Odoo: partner_id.email
+  customerAddress String?                           // Odoo: partner_shipping_id
+  status          String          @default("draft") // draft | sent | confirmed | cancelled | done
+  dateOrder       DateTime        @default(now())   // Odoo: date_order
+  validityDate    DateTime?                         // Odoo: validity_date (Expiration)
+  paymentTerms    String?                           // Odoo: payment_term_id (simplified to text)
+  amountUntaxed   Float           @default(0)       // Odoo: amount_untaxed
+  amountTax       Float           @default(0)       // Odoo: amount_tax
+  amountTotal     Float           @default(0)       // Odoo: amount_total
+  currency        String          @default("EUR")
+  notes           String?                           // Odoo: note (Terms and conditions)
+  clientOrderRef  String?                           // Odoo: client_order_ref (Customer Reference)
+  invoiceId       String?                           // Linked invoice (created on confirm)
+  userId          String                            // Odoo: user_id (Salesperson)
+  user            User            @relation("SaleOrderUser", fields: [userId], references: [id])
+  lines           SaleOrderLine[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([dateOrder])
+  @@index([customerName])
+}
+
+model SaleOrderLine {
+  id          String    @id @default(cuid())
+  orderId     String
+  order       SaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sequence    Int       @default(10)            // Odoo: sequence (line ordering)
+  productName String                            // Odoo: product_id.name (simplified)
+  description String?                           // Odoo: name (description)
+  quantity    Float     @default(1)             // Odoo: product_uom_qty
+  unitPrice   Float     @default(0)             // Odoo: price_unit
+  taxPercent  Float     @default(21)            // NL BTW default 21% — Odoo: tax_ids
+  discount    Float     @default(0)             // Odoo: discount (percentage)
+  subtotal    Float     @default(0)             // Computed: qty * price * (1 - discount/100)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([orderId])
+}
+
+model SaleOrderSequence {
+  id         String   @id @default(cuid())
+  prefix     String   @default("SO")
+  year       Int
+  nextNumber Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([prefix, year])
+}
+
+// ============================================================================
+// Inventory Module — extracted from Odoo addons/stock
+// Product maps to product.product (name, default_code/sku, list_price, standard_price, qty_available)
+// StockMove maps to stock.move (product_id, location_id, location_dest_id, product_uom_qty, state, date)
+// StockLocation maps to stock.location (name, usage, location_id/parent)
+// Simplified for MKB: no barcode scanning, no multi-warehouse, no lot/serial tracking
+// ============================================================================
+
+model InventoryProduct {
+  id          String      @id @default(cuid())
+  name        String                                // Odoo: product_tmpl_id.name
+  sku         String?     @unique                   // Odoo: default_code
+  description String?                               // Odoo: description
+  category    String      @default("Algemeen")      // Simplified from product.category
+  unitPrice   Float       @default(0)               // Odoo: list_price (verkoopprijs)
+  costPrice   Float       @default(0)               // Odoo: standard_price (kostprijs)
+  quantity    Int         @default(0)               // Odoo: qty_available (on-hand stock)
+  minStock    Int         @default(0)               // Odoo: reordering rule min_qty
+  unit        String      @default("stuks")         // Odoo: uom_id simplified
+  weight      Float?                                // Odoo: weight
+  imageUrl    String?                               // Odoo: image_1920
+  isActive    Boolean     @default(true)            // Odoo: active
+  userId      String                                // Created by
+  stockMoves  StockMove[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([userId])
+  @@index([category])
+  @@index([isActive])
+}
+
+model StockMove {
+  id             String           @id @default(cuid())
+  productId      String
+  product        InventoryProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type           String           @default("in")     // "in" | "out" | "transfer" — from Odoo stock.picking.type code
+  quantity       Int                                  // Odoo: product_uom_qty
+  fromLocationId String?
+  fromLocation   StockLocation?   @relation("MoveFrom", fields: [fromLocationId], references: [id])
+  toLocationId   String?
+  toLocation     StockLocation?   @relation("MoveTo", fields: [toLocationId], references: [id])
+  reference      String?                             // Odoo: reference (e.g. WH/IN/00001)
+  notes          String?                             // Odoo: description_picking
+  status         String           @default("draft")  // Odoo: state — draft | confirmed | done | cancelled
+  date           DateTime         @default(now())    // Odoo: date
+  userId         String                              // Created by
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([productId])
+  @@index([status])
+  @@index([type])
+  @@index([date])
+  @@index([userId])
+}
+
+model StockLocation {
+  id          String          @id @default(cuid())
+  name        String                                 // Odoo: name
+  type        String          @default("internal")   // Odoo: usage — internal | supplier | customer
+  parentId    String?
+  parent      StockLocation?  @relation("LocationTree", fields: [parentId], references: [id])
+  children    StockLocation[] @relation("LocationTree")
+  movesFrom   StockMove[]     @relation("MoveFrom")
+  movesTo     StockMove[]     @relation("MoveTo")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([type])
+  @@index([parentId])
+}
+
+// ============================================================================
+// Website + eCommerce Module — extracted from Odoo website + website_sale
+// WebPage: website.page (url, content, published, indexed)
+// WebProduct: product.template (name, price, stock, images, category)
+// WebCategory: product.public.category (hierarchical)
+// WebCart: sale.order (draft state = cart)
+// WebCartItem: sale.order.line
+// WebOrder: sale.order (confirmed state)
+// ============================================================================
+
+model WebPage {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  content         String   @default("")      // HTML content
+  isPublished     Boolean  @default(false)
+  pageType        String   @default("page")  // page | blog | product
+  metaTitle       String?
+  metaDescription String?
+  userId          String
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+  @@index([pageType])
+  @@index([isPublished])
+}
+
+model WebProduct {
+  id           String        @id @default(cuid())
+  name         String
+  slug         String        @unique
+  description  String        @default("")
+  price        Float         @default(0)
+  comparePrice Float?                        // Doorgestreepte prijs
+  images       String        @default("[]")  // JSON array of image URLs
+  categoryId   String?
+  category     WebCategory?  @relation(fields: [categoryId], references: [id])
+  isPublished  Boolean       @default(false)
+  isFeatured   Boolean       @default(false)
+  stock        Int           @default(0)
+  userId       String
+  cartItems    WebCartItem[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([isPublished])
+  @@index([isFeatured])
+}
+
+model WebCategory {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  description String?
+  parentId    String?
+  parent      WebCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    WebCategory[] @relation("CategoryTree")
+  sortOrder   Int           @default(0)
+  products    WebProduct[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([parentId])
+}
+
+model WebCart {
+  id        String        @id @default(cuid())
+  sessionId String
+  userId    String?
+  status    String        @default("active") // active | completed | abandoned
+  items     WebCartItem[]
+  order     WebOrder?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([sessionId])
+  @@index([userId])
+  @@index([status])
+}
+
+model WebCartItem {
+  id        String     @id @default(cuid())
+  cartId    String
+  cart      WebCart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   WebProduct @relation(fields: [productId], references: [id])
+  quantity  Int        @default(1)
+  unitPrice Float      @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([cartId])
+  @@index([productId])
+}
+
+model WebOrder {
+  id              String   @id @default(cuid())
+  orderNumber     String   @unique          // Auto: WEB-2026-0001
+  cartId          String   @unique
+  cart            WebCart   @relation(fields: [cartId], references: [id])
+  customerName    String
+  customerEmail   String?
+  customerPhone   String?
+  shippingAddress String?
+  status          String   @default("pending") // pending | confirmed | shipped | delivered | cancelled
+  totalAmount     Float    @default(0)
+  notes           String?
+  userId          String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model WebOrderSequence {
+  id         String   @id @default(cuid())
+  prefix     String   @default("WEB")
+  year       Int
+  nextNumber Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([prefix, year])
+}
+
+// ============================================================================
+// Manufacturing Module — simplified MKB version of Odoo MRP
+// BillOfMaterials = mrp.bom, BomLine = mrp.bom.line, ManufacturingOrder = mrp.production
+// ============================================================================
+
+model BillOfMaterials {
+  id          String               @id @default(cuid())
+  name        String                           // Stuklijst naam (bijv. "Houten Tafel")
+  productName String                           // Product dat geproduceerd wordt
+  quantity    Float                @default(1)  // Aantal per productie
+  unit        String               @default("stuks") // Eenheid (stuks, kg, liter)
+  notes       String?                          // Opmerkingen
+  isActive    Boolean              @default(true)
+  userId      String                           // Eigenaar
+  lines       BomLine[]
+  orders      ManufacturingOrder[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([userId])
+  @@index([isActive])
+}
+
+model BomLine {
+  id            String          @id @default(cuid())
+  bomId         String
+  bom           BillOfMaterials @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  componentName String                         // Component naam
+  quantity      Float           @default(1)    // Benodigd aantal
+  unit          String          @default("stuks")
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([bomId])
+}
+
+model ManufacturingOrder {
+  id          String           @id @default(cuid())
+  number      String           @unique          // Auto: MO-2026-0001
+  bomId       String?
+  bom         BillOfMaterials? @relation(fields: [bomId], references: [id])
+  productName String                            // Product (denormalized for display)
+  quantity    Float            @default(1)
+  status      String           @default("draft") // draft | confirmed | in_progress | done | cancelled
+  priority    String           @default("0")     // 0=Normaal, 1=Hoog, 2=Urgent
+  plannedStart DateTime?
+  plannedEnd   DateTime?
+  actualStart  DateTime?
+  actualEnd    DateTime?
+  userId      String
+  notes       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([bomId])
+  @@index([plannedStart])
+}
+
+model ManufacturingOrderSequence {
+  id         String   @id @default(cuid())
+  prefix     String   @default("MO")
+  year       Int
+  nextNumber Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([prefix, year])
+}
+
+// ============================================================================
+// Point of Sale Module — simplified for MKB (no hardware, order entry only)
+// PosSession = pos.session, PosOrder = pos.order, PosOrderLine = pos.order.line
+// ============================================================================
+
+model PosSession {
+  id             String     @id @default(cuid())
+  name           String                         // Sessie naam (bijv. "Kassa 1 / 05-04-2026")
+  status         String     @default("opened")  // opened | closed
+  openingBalance Float      @default(0)         // Startsaldo
+  closingBalance Float?                         // Eindsaldo
+  openedAt       DateTime   @default(now())
+  closedAt       DateTime?
+  userId         String                         // Kassamedewerker
+  orders         PosOrder[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model PosOrder {
+  id            String         @id @default(cuid())
+  sessionId     String
+  session       PosSession     @relation(fields: [sessionId], references: [id])
+  number        String         @unique           // Auto: POS-0001
+  customerName  String?                          // Optioneel
+  status        String         @default("draft") // draft | paid | cancelled
+  amountTotal   Float          @default(0)
+  amountPaid    Float          @default(0)
+  paymentMethod String         @default("cash")  // cash | card | online
+  date          DateTime       @default(now())
+  userId        String
+  lines         PosOrderLine[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([sessionId])
+  @@index([userId])
+  @@index([status])
+  @@index([date])
+}
+
+model PosOrderLine {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       PosOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productName String
+  quantity    Float    @default(1)
+  unitPrice   Float    @default(0)
+  discount    Float    @default(0)             // Percentage
+  subtotal    Float    @default(0)             // qty * unitPrice * (1 - discount/100)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orderId])
+}
+
+model PosOrderSequence {
+  id         String   @id @default(cuid())
+  prefix     String   @default("POS")
+  year       Int
+  nextNumber Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([prefix, year])
+}
+
+// ============================================================================
+// Fleet Module — extracted from Odoo fleet module
+// Vehicle = fleet.vehicle, VehicleLogFuel = fleet.vehicle.odometer + fuel, VehicleLogService = fleet.vehicle.log.services
+// ============================================================================
+
+model Vehicle {
+  id              String             @id @default(cuid())
+  name            String                           // Display naam (auto-generated: brand + model + plate)
+  licensePlate    String?                          // Kenteken
+  brand           String                           // Merk (bijv. "Volkswagen")
+  model           String                           // Model (bijv. "Transporter T6")
+  year            Int?                             // Bouwjaar
+  fuelType        String             @default("diesel") // diesel | gasoline | electric | hybrid
+  mileage         Int                @default(0)   // Kilometerstand
+  status          String             @default("active") // active | inactive
+  driverName      String?                          // Bestuurder naam
+  acquisitionDate DateTime?                        // Aankoopdatum
+  notes           String?
+  userId          String                           // Eigenaar in systeem
+  fuelLogs        VehicleLogFuel[]
+  serviceLogs     VehicleLogService[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([licensePlate])
+}
+
+model VehicleLogFuel {
+  id           String   @id @default(cuid())
+  vehicleId    String
+  vehicle      Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  date         DateTime @default(now())
+  fuelQuantity Float                              // Liters / kWh
+  pricePerUnit Float    @default(0)               // Prijs per liter/kWh
+  totalCost    Float    @default(0)               // Totale kosten
+  mileage      Int?                               // Kilometerstand bij tanken
+  userId       String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([vehicleId])
+  @@index([date])
+}
+
+model VehicleLogService {
+  id          String   @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  date        DateTime @default(now())
+  serviceType String                              // APK, Onderhoud, Reparatie, Band, etc.
+  description String?
+  cost        Float    @default(0)
+  vendor      String?                             // Garage / leverancier
+  mileage     Int?                                // Kilometerstand bij onderhoud
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([vehicleId])
+  @@index([date])
 }

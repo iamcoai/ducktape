@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import {
   LayoutDashboard,
@@ -27,6 +27,14 @@ import {
   CalendarDays,
   Users,
   Handshake,
+  ShoppingCart,
+  Package,
+  Globe,
+  ShoppingBag,
+  BookUser,
+  Factory,
+  Monitor,
+  Car,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -39,6 +47,14 @@ const navItems = [
   { label: 'AI Chat', href: '/chat', icon: MessageSquare },
   { label: 'Mijn Projecten', href: '/projects', icon: Kanban },
   { label: 'CRM', href: '/crm', icon: Handshake },
+  { label: 'Contacten', href: '/contacts', icon: BookUser },
+  { label: 'Verkoop', href: '/sales', icon: ShoppingCart },
+  { label: 'Productie', href: '/manufacturing', icon: Factory },
+  { label: 'Kassa', href: '/pos', icon: Monitor },
+  { label: 'Voorraad', href: '/inventory', icon: Package },
+  { label: 'Wagenpark', href: '/fleet', icon: Car },
+  { label: 'Website', href: '/website', icon: Globe },
+  { label: 'Webshop', href: '/website?tab=products', icon: ShoppingBag },
   { label: 'Mijn Kennisbank', href: '/knowledge', icon: BookOpen },
   { label: 'Mijn AI Assistenten', href: '/agents', icon: Bot },
   { label: 'Agenda', href: '/calendar', icon: CalendarDays },
@@ -61,6 +77,7 @@ const bottomItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { isOpen, toggle } = useSidebarStore();
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === 'ADMIN';
@@ -105,8 +122,21 @@ export function AppSidebar() {
         <nav className="flex-1 overflow-y-auto py-[0.5rem]">
           <ul className="flex flex-col gap-[0.25rem] px-[0.5rem]">
             {navItems.filter((item) => !item.adminOnly || isAdmin).map((item) => {
-              const isActive = pathname === item.href ||
-                (item.href !== '/' && pathname.startsWith(item.href));
+              // Handle tab-based routing (Website vs Webshop share /website path)
+              const hrefPath = item.href.split('?')[0];
+              const hrefTab = new URLSearchParams(item.href.split('?')[1] || '').get('tab');
+              const currentTab = searchParams.get('tab');
+              let isActive: boolean;
+              if (hrefTab) {
+                // "Webshop" — active when on /website with products/categories/orders tab
+                isActive = pathname === hrefPath && !!currentTab && currentTab !== 'pages';
+              } else if (hrefPath === '/') {
+                isActive = pathname === '/';
+              } else if (pathname.startsWith(hrefPath) && item.href.includes('?')) {
+                isActive = false; // Skip generic startsWith for items with query params
+              } else {
+                isActive = pathname === hrefPath || (hrefPath !== '/' && pathname.startsWith(hrefPath) && (!currentTab || currentTab === 'pages'));
+              }
 
               return (
                 <li key={item.href}>

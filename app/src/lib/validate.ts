@@ -157,6 +157,42 @@ export const PaymentCreateSchema = z.object({
   date: z.string().optional(),
 });
 
+/* ---------- Sales Order schemas ---------- */
+export const SaleOrderLineSchema = z.object({
+  productName: nonEmptyString.max(255),
+  description: optionalString.or(z.null()).optional(),
+  quantity: z.number().min(0.01),
+  unitPrice: z.number().min(0),
+  taxPercent: z.number().min(0).max(100).optional(),
+  discount: z.number().min(0).max(100).optional(),
+});
+
+export const SaleOrderCreateSchema = z.object({
+  customerName: nonEmptyString.max(255),
+  customerEmail: z.string().email().optional().or(z.literal('')).or(z.null()),
+  customerAddress: optionalString.or(z.null()).optional(),
+  dateOrder: z.string().optional(),
+  validityDate: z.string().optional().or(z.null()),
+  paymentTerms: optionalString.or(z.null()).optional(),
+  currency: z.string().max(3).optional(),
+  notes: optionalString.or(z.null()).optional(),
+  clientOrderRef: optionalString.or(z.null()).optional(),
+  lines: z.array(SaleOrderLineSchema).min(1, 'Minimaal 1 orderregel vereist'),
+});
+
+export const SaleOrderUpdateSchema = z.object({
+  customerName: nonEmptyString.max(255).optional(),
+  customerEmail: z.string().email().optional().or(z.literal('')).or(z.null()),
+  customerAddress: optionalString.or(z.null()).optional(),
+  validityDate: z.string().optional().or(z.null()),
+  paymentTerms: optionalString.or(z.null()).optional(),
+  currency: z.string().max(3).optional(),
+  notes: optionalString.or(z.null()).optional(),
+  clientOrderRef: optionalString.or(z.null()).optional(),
+  status: z.enum(['draft', 'sent', 'confirmed', 'cancelled', 'done']).optional(),
+  lines: z.array(SaleOrderLineSchema).min(1).optional(),
+});
+
 /* ---------- Email Marketing schemas ---------- */
 export const EmailCampaignCreateSchema = z.object({
   name: nonEmptyString.max(255),
@@ -364,3 +400,57 @@ export const CrmStageCreateSchema = z.object({
   rottingThresholdDays: z.number().int().min(0).optional(),
   requirements: optionalString.or(z.null()).optional(),
 });
+
+/* ---------- Contacts schemas (from Odoo res.partner) ---------- */
+export const ContactCreateSchema = z.object({
+  name: nonEmptyString.max(255),
+  type: z.enum(['person', 'company']).optional(),
+  title: optionalString.or(z.null()).optional(),
+  jobTitle: optionalString.or(z.null()).optional(),
+  email: optionalString.or(z.null()).optional(),
+  phone: optionalString.or(z.null()).optional(),
+  mobile: optionalString.or(z.null()).optional(),
+  website: optionalString.or(z.null()).optional(),
+  street: optionalString.or(z.null()).optional(),
+  street2: optionalString.or(z.null()).optional(),
+  city: optionalString.or(z.null()).optional(),
+  zip: optionalString.or(z.null()).optional(),
+  state: optionalString.or(z.null()).optional(),
+  country: optionalString.or(z.null()).optional(),
+  vatNumber: optionalString.or(z.null()).optional(),
+  companyRegistry: optionalString.or(z.null()).optional(),
+  ref: optionalString.or(z.null()).optional(),
+  isCustomer: z.boolean().optional(),
+  isSupplier: z.boolean().optional(),
+  tags: optionalString.optional(),
+  parentId: optionalString.or(z.null()).optional(),
+  notes: optionalString.or(z.null()).optional(),
+  avatar: optionalString.or(z.null()).optional(),
+});
+
+export const ContactUpdateSchema = z.object({
+  name: nonEmptyString.max(255).optional(),
+  type: z.enum(['person', 'company']).optional(),
+  title: optionalString.or(z.null()).optional(),
+  jobTitle: optionalString.or(z.null()).optional(),
+  email: optionalString.or(z.null()).optional(),
+  phone: optionalString.or(z.null()).optional(),
+  mobile: optionalString.or(z.null()).optional(),
+  website: optionalString.or(z.null()).optional(),
+  street: optionalString.or(z.null()).optional(),
+  street2: optionalString.or(z.null()).optional(),
+  city: optionalString.or(z.null()).optional(),
+  zip: optionalString.or(z.null()).optional(),
+  state: optionalString.or(z.null()).optional(),
+  country: optionalString.or(z.null()).optional(),
+  vatNumber: optionalString.or(z.null()).optional(),
+  companyRegistry: optionalString.or(z.null()).optional(),
+  ref: optionalString.or(z.null()).optional(),
+  isCustomer: z.boolean().optional(),
+  isSupplier: z.boolean().optional(),
+  tags: optionalString.optional(),
+  parentId: optionalString.or(z.null()).optional(),
+  notes: optionalString.or(z.null()).optional(),
+  avatar: optionalString.or(z.null()).optional(),
+  active: z.boolean().optional(),
+}).refine(data => Object.keys(data).length > 0, 'Geen velden om te updaten');
