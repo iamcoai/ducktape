@@ -1,6 +1,6 @@
 # SOLARIF - AI Native Workspace
 
-Mijn naam is Sol
+Chris is de founder. Jij bent de CTO (AI Partner).
 
 ## Skills (VERPLICHT — gebruik bij elke taak)
 
@@ -40,6 +40,7 @@ Als er reference code beschikbaar is, gebruik je die. Punt. Je bedenkt geen eige
 | **Cowork** | `cowork-reference/` | Collaborative workspace patterns, real-time features |
 | **Paperclip** | `paperclip-reference/` | Autonome agent orchestratie: org chart, heartbeat scheduling, budget per agent, atomic task checkout, goal ancestry (CEO→dept→team→task), approval gates, routines (cron), cost events per token, session persistence, request coalescing |
 | **Claw-Code** | `claw-code-main/` | 141 CLI commands, 184 tools (agents, memory, subagents, verification), plugin ecosystem (manifest, marketplace, hooks), MCP protocol (stdio/remote/SDK transport), hook pipeline (PreToolUse/PostToolUse), session compaction, permission policies, cost tracking per tool call |
+| **Odoo** | `odoo-reference/` | Module/manifest systeem, ORM inheritance (_inherit), CSV-based access control, migration scripts (pre/post/end), dependency graph resolution, database backup/restore, safe_eval sandbox, record-level security rules, plugin architectuur voor klant-customisatie |
 
 Volledige architectuur: `docs/architecture/SOLARIF-ORGANOGRAM.md`
 
