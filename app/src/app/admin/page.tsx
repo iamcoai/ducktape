@@ -387,6 +387,7 @@ function AppsTab() {
         setApps((prev) =>
           prev.map((a) => (a.appId === appId ? { ...a, enabled } : a))
         );
+        window.dispatchEvent(new Event('app-toggles-changed'));
       }
     } finally {
       setToggling(null);

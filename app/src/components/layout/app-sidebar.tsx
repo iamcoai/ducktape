@@ -107,6 +107,11 @@ export function AppSidebar() {
       .then((d) => { if (d?.companyName) setCompanyName(d.companyName); })
       .catch(() => {});
     fetchApps();
+
+    // Live refresh when admin toggles apps
+    const onToggle = () => fetchApps();
+    window.addEventListener('app-toggles-changed', onToggle);
+    return () => window.removeEventListener('app-toggles-changed', onToggle);
   }, [fetchApps]);
 
   // Build dynamic nav items from app toggles
