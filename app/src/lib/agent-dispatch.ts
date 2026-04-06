@@ -4,6 +4,7 @@ import { getModelForUser } from '@/lib/provider-routing';
 import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
 import { createTask, startTask, completeTask, failTask } from '@/lib/task-tracker';
 import { snapshotMemory } from '@/lib/agent-memory';
+import { logAudit } from '@/lib/session-audit';
 
 /**
  * Agent dispatch system for chat → agent delegation.
@@ -140,7 +141,12 @@ export async function executeDelegatedAgent(params: {
       });
       if (results.length > 0) {
         const context = results
-          .map(r => `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`)
+          .map(r => {
+            const truncated = r.content.length > 3000
+              ? r.content.slice(0, 3000) + '\n[... afgekort]'
+              : r.content;
+            return `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${truncated}\n--- End ---`;
+          })
           .join('\n\n');
         systemPrompt = `${systemPrompt}\n\n## Bedrijfskennis\n${context}`;
       }
@@ -166,6 +172,22 @@ export async function executeDelegatedAgent(params: {
     }
 
     await completeTask(taskId, output);
+
+    // Log audit entry for agent execution
+    await logAudit({
+      userId: params.userId,
+      sessionId: params.chatSessionId,
+      agentId: agent.id,
+      action: 'AGENT_EXECUTE',
+      entityType: 'AgentTask',
+      entityId: taskId,
+      summary: `Agent "${agent.name}" voerde taak uit: ${params.instruction.slice(0, 100)}`,
+      metadata: {
+        agentName: agent.name,
+        model: agent.model,
+        outputLength: output.length,
+      },
+    });
 
     // Update agent status
     await prisma.agent.update({

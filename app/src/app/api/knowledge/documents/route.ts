@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { processDocument } from '@/lib/knowledge-processor';
+import { createCheckpoint } from '@/lib/checkpoint';
+import { logAudit } from '@/lib/session-audit';
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,7 +32,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (!doc) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
-    if (doc.type !== 'FILE') return NextResponse.json({ error: 'Requested item is a folder' }, { status: 400 });
+    if (doc.type === 'folder') return NextResponse.json({ error: 'Requested item is a folder' }, { status: 400 });
 
     // Log VIEW action
     if (session?.user?.id) {
@@ -63,13 +65,14 @@ export async function PUT(req: NextRequest) {
     const userId = session.user.id;
 
     const body = await req.json();
-    const { id, content, tags, name, source, sessionId } = body as {
+    const { id, content, tags, name, source, sessionId, agentId } = body as {
       id: string;
       content?: string;
       tags?: string;
       name?: string;
       source?: string;
       sessionId?: string;
+      agentId?: string;
     };
 
     if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
@@ -99,6 +102,14 @@ export async function PUT(req: NextRequest) {
         },
       });
     }
+
+    // Create checkpoint before modification (for rollback support)
+    const checkpointBeforeState = {
+      content: existing.content,
+      name: existing.name,
+      tags: existing.tags,
+      path: existing.path,
+    };
 
     // Build update payload
     const data: Record<string, unknown> = {};
@@ -149,6 +160,40 @@ export async function PUT(req: NextRequest) {
           }),
         },
       }).catch(() => {});
+
+      // Create checkpoint with before/after state for rollback (only for agent-initiated edits)
+      if (agentId) {
+        const checkpointAfterState = {
+          content: updated.content,
+          name: updated.name,
+          tags: updated.tags,
+          path: updated.path,
+        };
+        await createCheckpoint({
+          agentId,
+          userId,
+          sessionId: sessionId || undefined,
+          action: 'KNOWLEDGE_EDIT',
+          entityType: 'KnowledgeFile',
+          entityId: id,
+          beforeState: checkpointBeforeState,
+          afterState: checkpointAfterState,
+        }).catch(() => {}); // checkpoint should never break the save
+      }
+
+      // Log to session audit trail
+      await logAudit({
+        userId,
+        sessionId: sessionId || undefined,
+        action: 'KNOWLEDGE_EDIT',
+        entityType: 'KnowledgeFile',
+        entityId: id,
+        summary: `Document "${updated.name}" bewerkt (${Object.keys(data).join(', ')})`,
+        metadata: {
+          fieldsChanged: Object.keys(data),
+          source: source || 'KNOWLEDGE_PAGE',
+        },
+      });
     }
 
     return NextResponse.json(updated);

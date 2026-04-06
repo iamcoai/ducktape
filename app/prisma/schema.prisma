@@ -31,6 +31,9 @@ model User {
   projectMembers     ProjectMember[]
   taskComments       TaskComment[]
   taskActivities     TaskActivity[]
+  checkpoints        AgentCheckpoint[]
+  auditEntries       SessionAuditEntry[]
+  sandboxConfig      ClientSandboxConfig?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 }
@@ -126,6 +129,7 @@ model Agent {
   budgetPolicies      BudgetPolicy[]
   approvalComments    ApprovalComment[]
   agentMemories       AgentMemory[]
+  checkpoints         AgentCheckpoint[]
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 }
@@ -160,6 +164,7 @@ model AgentTask {
   executionAgentKey   String?
   activityLogs        AgentActivityLog[]
   costEvents          CostEvent[]
+  checkpoints         AgentCheckpoint[]
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
@@ -490,6 +495,68 @@ model ChecklistItem {
   task      KanbanTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
+}
+
+// Checkpoint/Rollback — stores before/after state when an agent makes changes
+model AgentCheckpoint {
+  id                String    @id @default(cuid())
+  agentTaskId       String?
+  agentTask         AgentTask? @relation(fields: [agentTaskId], references: [id])
+  agentId           String
+  agent             Agent     @relation(fields: [agentId], references: [id])
+  userId            String
+  user              User      @relation(fields: [userId], references: [id])
+  sessionId         String
+  action            String    // "KNOWLEDGE_EDIT" | "AGENT_CONFIG" | "PROJECT_CHANGE" | "TASK_UPDATE"
+  entityType        String    // "KnowledgeFile" | "Agent" | "KanbanTask" | "Project"
+  entityId          String
+  beforeState       String    // JSON snapshot of entity before change
+  afterState        String    // JSON snapshot of entity after change
+  rolledBack        Boolean   @default(false)
+  rolledBackAt      DateTime?
+  rolledBackByUserId String?
+  createdAt         DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([agentTaskId])
+  @@index([entityType, entityId])
+}
+
+// Session Audit Trail — logs every significant action in the platform
+model SessionAuditEntry {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  sessionId   String?
+  agentId     String?
+  action      String   // "CHAT_MESSAGE" | "AGENT_EXECUTE" | "KNOWLEDGE_CREATE" | "KNOWLEDGE_EDIT" | "KNOWLEDGE_DELETE" | "AGENT_CREATE" | "AGENT_UPDATE" | "PROJECT_CREATE" | "TASK_CREATE" | "TASK_UPDATE" | "SETTINGS_CHANGE" | "CHECKPOINT_ROLLBACK"
+  entityType  String?
+  entityId    String?
+  summary     String   // human-readable description
+  metadata    String   @default("{}") // JSON extra details
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action])
+  @@index([entityType, entityId])
+}
+
+// Client Sandbox Config — per-client permission overrides
+model ClientSandboxConfig {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id])
+  maxAgents            Int      @default(10)
+  maxKnowledgeDocs     Int      @default(500)
+  maxProjectCount      Int      @default(20)
+  allowedTools         String   @default("[]")  // JSON array of allowed tool names
+  blockedTools         String   @default("[]")  // JSON array of blocked tool names
+  permissionLevel      Int      @default(1)     // 0=ReadOnly, 1=WorkspaceWrite, 2=DangerFullAccess
+  customBaseUrl        String?  // for dedicated AI server like Gemma4
+  customApiKey         String?  // encrypted
+  maxTokenBudgetDaily  Int      @default(0)     // 0 = unlimited
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }
 
 // Plugin System — ported from claw-code-main/rust/crates/plugins/src/lib.rs
