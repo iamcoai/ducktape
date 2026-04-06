@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import {
   LayoutDashboard,
   MessageSquare,
-  Kanban,
   BookOpen,
   Bot,
   BarChart3,
@@ -18,8 +17,6 @@ import {
   HelpCircle,
   PanelLeft,
   Zap,
-  Target,
-  ShieldCheck,
   Clock,
   Blocks,
   Receipt,
@@ -30,11 +27,12 @@ import {
   ShoppingCart,
   Package,
   Globe,
-  ShoppingBag,
   BookUser,
   Factory,
   Monitor,
   Car,
+  FolderKanban,
+  type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -42,31 +40,43 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/comp
 import { Separator } from '@/components/ui/separator';
 import { useSidebarStore } from '@/lib/stores/sidebar-store';
 
-const navItems = [
-  { label: 'Overzicht', href: '/', icon: LayoutDashboard },
-  { label: 'AI Chat', href: '/chat', icon: MessageSquare },
-  { label: 'Mijn Projecten', href: '/projects', icon: Kanban },
-  { label: 'CRM', href: '/crm', icon: Handshake },
-  { label: 'Contacten', href: '/contacts', icon: BookUser },
-  { label: 'Verkoop', href: '/sales', icon: ShoppingCart },
-  { label: 'Productie', href: '/manufacturing', icon: Factory },
-  { label: 'Kassa', href: '/pos', icon: Monitor },
-  { label: 'Voorraad', href: '/inventory', icon: Package },
-  { label: 'Wagenpark', href: '/fleet', icon: Car },
-  { label: 'Website', href: '/website', icon: Globe },
-  { label: 'Webshop', href: '/website?tab=products', icon: ShoppingBag },
-  { label: 'Mijn Kennisbank', href: '/knowledge', icon: BookOpen },
-  { label: 'Mijn AI Assistenten', href: '/agents', icon: Bot },
-  { label: 'Agenda', href: '/calendar', icon: CalendarDays },
-  { label: 'Facturen', href: '/invoices', icon: Receipt },
-  { label: 'Medewerkers', href: '/employees', icon: Users },
-  { label: 'E-mail Marketing', href: '/email-marketing', icon: Mail },
-  { label: 'Modules', href: '/modules', icon: Blocks },
-  { label: 'Automatische Taken', href: '/routines', icon: Clock },
-  { label: 'Doelen', href: '/goals', icon: Target },
-  { label: 'Goedkeuringen', href: '/approvals', icon: ShieldCheck, adminOnly: true },
-  { label: 'Statistieken', href: '/analytics', icon: BarChart3 },
-];
+/* ------------------------------------------------------------------ */
+/*  Icon map — maps DB icon name to Lucide component                   */
+/* ------------------------------------------------------------------ */
+const ICON_MAP: Record<string, LucideIcon> = {
+  LayoutDashboard,
+  MessageSquare,
+  Bot,
+  BookOpen,
+  FolderKanban,
+  Clock,
+  Handshake,
+  BookUser,
+  ShoppingCart,
+  Receipt,
+  Package,
+  CalendarDays,
+  Users,
+  Mail,
+  Globe,
+  Factory,
+  Monitor,
+  Car,
+  Blocks,
+  BarChart3,
+  Shield,
+  Settings,
+};
+
+interface AppToggle {
+  appId: string;
+  name: string;
+  icon: string;
+  href: string;
+  category: string;
+  enabled: boolean;
+  sortOrder: number;
+}
 
 const bottomItems = [
   { label: 'Uitbreidingen', href: '/admin?tab=plugins', icon: Puzzle },
@@ -82,13 +92,38 @@ export function AppSidebar() {
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === 'ADMIN';
   const [companyName, setCompanyName] = useState('');
+  const [appToggles, setAppToggles] = useState<AppToggle[]>([]);
+
+  const fetchApps = useCallback(() => {
+    fetch('/api/admin/apps')
+      .then((r) => r.ok ? r.json() : [])
+      .then((apps: AppToggle[]) => setAppToggles(apps))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetch('/api/admin/branding')
       .then((r) => r.ok ? r.json() : null)
       .then((d) => { if (d?.companyName) setCompanyName(d.companyName); })
       .catch(() => {});
-  }, []);
+    fetchApps();
+  }, [fetchApps]);
+
+  // Build dynamic nav items from app toggles
+  // Show core apps (dashboard, chat) + enabled toggleable apps
+  const navItems = appToggles
+    .filter((app) => {
+      if (app.category === 'core') {
+        // Core bottom items (admin, settings) are handled in bottomItems
+        return app.appId === 'dashboard' || app.appId === 'chat';
+      }
+      return app.enabled;
+    })
+    .map((app) => ({
+      label: app.name,
+      href: app.href,
+      icon: ICON_MAP[app.icon] || LayoutDashboard,
+    }));
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -121,7 +156,7 @@ export function AppSidebar() {
         {/* Main Nav */}
         <nav className="flex-1 overflow-y-auto py-[0.5rem]">
           <ul className="flex flex-col gap-[0.25rem] px-[0.5rem]">
-            {navItems.filter((item) => !item.adminOnly || isAdmin).map((item) => {
+            {navItems.map((item) => {
               // Handle tab-based routing (Website vs Webshop share /website path)
               const hrefPath = item.href.split('?')[0];
               const hrefTab = new URLSearchParams(item.href.split('?')[1] || '').get('tab');

@@ -1819,3 +1819,16 @@ model VehicleLogService {
   @@index([vehicleId])
   @@index([date])
 }
+
+model AppToggle {
+  id        String   @id @default(cuid())
+  appId     String   @unique
+  name      String
+  enabled   Boolean  @default(false)
+  sortOrder Int      @default(0)
+  icon      String   @default("")
+  href      String   @default("")
+  category  String   @default("apps")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

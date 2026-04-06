@@ -43,7 +43,30 @@ import {
   RefreshCw,
   Link2,
   Puzzle,
+  LayoutGrid,
+  Bot,
+  BookOpen,
+  FolderKanban,
+  Clock,
+  Handshake,
+  BookUser,
+  ShoppingCart,
+  Receipt,
+  Package,
+  CalendarDays,
+  Mail,
+  Factory,
+  Monitor,
+  Car,
+  Blocks,
+  BarChart3,
+  LayoutDashboard,
+  MessageSquare,
+  Shield,
+  Settings,
+  type LucideIcon,
 } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { AIProviderTab } from './ai-provider-tab';
 import { useOnboardingStore } from '@/lib/stores/onboarding-store';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
@@ -52,7 +75,7 @@ import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-type TabKey = 'client-setup' | 'branding' | 'users' | 'ai-provider' | 'mcp' | 'plugins' | 'audit';
+type TabKey = 'client-setup' | 'branding' | 'users' | 'ai-provider' | 'apps' | 'mcp' | 'plugins' | 'audit';
 
 
 interface UserRecord {
@@ -68,13 +91,14 @@ interface UserRecord {
 /* ------------------------------------------------------------------ */
 
 const tabs: { key: TabKey; label: string; icon: typeof Globe }[] = [
-  { key: 'client-setup', label: 'Client Setup', icon: Globe },
-  { key: 'branding', label: 'Branding', icon: Palette },
-  { key: 'users', label: 'Users', icon: Users },
-  { key: 'ai-provider', label: 'AI Provider', icon: Cpu },
+  { key: 'client-setup', label: 'Configuratie', icon: Globe },
+  { key: 'branding', label: 'Huisstijl', icon: Palette },
+  { key: 'users', label: 'Gebruikers', icon: Users },
+  { key: 'ai-provider', label: 'AI Providers', icon: Cpu },
+  { key: 'apps', label: 'Apps', icon: LayoutGrid },
   { key: 'mcp', label: 'Externe Koppelingen', icon: Link2 },
   { key: 'plugins', label: 'Uitbreidingen', icon: Puzzle },
-  { key: 'audit', label: 'Audit Trail', icon: ClipboardList },
+  { key: 'audit', label: 'Logboek', icon: ClipboardList },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -88,9 +112,9 @@ export default function AdminPage() {
     <div className="flex flex-col gap-[1.5rem] p-[1.5rem] md:p-[2rem]">
       {/* Header */}
       <div>
-        <h1 className="text-[1.75rem] font-bold tracking-tight">Admin Panel</h1>
+        <h1 className="text-[1.75rem] font-bold tracking-tight">Beheerpaneel</h1>
         <p className="text-[0.875rem] text-muted-foreground">
-          Configure your workspace, branding, and manage users.
+          Configureer je werkruimte, huisstijl en beheer gebruikers.
         </p>
       </div>
 
@@ -120,6 +144,7 @@ export default function AdminPage() {
       {activeTab === 'branding' && <BrandingTab />}
       {activeTab === 'users' && <UsersTab />}
       {activeTab === 'ai-provider' && <AIProviderTab />}
+      {activeTab === 'apps' && <AppsTab />}
       {activeTab === 'mcp' && <McpTab />}
       {activeTab === 'plugins' && <PluginsTab />}
       {activeTab === 'audit' && <AuditTrailTab />}
@@ -158,7 +183,7 @@ function ClientSetupTab() {
 
       const walk = (nodes: Array<Record<string, unknown>>) => {
         for (const n of nodes) {
-          if (n.type === 'FILE') {
+          if (n.type === 'document' || n.type === 'FILE') {
             totalFiles++;
             // Check metadata for source URL
             if (!scrapedUrl && n.metadata) {
@@ -188,32 +213,13 @@ function ClientSetupTab() {
   useEffect(() => { fetchStats(); }, [fetchStats]);
 
   const handleRefresh = async () => {
-    if (!knowledgeStats?.scrapedUrl) return;
     setRefreshing(true);
 
-    // Delete old scraped files first
-    try {
-      const res = await fetch('/api/knowledge/files');
-      if (res.ok) {
-        const tree = await res.json();
-        // Find and delete all scraped root folders
-        const walk = (nodes: Array<Record<string, unknown>>) => {
-          for (const n of nodes) {
-            if ((n.tags as string || '').includes('scraped') && !n.parentId) {
-              // Delete this root folder (cascades)
-              fetch(`/api/knowledge/files?id=${n.id}`, { method: 'DELETE' }).catch(() => {});
-            }
-          }
-        };
-        walk(tree);
-      }
-    } catch { /* continue anyway */ }
+    // Als er een bekende URL is, pre-fill die in de wizard
+    if (knowledgeStats?.scrapedUrl) {
+      setOnboardingUrl(knowledgeStats.scrapedUrl);
+    }
 
-    // Wait a moment for deletes to complete
-    await new Promise(r => setTimeout(r, 1000));
-
-    // Open the wizard with the URL pre-filled
-    setOnboardingUrl(knowledgeStats.scrapedUrl);
     openOnboardingWizard();
     setRefreshing(false);
   };
@@ -232,7 +238,7 @@ function ClientSetupTab() {
 
   const hasKnowledge = knowledgeStats && knowledgeStats.totalFiles > 0;
   const scrapedDate = knowledgeStats?.scrapedAt
-    ? new Date(knowledgeStats.scrapedAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+    ? new Date(knowledgeStats.scrapedAt).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' })
     : null;
 
   return (
@@ -280,7 +286,7 @@ function ClientSetupTab() {
                 ) : (
                   <RefreshCw className="h-[1rem] w-[1rem]" />
                 )}
-                Refresh Knowledge Base{knowledgeStats.scrapedUrl ? ` (${new URL(knowledgeStats.scrapedUrl).hostname})` : ''}
+                Kennisbank Vernieuwen{knowledgeStats.scrapedUrl ? ` (${new URL(knowledgeStats.scrapedUrl).hostname})` : ''}
               </Button>
 
               <p className="text-[0.75rem] text-muted-foreground">
@@ -306,6 +312,177 @@ function ClientSetupTab() {
       </Card>
 
       <OnboardingWizard />
+    </div>
+  );
+}
+
+/* ================================================================== */
+/*  Apps Tab                                                           */
+/* ================================================================== */
+
+const APPS_ICON_MAP: Record<string, LucideIcon> = {
+  LayoutDashboard,
+  MessageSquare,
+  Bot,
+  BookOpen,
+  FolderKanban,
+  Clock,
+  Handshake,
+  BookUser,
+  ShoppingCart,
+  Receipt,
+  Package,
+  CalendarDays,
+  Users,
+  Mail,
+  Globe,
+  Factory,
+  Monitor,
+  Car,
+  Blocks,
+  BarChart3,
+  Shield,
+  Settings,
+};
+
+interface AppToggleRecord {
+  id: string;
+  appId: string;
+  name: string;
+  icon: string;
+  href: string;
+  category: string;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+function AppsTab() {
+  const [apps, setApps] = useState<AppToggleRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [toggling, setToggling] = useState<string | null>(null);
+
+  const fetchApps = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/apps');
+      if (res.ok) {
+        const data = await res.json();
+        setApps(data);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchApps(); }, [fetchApps]);
+
+  const handleToggle = async (appId: string, enabled: boolean) => {
+    setToggling(appId);
+    try {
+      const res = await fetch('/api/admin/apps', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appId, enabled }),
+      });
+      if (res.ok) {
+        setApps((prev) =>
+          prev.map((a) => (a.appId === appId ? { ...a, enabled } : a))
+        );
+      }
+    } finally {
+      setToggling(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-[10rem]">
+        <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const coreApps = apps.filter((a) => a.category === 'core');
+  const toggleableApps = apps.filter((a) => a.category === 'apps');
+
+  return (
+    <div className="flex flex-col gap-[1.5rem]">
+      {/* Core apps */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[1.125rem]">Vaste Apps</CardTitle>
+          <CardDescription>
+            Deze apps zijn altijd beschikbaar en kunnen niet uitgeschakeld worden.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[0.75rem]">
+            {coreApps.map((app) => {
+              const Icon = APPS_ICON_MAP[app.icon] || LayoutGrid;
+              return (
+                <div
+                  key={app.appId}
+                  className="flex items-center gap-[0.75rem] rounded-[var(--radius)] border bg-muted/30 p-[0.75rem] opacity-60"
+                >
+                  <div className="flex h-[2.25rem] w-[2.25rem] shrink-0 items-center justify-center rounded-[var(--radius)] bg-muted">
+                    <Icon className="h-[1.125rem] w-[1.125rem] text-muted-foreground" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[0.875rem] font-medium truncate">{app.name}</p>
+                    <p className="text-[0.75rem] text-muted-foreground">Altijd actief</p>
+                  </div>
+                  <Switch checked disabled className="opacity-50" />
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Toggleable apps */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-[1.125rem]">Actieve Apps</CardTitle>
+          <CardDescription>
+            Klik om aan of uit te zetten. Alleen ingeschakelde apps verschijnen in het menu.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[0.75rem]">
+            {toggleableApps.map((app) => {
+              const Icon = APPS_ICON_MAP[app.icon] || LayoutGrid;
+              return (
+                <div
+                  key={app.appId}
+                  className={`flex items-center gap-[0.75rem] rounded-[var(--radius)] border p-[0.75rem] transition-colors ${
+                    app.enabled
+                      ? 'border-primary/30 bg-primary/5'
+                      : 'bg-muted/10'
+                  }`}
+                >
+                  <div className={`flex h-[2.25rem] w-[2.25rem] shrink-0 items-center justify-center rounded-[var(--radius)] ${
+                    app.enabled ? 'bg-primary/10' : 'bg-muted'
+                  }`}>
+                    <Icon className={`h-[1.125rem] w-[1.125rem] ${
+                      app.enabled ? 'text-primary' : 'text-muted-foreground'
+                    }`} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[0.875rem] font-medium truncate">{app.name}</p>
+                    <p className="text-[0.75rem] text-muted-foreground">
+                      {app.enabled ? 'Ingeschakeld' : 'Uitgeschakeld'}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={app.enabled}
+                    disabled={toggling === app.appId}
+                    onCheckedChange={(checked) => handleToggle(app.appId, checked)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -421,7 +598,7 @@ function BrandingTab() {
                 <>
                   <Upload className="h-[2rem] w-[2rem] text-muted-foreground" />
                   <p className="text-[0.875rem] text-muted-foreground">
-                    Drag and drop your logo here, or click to browse
+                    Sleep je logo hierheen, of klik om te bladeren
                   </p>
                 </>
               )}
@@ -439,12 +616,12 @@ function BrandingTab() {
         {/* Company Name + Colors */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-[1.125rem]">Brand Settings</CardTitle>
+            <CardTitle className="text-[1.125rem]">Huisstijl Instellingen</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-[1rem]">
             <div>
               <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-                Company Name
+                Bedrijfsnaam
               </label>
               <Input
                 value={companyName}
@@ -455,7 +632,7 @@ function BrandingTab() {
             <div className="grid gap-[1rem] sm:grid-cols-2">
               <div>
                 <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-                  Primary Color
+                  Hoofdkleur
                 </label>
                 <div className="flex gap-[0.5rem]">
                   <Input
@@ -473,7 +650,7 @@ function BrandingTab() {
               </div>
               <div>
                 <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-                  Secondary Color
+                  Secundaire Kleur
                 </label>
                 <div className="flex gap-[0.5rem]">
                   <Input
@@ -513,8 +690,8 @@ function BrandingTab() {
                 )}
                 <p className="text-[0.875rem] text-muted-foreground">
                   {faviconPreview
-                    ? 'Click to change favicon'
-                    : 'Upload favicon (32x32 recommended)'}
+                    ? 'Klik om favicon te wijzigen'
+                    : 'Upload favicon (32x32 aanbevolen)'}
                 </p>
                 <input
                   ref={faviconInputRef}
@@ -531,7 +708,7 @@ function BrandingTab() {
                 Tone of Voice
               </label>
               <Textarea
-                placeholder="Describe the desired communication style (e.g., professional, casual, friendly, authoritative)..."
+                placeholder="Beschrijf de gewenste communicatiestijl (bijv. professioneel, informeel, vriendelijk, zakelijk)..."
                 value={toneOfVoice}
                 onChange={(e) => setToneOfVoice(e.target.value)}
                 rows={4}
@@ -549,7 +726,7 @@ function BrandingTab() {
       {/* Live Preview */}
       <Card className="self-start">
         <CardHeader>
-          <CardTitle className="text-[1.125rem]">Live Preview</CardTitle>
+          <CardTitle className="text-[1.125rem]">Live Voorbeeld</CardTitle>
         </CardHeader>
         <CardContent>
           <div
@@ -638,7 +815,7 @@ function UsersTab() {
           name: u.name || '',
           email: u.email,
           role: u.role,
-          lastLogin: u.updatedAt ? new Date(u.updatedAt as string).toLocaleString('nl-NL') : 'Never',
+          lastLogin: u.updatedAt ? new Date(u.updatedAt as string).toLocaleString('nl-NL') : 'Nooit',
         })));
       }
     } finally {
@@ -707,10 +884,10 @@ function UsersTab() {
     <div className="flex flex-col gap-[1rem]">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-[1.125rem]">User Management</CardTitle>
+          <CardTitle className="text-[1.125rem]">Gebruikersbeheer</CardTitle>
           <Button size="sm" onClick={openAddDialog}>
             <Plus className="mr-[0.375rem] h-[1rem] w-[1rem]" />
-            Add User
+            Nieuwe Gebruiker
           </Button>
         </CardHeader>
         <CardContent>
@@ -720,21 +897,21 @@ function UsersTab() {
             </div>
           ) : users.length === 0 ? (
             <p className="text-center text-[0.875rem] text-muted-foreground py-[2rem]">
-              Nog geen gebruikers. Klik op &quot;Add User&quot; om er een aan te maken.
+              Nog geen gebruikers. Klik op &quot;Nieuwe Gebruiker&quot; om er een aan te maken.
             </p>
           ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[0.875rem]">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
-                  <th className="pb-[0.75rem] pr-[1rem] font-medium">Name</th>
-                  <th className="pb-[0.75rem] pr-[1rem] font-medium">Email</th>
-                  <th className="pb-[0.75rem] pr-[1rem] font-medium">Role</th>
+                  <th className="pb-[0.75rem] pr-[1rem] font-medium">Naam</th>
+                  <th className="pb-[0.75rem] pr-[1rem] font-medium">E-mail</th>
+                  <th className="pb-[0.75rem] pr-[1rem] font-medium">Rol</th>
                   <th className="pb-[0.75rem] pr-[1rem] font-medium">
-                    Last Login
+                    Laatste Login
                   </th>
                   <th className="pb-[0.75rem] font-medium text-right">
-                    Actions
+                    Acties
                   </th>
                 </tr>
               </thead>
@@ -813,28 +990,28 @@ function UsersTab() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editingUser ? 'Edit User' : 'Add New User'}
+              {editingUser ? 'Gebruiker Bewerken' : 'Nieuwe Gebruiker'}
             </DialogTitle>
             <DialogDescription>
               {editingUser
-                ? 'Update the user details below.'
-                : 'Fill in the details to create a new user.'}
+                ? 'Pas de gegevens van deze gebruiker aan.'
+                : 'Vul de gegevens in om een nieuwe gebruiker aan te maken.'}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-[1rem]">
             <div>
               <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-                Name
+                Naam
               </label>
               <Input
-                placeholder="Full name"
+                placeholder="Volledige naam"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
               />
             </div>
             <div>
               <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-                Email
+                E-mail
               </label>
               <Input
                 type="email"
@@ -845,12 +1022,12 @@ function UsersTab() {
             </div>
             <div>
               <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-                Password
+                Wachtwoord
               </label>
               <Input
                 type="password"
                 placeholder={
-                  editingUser ? 'Leave blank to keep current' : 'Password'
+                  editingUser ? 'Laat leeg om huidig wachtwoord te behouden' : 'Wachtwoord'
                 }
                 value={formPassword}
                 onChange={(e) => setFormPassword(e.target.value)}
@@ -858,7 +1035,7 @@ function UsersTab() {
             </div>
             <div>
               <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-                Role
+                Rol
               </label>
               <Select
                 value={formRole}
@@ -868,21 +1045,21 @@ function UsersTab() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="USER">User</SelectItem>
-                  <SelectItem value="ADMIN">Admin</SelectItem>
+                  <SelectItem value="USER">Gebruiker</SelectItem>
+                  <SelectItem value="ADMIN">Beheerder</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Cancel
+              Annuleren
             </Button>
             <Button
               onClick={handleSave}
               disabled={!formName.trim() || !formEmail.trim()}
             >
-              {editingUser ? 'Update' : 'Create'}
+              {editingUser ? 'Opslaan' : 'Aanmaken'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1241,22 +1418,22 @@ function AuditTrailTab() {
     <div className="flex flex-col gap-[1rem]">
       <Card>
         <CardHeader>
-          <CardTitle className="text-[1.125rem]">Document Audit Trail</CardTitle>
-          <CardDescription>Track who accessed, edited, and discussed documents — when and where.</CardDescription>
+          <CardTitle className="text-[1.125rem]">Document Logboek</CardTitle>
+          <CardDescription>Bekijk wie documenten heeft geopend, bewerkt en besproken -- wanneer en waar.</CardDescription>
         </CardHeader>
         <CardContent>
           {/* Filters */}
           <div className="flex flex-wrap gap-[0.5rem] mb-[1rem]">
             <Select value={filterAction} onValueChange={(v) => { setFilterAction(v === 'all' ? '' : v); setPage(1); }}>
               <SelectTrigger className="w-[10rem] h-[2rem] text-[0.8125rem]">
-                <SelectValue placeholder="All actions" />
+                <SelectValue placeholder="Alle acties" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All actions</SelectItem>
-                <SelectItem value="VIEW">View</SelectItem>
-                <SelectItem value="EDIT">Edit</SelectItem>
-                <SelectItem value="TAG_IN_CHAT">Tagged in Chat</SelectItem>
-                <SelectItem value="DISCUSS">Discussed</SelectItem>
+                <SelectItem value="all">Alle acties</SelectItem>
+                <SelectItem value="VIEW">Bekeken</SelectItem>
+                <SelectItem value="EDIT">Bewerkt</SelectItem>
+                <SelectItem value="TAG_IN_CHAT">Getagd in Chat</SelectItem>
+                <SelectItem value="DISCUSS">Besproken</SelectItem>
               </SelectContent>
             </Select>
             <Input
@@ -1274,31 +1451,31 @@ function AuditTrailTab() {
               placeholder="To"
             />
             <Button size="sm" variant="outline" onClick={fetchLogs} className="h-[2rem]">
-              {loading ? <Loader2 className="h-[0.75rem] w-[0.75rem] animate-spin" /> : 'Search'}
+              {loading ? <Loader2 className="h-[0.75rem] w-[0.75rem] animate-spin" /> : 'Zoeken'}
             </Button>
           </div>
 
           {/* Results count */}
-          <p className="text-[0.75rem] text-muted-foreground mb-[0.5rem]">{total} audit entries found</p>
+          <p className="text-[0.75rem] text-muted-foreground mb-[0.5rem]">{total} logboek items gevonden</p>
 
           {/* Table */}
           <div className="border rounded-[var(--radius)] overflow-hidden">
             <table className="w-full text-[0.8125rem]">
               <thead>
                 <tr className="border-b bg-muted/50">
-                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Date/Time</th>
-                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">User</th>
-                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Action</th>
+                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Datum/Tijd</th>
+                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Gebruiker</th>
+                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Actie</th>
                   <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Document</th>
-                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Source</th>
-                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Session</th>
+                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Bron</th>
+                  <th className="text-left px-[0.75rem] py-[0.5rem] font-medium">Sessie</th>
                 </tr>
               </thead>
               <tbody>
                 {logs.length === 0 && (
                   <tr>
                     <td colSpan={6} className="text-center py-[2rem] text-muted-foreground">
-                      {loading ? 'Loading...' : 'No audit entries found'}
+                      {loading ? 'Laden...' : 'Geen logboek items gevonden'}
                     </td>
                   </tr>
                 )}
@@ -1324,7 +1501,7 @@ function AuditTrailTab() {
                     <td className="px-[0.75rem] py-[0.5rem]">
                       {log.sessionId ? (
                         <a href={`/chat/${log.sessionId}`} className="text-primary hover:underline text-[0.75rem]">
-                          View chat
+                          Bekijk chat
                         </a>
                       ) : (
                         <span className="text-muted-foreground">—</span>
@@ -1339,9 +1516,9 @@ function AuditTrailTab() {
           {/* Pagination */}
           {total > 25 && (
             <div className="flex items-center justify-between mt-[0.75rem]">
-              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
-              <span className="text-[0.75rem] text-muted-foreground">Page {page} of {Math.ceil(total / 25)}</span>
-              <Button variant="outline" size="sm" disabled={page >= Math.ceil(total / 25)} onClick={() => setPage((p) => p + 1)}>Next</Button>
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Vorige</Button>
+              <span className="text-[0.75rem] text-muted-foreground">Pagina {page} van {Math.ceil(total / 25)}</span>
+              <Button variant="outline" size="sm" disabled={page >= Math.ceil(total / 25)} onClick={() => setPage((p) => p + 1)}>Volgende</Button>
             </div>
           )}
         </CardContent>
