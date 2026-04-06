@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { resolveContact } from '@/lib/contact-sync';
 
 async function getNextPOSNumber(): Promise<string> {
   const year = new Date().getFullYear();
@@ -90,10 +91,25 @@ export async function POST(req: NextRequest) {
 
     const amountTotal = orderLines.reduce((sum: number, l: { subtotal: number }) => sum + l.subtotal, 0);
 
+    // Auto-resolve contact if customerName provided (Odoo res.partner pattern)
+    let contactId: string | undefined;
+    if (customerName) {
+      try {
+        contactId = await resolveContact({
+          name: customerName,
+          userId: session.user.id,
+          isCustomer: true,
+        });
+      } catch (e) {
+        console.warn('[POS_POST] resolveContact failed:', e);
+      }
+    }
+
     const order = await prisma.posOrder.create({
       data: {
         sessionId,
         number,
+        contactId: contactId ?? null,
         customerName: customerName || null,
         amountTotal: Math.round(amountTotal * 100) / 100,
         userId: session.user.id,

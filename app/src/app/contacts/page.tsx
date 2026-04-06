@@ -56,6 +56,10 @@ import {
   Users,
   ChevronRight,
   X,
+  TrendingUp,
+  Receipt,
+  ShoppingCart,
+  DollarSign,
 } from 'lucide-react';
 
 /* ---------- Types (mirrors Odoo res.partner fields) ---------- */
@@ -112,9 +116,18 @@ interface Contact {
   avatar: string | null;
   userId: string;
   active: boolean;
+  activity?: ContactActivity;
   _count: { children: number };
   createdAt: string;
   updatedAt: string;
+}
+
+interface ContactActivity {
+  leads: Array<{ id: string; name: string; stage: string; revenue: number; wonStatus: string }>;
+  invoices: Array<{ id: string; number: string; amount: number; status: string }>;
+  saleOrders: Array<{ id: string; number: string; amount: number; status: string }>;
+  webOrders: Array<{ id: string; orderNumber: string; amount: number; status: string }>;
+  posOrders: Array<{ id: string; number: string; amount: number; status: string }>;
 }
 
 interface ContactStats {
@@ -839,8 +852,16 @@ function ContactDetailPanel({
       {/* Body — Odoo notebook tabs */}
       <ScrollArea className="flex-1">
         <Tabs defaultValue="info" className="p-[1.5rem]">
-          <TabsList className="mb-[1rem]">
+          <TabsList className="mb-[1rem] flex-wrap h-auto gap-[0.25rem]">
             <TabsTrigger value="info">Gegevens</TabsTrigger>
+            <TabsTrigger value="activity">
+              Activiteit
+              {contact.activity && (contact.activity.leads.length + contact.activity.invoices.length + contact.activity.saleOrders.length + contact.activity.webOrders.length + contact.activity.posOrders.length) > 0 && (
+                <Badge variant="secondary" className="ml-[0.375rem] text-[0.625rem] px-[0.375rem] py-0 min-w-[1.25rem] h-[1.125rem]">
+                  {contact.activity.leads.length + contact.activity.invoices.length + contact.activity.saleOrders.length + contact.activity.webOrders.length + contact.activity.posOrders.length}
+                </Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="contacts">
               Contacten {contact.children && contact.children.length > 0 && `(${contact.children.length})`}
             </TabsTrigger>
@@ -948,7 +969,175 @@ function ContactDetailPanel({
             </div>
           </TabsContent>
 
-          {/* ===== Tab 2: Contacts — Odoo child_ids kanban ===== */}
+          {/* ===== Tab 2: Activity — 360-view across all apps ===== */}
+          <TabsContent value="activity" className="space-y-[1rem]">
+            {contact.activity ? (
+              <>
+                {/* CRM Leads */}
+                {contact.activity.leads.length > 0 && (
+                  <ActivitySection
+                    title="CRM Leads"
+                    icon={<TrendingUp className="h-[0.875rem] w-[0.875rem]" />}
+                    count={contact.activity.leads.length}
+                  >
+                    {contact.activity.leads.map((lead) => (
+                      <div key={lead.id} className="flex items-center justify-between py-[0.5rem] px-[0.75rem] rounded-[var(--radius)] hover:bg-muted/30">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[0.8125rem] font-medium truncate">{lead.name}</div>
+                          <div className="text-[0.75rem] text-muted-foreground">{lead.stage}</div>
+                        </div>
+                        <div className="flex items-center gap-[0.5rem] shrink-0">
+                          {lead.revenue > 0 && (
+                            <span className="text-[0.75rem] font-medium">
+                              {new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(lead.revenue)}
+                            </span>
+                          )}
+                          <Badge
+                            variant="outline"
+                            className={`text-[0.625rem] ${
+                              lead.wonStatus === 'won' ? 'bg-green-50 text-green-700 border-green-200' :
+                              lead.wonStatus === 'lost' ? 'bg-red-50 text-red-700 border-red-200' :
+                              'bg-blue-50 text-blue-700 border-blue-200'
+                            }`}
+                          >
+                            {lead.wonStatus === 'won' ? 'Gewonnen' : lead.wonStatus === 'lost' ? 'Verloren' : 'Open'}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </ActivitySection>
+                )}
+
+                {/* Facturen */}
+                {contact.activity.invoices.length > 0 && (
+                  <ActivitySection
+                    title="Facturen"
+                    icon={<Receipt className="h-[0.875rem] w-[0.875rem]" />}
+                    count={contact.activity.invoices.length}
+                  >
+                    {contact.activity.invoices.map((inv) => (
+                      <div key={inv.id} className="flex items-center justify-between py-[0.5rem] px-[0.75rem] rounded-[var(--radius)] hover:bg-muted/30">
+                        <span className="text-[0.8125rem] font-medium">{inv.number}</span>
+                        <div className="flex items-center gap-[0.5rem]">
+                          <span className="text-[0.75rem] font-medium">
+                            {new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(inv.amount)}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[0.625rem] ${
+                              inv.status === 'paid' ? 'bg-green-50 text-green-700 border-green-200' :
+                              inv.status === 'posted' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                              inv.status === 'cancelled' ? 'bg-red-50 text-red-700 border-red-200' :
+                              'bg-yellow-50 text-yellow-700 border-yellow-200'
+                            }`}
+                          >
+                            {inv.status === 'paid' ? 'Betaald' : inv.status === 'posted' ? 'Verstuurd' : inv.status === 'cancelled' ? 'Geannuleerd' : 'Concept'}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </ActivitySection>
+                )}
+
+                {/* Verkoop */}
+                {contact.activity.saleOrders.length > 0 && (
+                  <ActivitySection
+                    title="Verkooporders"
+                    icon={<ShoppingCart className="h-[0.875rem] w-[0.875rem]" />}
+                    count={contact.activity.saleOrders.length}
+                  >
+                    {contact.activity.saleOrders.map((order) => (
+                      <div key={order.id} className="flex items-center justify-between py-[0.5rem] px-[0.75rem] rounded-[var(--radius)] hover:bg-muted/30">
+                        <span className="text-[0.8125rem] font-medium">{order.number}</span>
+                        <div className="flex items-center gap-[0.5rem]">
+                          <span className="text-[0.75rem] font-medium">
+                            {new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(order.amount)}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[0.625rem] ${
+                              order.status === 'done' ? 'bg-green-50 text-green-700 border-green-200' :
+                              order.status === 'confirmed' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                              order.status === 'cancelled' ? 'bg-red-50 text-red-700 border-red-200' :
+                              'bg-yellow-50 text-yellow-700 border-yellow-200'
+                            }`}
+                          >
+                            {order.status === 'done' ? 'Afgerond' : order.status === 'confirmed' ? 'Bevestigd' : order.status === 'cancelled' ? 'Geannuleerd' : 'Offerte'}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </ActivitySection>
+                )}
+
+                {/* Web Bestellingen */}
+                {contact.activity.webOrders.length > 0 && (
+                  <ActivitySection
+                    title="Webshop Bestellingen"
+                    icon={<Globe className="h-[0.875rem] w-[0.875rem]" />}
+                    count={contact.activity.webOrders.length}
+                  >
+                    {contact.activity.webOrders.map((order) => (
+                      <div key={order.id} className="flex items-center justify-between py-[0.5rem] px-[0.75rem] rounded-[var(--radius)] hover:bg-muted/30">
+                        <span className="text-[0.8125rem] font-medium">{order.orderNumber}</span>
+                        <div className="flex items-center gap-[0.5rem]">
+                          <span className="text-[0.75rem] font-medium">
+                            {new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(order.amount)}
+                          </span>
+                          <Badge variant="outline" className="text-[0.625rem]">
+                            {order.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </ActivitySection>
+                )}
+
+                {/* POS Orders */}
+                {contact.activity.posOrders.length > 0 && (
+                  <ActivitySection
+                    title="Kassa Bestellingen"
+                    icon={<DollarSign className="h-[0.875rem] w-[0.875rem]" />}
+                    count={contact.activity.posOrders.length}
+                  >
+                    {contact.activity.posOrders.map((order) => (
+                      <div key={order.id} className="flex items-center justify-between py-[0.5rem] px-[0.75rem] rounded-[var(--radius)] hover:bg-muted/30">
+                        <span className="text-[0.8125rem] font-medium">{order.number}</span>
+                        <div className="flex items-center gap-[0.5rem]">
+                          <span className="text-[0.75rem] font-medium">
+                            {new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(order.amount)}
+                          </span>
+                          <Badge variant="outline" className="text-[0.625rem]">
+                            {order.status === 'paid' ? 'Betaald' : order.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </ActivitySection>
+                )}
+
+                {/* Empty state */}
+                {contact.activity.leads.length === 0 &&
+                 contact.activity.invoices.length === 0 &&
+                 contact.activity.saleOrders.length === 0 &&
+                 contact.activity.webOrders.length === 0 &&
+                 contact.activity.posOrders.length === 0 && (
+                  <div className="flex flex-col items-center py-[2rem] text-center">
+                    <FileText className="h-[2rem] w-[2rem] text-muted-foreground/50 mb-[0.5rem]" />
+                    <p className="text-[0.875rem] text-muted-foreground">
+                      Nog geen gekoppelde leads, facturen of bestellingen
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="flex items-center justify-center py-[2rem]">
+                <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ===== Tab 3: Contacts — Odoo child_ids kanban ===== */}
           <TabsContent value="contacts">
             {contact.children && contact.children.length > 0 ? (
               <div className="space-y-[0.5rem]">
@@ -1034,6 +1223,34 @@ function DetailRow({
       <div className="text-[0.8125rem]">
         <span className="text-[0.75rem] text-muted-foreground block">{label}</span>
         <span>{value}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Activity Section — collapsible group for contact 360-view ---------- */
+function ActivitySection({
+  title,
+  icon,
+  count,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-[var(--radius)] border">
+      <div className="flex items-center gap-[0.5rem] px-[0.75rem] py-[0.5rem] bg-muted/30 border-b">
+        {icon}
+        <span className="text-[0.8125rem] font-medium flex-1">{title}</span>
+        <Badge variant="secondary" className="text-[0.625rem] px-[0.375rem] py-0 min-w-[1.25rem] h-[1.125rem]">
+          {count}
+        </Badge>
+      </div>
+      <div className="divide-y">
+        {children}
       </div>
     </div>
   );

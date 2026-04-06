@@ -859,6 +859,8 @@ model Employee {
   directReports    Employee[]      @relation("EmployeeManager")
   jobPositionId    String?
   jobPosition      JobPosition?    @relation(fields: [jobPositionId], references: [id])
+  contactId        String?                          // Employee IS a contact (res.partner pattern)
+  contact          Contact?        @relation(fields: [contactId], references: [id])
   userId           String?
   startDate        DateTime?
   address          String?
@@ -983,8 +985,10 @@ model CrmLead {
   recurringPlanMonths Int             @default(0)       // Duration in months
 
   // Contact info
-  contactName         String?                           // Person name
-  partnerName         String?                           // Company name
+  contactId           String?                           // Link to Contact (res.partner pattern)
+  contact             Contact?        @relation(fields: [contactId], references: [id])
+  contactName         String?                           // Person name (denormalized)
+  partnerName         String?                           // Company name (denormalized)
   email               String?
   phone               String?
   mobile              String?
@@ -1034,6 +1038,7 @@ model CrmLead {
   @@index([wonStatus])
   @@index([type])
   @@index([priority, createdAt])
+  @@index([contactId])
 }
 
 // Odoo-inspired module system — each customer customization is a "module"
@@ -1142,6 +1147,14 @@ model Contact {
 
   active        Boolean   @default(true)        // Odoo: active (for archiving)
 
+  // Reverse relations — Contact as central entity (like Odoo res.partner)
+  crmLeads      CrmLead[]
+  invoices      Invoice[]
+  saleOrders    SaleOrder[]
+  webOrders     WebOrder[]
+  posOrders     PosOrder[]
+  employees     Employee[]
+
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -1162,7 +1175,9 @@ model Invoice {
   number          String         @unique        // Auto-generated: INV-2026-0001
   type            String         @default("invoice") // invoice | bill | credit_note
   status          String         @default("draft")   // draft | posted | paid | cancelled
-  customerName    String                        // Klantnaam (simpel, geen apart Contact model)
+  contactId       String?                        // Link to Contact (res.partner pattern)
+  contact         Contact?       @relation(fields: [contactId], references: [id])
+  customerName    String                        // Klantnaam (denormalized for display)
   customerEmail   String?
   customerAddress String?
   date            DateTime       @default(now()) // Factuurdatum
@@ -1183,6 +1198,7 @@ model Invoice {
   @@index([status])
   @@index([dueDate])
   @@index([customerName])
+  @@index([contactId])
 }
 
 model InvoiceLine {
@@ -1356,9 +1372,11 @@ model CalendarAttendee {
 model SaleOrder {
   id              String          @id @default(cuid())
   number          String          @unique           // Auto-generated: SO-2026-0001
-  customerName    String                            // Odoo: partner_id.name
-  customerEmail   String?                           // Odoo: partner_id.email
-  customerAddress String?                           // Odoo: partner_shipping_id
+  contactId       String?                           // Link to Contact (res.partner pattern)
+  contact         Contact?        @relation(fields: [contactId], references: [id])
+  customerName    String                            // Odoo: partner_id.name (denormalized)
+  customerEmail   String?                           // Odoo: partner_id.email (denormalized)
+  customerAddress String?                           // Odoo: partner_shipping_id (denormalized)
   status          String          @default("draft") // draft | sent | confirmed | cancelled | done
   dateOrder       DateTime        @default(now())   // Odoo: date_order
   validityDate    DateTime?                         // Odoo: validity_date (Expiration)
@@ -1380,6 +1398,7 @@ model SaleOrder {
   @@index([status])
   @@index([dateOrder])
   @@index([customerName])
+  @@index([contactId])
 }
 
 model SaleOrderLine {
@@ -1588,7 +1607,9 @@ model WebOrder {
   orderNumber     String   @unique          // Auto: WEB-2026-0001
   cartId          String   @unique
   cart            WebCart   @relation(fields: [cartId], references: [id])
-  customerName    String
+  contactId       String?                   // Link to Contact (res.partner pattern)
+  contact         Contact? @relation(fields: [contactId], references: [id])
+  customerName    String                    // Denormalized for display
   customerEmail   String?
   customerPhone   String?
   shippingAddress String?
@@ -1602,6 +1623,7 @@ model WebOrder {
   @@index([userId])
   @@index([status])
   @@index([createdAt])
+  @@index([contactId])
 }
 
 model WebOrderSequence {
@@ -1713,7 +1735,9 @@ model PosOrder {
   sessionId     String
   session       PosSession     @relation(fields: [sessionId], references: [id])
   number        String         @unique           // Auto: POS-0001
-  customerName  String?                          // Optioneel
+  contactId     String?                          // Link to Contact (res.partner pattern)
+  contact       Contact?       @relation(fields: [contactId], references: [id])
+  customerName  String?                          // Optioneel (denormalized)
   status        String         @default("draft") // draft | paid | cancelled
   amountTotal   Float          @default(0)
   amountPaid    Float          @default(0)
@@ -1728,6 +1752,7 @@ model PosOrder {
   @@index([userId])
   @@index([status])
   @@index([date])
+  @@index([contactId])
 }
 
 model PosOrderLine {

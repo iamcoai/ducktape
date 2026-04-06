@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, SaleOrderCreateSchema } from '@/lib/validate';
+import { resolveContact } from '@/lib/contact-sync';
 
 /* ------------------------------------------------------------------ */
 /*  Helper: generate next sale order number (SO-2026-0001)            */
@@ -112,10 +113,26 @@ export async function POST(req: NextRequest) {
     const totals = calculateTotals(lines);
     const number = await generateSaleOrderNumber();
 
+    // Auto-resolve contact (Odoo res.partner pattern)
+    let contactId: string | undefined;
+    if (rest.customerName) {
+      try {
+        contactId = await resolveContact({
+          name: rest.customerName,
+          email: rest.customerEmail,
+          userId: session.user.id,
+          isCustomer: true,
+        });
+      } catch (e) {
+        console.warn('[SALES_POST] resolveContact failed:', e);
+      }
+    }
+
     const order = await prisma.saleOrder.create({
       data: {
         number,
         ...rest,
+        contactId: contactId ?? null,
         customerEmail: rest.customerEmail || null,
         customerAddress: rest.customerAddress || null,
         paymentTerms: rest.paymentTerms || null,

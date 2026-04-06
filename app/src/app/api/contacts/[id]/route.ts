@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, ContactUpdateSchema } from '@/lib/validate';
+import { getContactActivity, syncContactToEntities } from '@/lib/contact-sync';
 
 /**
  * GET /api/contacts/[id] — Get single contact with children
@@ -47,7 +48,10 @@ export async function GET(
       return NextResponse.json({ error: 'Contact niet gevonden' }, { status: 404 });
     }
 
-    return NextResponse.json(contact);
+    // Include activity from all linked apps (360-view)
+    const activity = await getContactActivity(id);
+
+    return NextResponse.json({ ...contact, activity });
   } catch (error) {
     console.error('[CONTACT_GET]', error);
     return NextResponse.json({ error: 'Fout bij ophalen contact' }, { status: 500 });
@@ -104,6 +108,13 @@ export async function PATCH(
         _count: { select: { children: true } },
       },
     });
+
+    // Sync denormalized fields to all linked entities (name, email, phone changes)
+    if (data.name || data.email || data.phone || data.mobile) {
+      syncContactToEntities(id).catch((e) =>
+        console.warn('[CONTACT_PATCH] syncContactToEntities failed:', e)
+      );
+    }
 
     return NextResponse.json(contact);
   } catch (error) {

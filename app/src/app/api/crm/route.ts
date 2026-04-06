@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, CrmLeadCreateSchema } from '@/lib/validate';
+import { resolveContact } from '@/lib/contact-sync';
 
 /**
  * GET /api/crm — List CRM leads with filters
@@ -81,6 +82,23 @@ export async function POST(req: NextRequest) {
     // Auto-set probability to 100 if stage is won
     const probability = stage.isWon ? 100 : (data.probability ?? 10);
 
+    // Auto-resolve contact (Odoo res.partner pattern)
+    let contactId: string | undefined;
+    const contactName = data.contactName ?? data.partnerName;
+    if (contactName) {
+      try {
+        contactId = await resolveContact({
+          name: contactName,
+          email: data.email,
+          phone: data.phone,
+          userId: session.user.id,
+          isCustomer: true,
+        });
+      } catch (e) {
+        console.warn('[CRM_POST] resolveContact failed, continuing without link:', e);
+      }
+    }
+
     const lead = await prisma.crmLead.create({
       data: {
         name: data.name,
@@ -92,6 +110,7 @@ export async function POST(req: NextRequest) {
         probability,
         recurringRevenue: data.recurringRevenue ?? 0,
         recurringPlanMonths: data.recurringPlanMonths ?? 0,
+        contactId: contactId ?? null,
         contactName: data.contactName ?? null,
         partnerName: data.partnerName ?? null,
         email: data.email ?? null,

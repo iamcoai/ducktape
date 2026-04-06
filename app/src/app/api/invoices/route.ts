@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, InvoiceCreateSchema } from '@/lib/validate';
+import { resolveContact } from '@/lib/contact-sync';
 
 /* ------------------------------------------------------------------ */
 /*  Helper: generate next invoice number (INV-2026-0001)              */
@@ -119,11 +120,28 @@ export async function POST(req: NextRequest) {
     // Generate invoice number
     const number = await generateInvoiceNumber(type);
 
+    // Auto-resolve contact (Odoo res.partner pattern)
+    let contactId: string | undefined;
+    if (rest.customerName) {
+      try {
+        contactId = await resolveContact({
+          name: rest.customerName,
+          email: rest.customerEmail,
+          userId: session.user.id,
+          isCustomer: type === 'invoice' || type === 'credit_note',
+          isSupplier: type === 'bill',
+        });
+      } catch (e) {
+        console.warn('[INVOICE_POST] resolveContact failed:', e);
+      }
+    }
+
     const invoice = await prisma.invoice.create({
       data: {
         number,
         type,
         ...rest,
+        contactId: contactId ?? null,
         customerEmail: rest.customerEmail || null,
         customerAddress: rest.customerAddress || null,
         notes: rest.notes || null,

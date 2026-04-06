@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { resolveContact } from '@/lib/contact-sync';
 
 // Generate order number: WEB-2026-0001
 async function generateOrderNumber(): Promise<string> {
@@ -52,12 +53,27 @@ export async function POST(req: NextRequest) {
     // Generate order number
     const orderNumber = await generateOrderNumber();
 
+    // Auto-resolve contact (Odoo res.partner pattern)
+    let contactId: string | undefined;
+    try {
+      contactId = await resolveContact({
+        name: customerName,
+        email: customerEmail,
+        phone: customerPhone,
+        userId: session.user!.id,
+        isCustomer: true,
+      });
+    } catch (e) {
+      console.warn('[CHECKOUT_POST] resolveContact failed:', e);
+    }
+
     // Create order and mark cart as completed in a transaction
     const order = await prisma.$transaction(async (tx) => {
       const newOrder = await tx.webOrder.create({
         data: {
           orderNumber,
           cartId: cart.id,
+          contactId: contactId ?? null,
           customerName,
           customerEmail: customerEmail || null,
           customerPhone: customerPhone || null,
