@@ -34,6 +34,7 @@ model User {
   checkpoints        AgentCheckpoint[]
   auditEntries       SessionAuditEntry[]
   sandboxConfig      ClientSandboxConfig?
+  modules            PlatformModule[]
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 }
@@ -834,4 +835,60 @@ model BranchTemplate {
   keywords    String            // JSON array: ["loodgieter", "cv", "installateur"]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Odoo-inspired module system — each customer customization is a "module"
+model PlatformModule {
+  id            String   @id @default(cuid())
+  name          String   @unique  // "my-sales-agent", "custom-knowledge-pack"
+  displayName   String            // "Mijn Verkoop Agent"
+  version       String   @default("1.0.0")
+  description   String   @default("")
+  category      String   @default("custom") // "agents" | "knowledge" | "projects" | "workflows" | "custom"
+
+  // Odoo manifest pattern
+  manifest      String   @default("{}") // JSON: full manifest (depends, permissions, data, hooks)
+
+  // State machine (from Odoo ir_module_module)
+  state         String   @default("installed") // "uninstalled" | "to_install" | "installed" | "to_upgrade" | "to_remove"
+
+  // What entities belong to this module
+  entityType    String?  // "Agent" | "KnowledgeFile" | "Project" | null (multi-entity)
+  entityIds     String   @default("[]") // JSON array of entity IDs owned by this module
+
+  // Inheritance (Odoo _inherit pattern)
+  parentId      String?  // If this module extends another module
+  parent        PlatformModule?  @relation("ModuleInheritance", fields: [parentId], references: [id])
+  children      PlatformModule[] @relation("ModuleInheritance")
+
+  // Template vs custom
+  isTemplate    Boolean  @default(false) // true = our base template, false = customer customization
+  templateId    String?  // Which template this customization is based on
+
+  // Ownership
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+
+  installedAt   DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  versions      ModuleVersion[]
+
+  @@index([userId, state])
+  @@index([category])
+}
+
+model ModuleVersion {
+  id             String         @id @default(cuid())
+  moduleId       String
+  module         PlatformModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  version        String
+  changelog      String         @default("")
+  manifest       String         @default("{}") // JSON snapshot of manifest at this version
+  dataSnapshot   String         @default("{}") // JSON snapshot of all entity states
+  migrationType  String         @default("none") // "none" | "pre" | "post" | "end"
+  createdAt      DateTime       @default(now())
+
+  @@index([moduleId, version])
+  @@unique([moduleId, version])
 }

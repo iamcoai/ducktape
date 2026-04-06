@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { canCreateProject, logSandboxViolation } from '@/lib/sandbox-enforcer';
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -44,6 +45,13 @@ export async function POST(req: NextRequest) {
       { error: 'name, prefix, and departmentId are required' },
       { status: 400 }
     );
+  }
+
+  // Sandbox check: project limit
+  const sandboxCheck = await canCreateProject(session.user.id);
+  if (!sandboxCheck.allowed) {
+    await logSandboxViolation(session.user.id, 'PROJECT_CREATE', sandboxCheck.reason!);
+    return NextResponse.json({ error: sandboxCheck.reason }, { status: 403 });
   }
 
   const project = await prisma.project.create({

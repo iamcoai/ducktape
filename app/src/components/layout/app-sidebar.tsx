@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -13,11 +14,14 @@ import {
   Settings,
   Shield,
   PanelLeftClose,
+  Puzzle,
+  HelpCircle,
   PanelLeft,
   Zap,
   Target,
   ShieldCheck,
   Clock,
+  Blocks,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -26,20 +30,23 @@ import { Separator } from '@/components/ui/separator';
 import { useSidebarStore } from '@/lib/stores/sidebar-store';
 
 const navItems = [
-  { label: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { label: 'Chat', href: '/chat', icon: MessageSquare },
-  { label: 'Projects', href: '/projects', icon: Kanban },
-  { label: 'Knowledge', href: '/knowledge', icon: BookOpen },
-  { label: 'Agents', href: '/agents', icon: Bot },
-  { label: 'Routines', href: '/routines', icon: Clock },
+  { label: 'Overzicht', href: '/', icon: LayoutDashboard },
+  { label: 'AI Chat', href: '/chat', icon: MessageSquare },
+  { label: 'Mijn Projecten', href: '/projects', icon: Kanban },
+  { label: 'Mijn Kennisbank', href: '/knowledge', icon: BookOpen },
+  { label: 'Mijn AI Assistenten', href: '/agents', icon: Bot },
+  { label: 'Modules', href: '/modules', icon: Blocks },
+  { label: 'Automatische Taken', href: '/routines', icon: Clock },
   { label: 'Doelen', href: '/goals', icon: Target },
   { label: 'Goedkeuringen', href: '/approvals', icon: ShieldCheck, adminOnly: true },
-  { label: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { label: 'Statistieken', href: '/analytics', icon: BarChart3 },
 ];
 
 const bottomItems = [
-  { label: 'Settings', href: '/settings', icon: Settings },
-  { label: 'Admin', href: '/admin', icon: Shield, adminOnly: true },
+  { label: 'Uitbreidingen', href: '/admin?tab=plugins', icon: Puzzle },
+  { label: 'Hulp', href: '/chat?support=true', icon: HelpCircle },
+  { label: 'Instellingen', href: '/settings', icon: Settings },
+  { label: 'Beheer', href: '/admin', icon: Shield, adminOnly: true },
 ];
 
 export function AppSidebar() {
@@ -47,6 +54,14 @@ export function AppSidebar() {
   const { isOpen, toggle } = useSidebarStore();
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === 'ADMIN';
+  const [companyName, setCompanyName] = useState('');
+
+  useEffect(() => {
+    fetch('/api/admin/branding')
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d?.companyName) setCompanyName(d.companyName); })
+      .catch(() => {});
+  }, []);
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -60,7 +75,7 @@ export function AppSidebar() {
         <div className="flex h-[3.5rem] items-center gap-[0.5rem] border-b px-[1rem]">
           <Zap className="h-[1.5rem] w-[1.5rem] text-primary shrink-0" />
           {isOpen && (
-            <span className="text-[1.125rem] font-bold tracking-tight">SOLARIF</span>
+            <span className="text-[1.125rem] font-bold tracking-tight">{companyName || 'Mijn Werkruimte'}</span>
           )}
           <Button
             variant="ghost"

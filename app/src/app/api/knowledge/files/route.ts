@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { processDocument } from '@/lib/knowledge-processor';
 import { getAccessibleResourceIds } from '@/lib/access-control';
+import { canCreateKnowledgeDoc, logSandboxViolation } from '@/lib/sandbox-enforcer';
 
 /* ------------------------------------------------------------------ */
 /*  GET  — Return the full file tree (recursive)                       */
@@ -104,6 +105,15 @@ export async function POST(req: NextRequest) {
       type: 'FOLDER' | 'FILE';
       parentId?: string | null;
     };
+
+    // Sandbox check: knowledge document limit (only for files, not folders)
+    if (type === 'FILE') {
+      const sandboxCheck = await canCreateKnowledgeDoc(session.user.id);
+      if (!sandboxCheck.allowed) {
+        await logSandboxViolation(session.user.id, 'KNOWLEDGE_CREATE', sandboxCheck.reason!);
+        return NextResponse.json({ error: sandboxCheck.reason }, { status: 403 });
+      }
+    }
 
     if (!name || !type) {
       return NextResponse.json(

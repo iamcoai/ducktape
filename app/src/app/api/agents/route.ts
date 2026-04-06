@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, AgentCreateSchema } from '@/lib/validate';
+import { canCreateAgent, logSandboxViolation } from '@/lib/sandbox-enforcer';
 
 export async function GET() {
   try {
@@ -31,6 +32,13 @@ export async function POST(req: NextRequest) {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Sandbox check: agent limit
+    const sandboxCheck = await canCreateAgent(session.user.id);
+    if (!sandboxCheck.allowed) {
+      await logSandboxViolation(session.user.id, 'AGENT_CREATE', sandboxCheck.reason!);
+      return NextResponse.json({ error: sandboxCheck.reason }, { status: 403 });
     }
 
     const parsed = parseBody(AgentCreateSchema, await req.json());
