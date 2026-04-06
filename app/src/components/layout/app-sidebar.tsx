@@ -22,6 +22,11 @@ import {
   ShieldCheck,
   Clock,
   Blocks,
+  Receipt,
+  Mail,
+  CalendarDays,
+  Users,
+  Handshake,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -33,8 +38,13 @@ const navItems = [
   { label: 'Overzicht', href: '/', icon: LayoutDashboard },
   { label: 'AI Chat', href: '/chat', icon: MessageSquare },
   { label: 'Mijn Projecten', href: '/projects', icon: Kanban },
+  { label: 'CRM', href: '/crm', icon: Handshake },
   { label: 'Mijn Kennisbank', href: '/knowledge', icon: BookOpen },
   { label: 'Mijn AI Assistenten', href: '/agents', icon: Bot },
+  { label: 'Agenda', href: '/calendar', icon: CalendarDays },
+  { label: 'Facturen', href: '/invoices', icon: Receipt },
+  { label: 'Medewerkers', href: '/employees', icon: Users },
+  { label: 'E-mail Marketing', href: '/email-marketing', icon: Mail },
   { label: 'Modules', href: '/modules', icon: Blocks },
   { label: 'Automatische Taken', href: '/routines', icon: Clock },
   { label: 'Doelen', href: '/goals', icon: Target },

@@ -35,6 +35,9 @@ model User {
   auditEntries       SessionAuditEntry[]
   sandboxConfig      ClientSandboxConfig?
   modules            PlatformModule[]
+  invoices           Invoice[]
+  calendarEvents     CalendarEvent[]    @relation("CalendarOrganizer")
+  calendarAttendances CalendarAttendee[] @relation("CalendarAttendance")
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 }
@@ -415,16 +418,18 @@ model Notification {
 }
 
 model Department {
-  id          String    @id @default(cuid())
-  name        String    @unique
-  slug        String    @unique
-  description String?
-  icon        String    @default("Building2")
-  color       String    @default("#6366F1")
-  order       Int       @default(0)
-  projects    Project[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id           String        @id @default(cuid())
+  name         String        @unique
+  slug         String        @unique
+  description  String?
+  icon         String        @default("Building2")
+  color        String        @default("#6366F1")
+  order        Int           @default(0)
+  projects     Project[]
+  employees    Employee[]
+  jobPositions JobPosition[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 }
 
 model Project {
@@ -837,6 +842,199 @@ model BranchTemplate {
   updatedAt   DateTime @updatedAt
 }
 
+// HR / Employees — gebaseerd op Odoo hr module
+// Employee reuses existing Department model, optional link to User for platform access
+
+model Employee {
+  id               String          @id @default(cuid())
+  name             String
+  email            String?
+  phone            String?
+  jobTitle         String?
+  departmentId     String?
+  department       Department?     @relation(fields: [departmentId], references: [id])
+  managerId        String?
+  manager          Employee?       @relation("EmployeeManager", fields: [managerId], references: [id])
+  directReports    Employee[]      @relation("EmployeeManager")
+  jobPositionId    String?
+  jobPosition      JobPosition?    @relation(fields: [jobPositionId], references: [id])
+  userId           String?
+  startDate        DateTime?
+  address          String?
+  emergencyContact String?
+  emergencyPhone   String?
+  notes            String?
+  status           String          @default("active") // active | archived
+  avatar           String?
+  skills           EmployeeSkill[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([departmentId])
+  @@index([managerId])
+  @@index([status])
+}
+
+model JobPosition {
+  id            String     @id @default(cuid())
+  title         String
+  departmentId  String?
+  department    Department? @relation(fields: [departmentId], references: [id])
+  description   String?
+  requirements  String?
+  status        String     @default("open") // open | filled | closed
+  employeeCount Int        @default(0)
+  employees     Employee[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([departmentId])
+  @@index([status])
+}
+
+model EmployeeSkill {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  name       String
+  level      String   @default("beginner") // beginner | intermediate | expert
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([employeeId, name])
+  @@index([employeeId])
+}
+
+// ============================================================================
+// CRM Module — extracted from Odoo CRM (crm.lead, crm.stage, crm.lost.reason)
+// ============================================================================
+
+// Pipeline stages for CRM leads/opportunities (Odoo crm.stage)
+model CrmStage {
+  id                   String    @id @default(cuid())
+  name                 String                          // "Nieuw", "Gekwalificeerd", "Offerte", "Gewonnen"
+  sequence             Int       @default(1)           // Order in pipeline
+  isWon                Boolean   @default(false)       // Marks the "Won" stage
+  rottingThresholdDays Int       @default(0)           // Days before lead goes stale (0 = disabled)
+  requirements         String?                         // Internal notes about stage requirements
+  fold                 Boolean   @default(false)       // Folded when empty in kanban
+  color                String    @default("#6366F1")   // Stage color for UI
+  leads                CrmLead[]
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+// Lost reasons for tracking why deals were lost (Odoo crm.lost.reason)
+model CrmLostReason {
+  id        String    @id @default(cuid())
+  name      String                                     // "Te duur", "Concurrent", "Geen reactie"
+  active    Boolean   @default(true)
+  leads     CrmLead[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+// Tags for categorizing leads (Odoo crm.tag)
+model CrmTag {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  color     String    @default("#3B82F6")
+  createdAt DateTime  @default(now())
+}
+
+// Activities/follow-ups scheduled for a lead (Odoo mail.activity for CRM)
+model CrmActivity {
+  id          String    @id @default(cuid())
+  leadId      String
+  lead        CrmLead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId      String                                   // Assigned to
+  type        String    @default("call")               // call | email | meeting | todo
+  summary     String
+  note        String?
+  dueDate     DateTime
+  done        Boolean   @default(false)
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([leadId])
+  @@index([userId, dueDate])
+}
+
+// CRM Lead — the core entity (lead + opportunity combined, like Odoo crm.lead)
+model CrmLead {
+  id                  String          @id @default(cuid())
+  name                String                            // Opportunity/lead title
+  type                String          @default("lead")  // "lead" | "opportunity"
+  active              Boolean         @default(true)
+
+  // Pipeline
+  stageId             String
+  stage               CrmStage        @relation(fields: [stageId], references: [id])
+  priority            String          @default("0")     // 0=Laag, 1=Normaal, 2=Hoog, 3=Urgent
+  color               Int             @default(0)
+  tags                String          @default("")      // Comma-separated tag names
+
+  // Revenue
+  expectedRevenue     Float           @default(0)       // Expected deal value in EUR
+  probability         Float           @default(10)      // 0-100 win probability
+  recurringRevenue    Float           @default(0)       // Monthly recurring revenue
+  recurringPlanMonths Int             @default(0)       // Duration in months
+
+  // Contact info
+  contactName         String?                           // Person name
+  partnerName         String?                           // Company name
+  email               String?
+  phone               String?
+  mobile              String?
+  website             String?
+  function            String?                           // Job title
+
+  // Address
+  street              String?
+  street2             String?
+  city                String?
+  zip                 String?
+  state               String?                           // Province/state
+  country             String?
+
+  // Assignment
+  userId              String                            // Salesperson (owner)
+  teamId              String?                           // Sales team (optional)
+
+  // UTM tracking (source/medium/campaign — from Odoo utm.mixin)
+  source              String?                           // Where the lead came from
+  medium              String?                           // Channel (email, social, etc)
+  campaign            String?                           // Marketing campaign name
+
+  // Dates
+  dateOpen            DateTime?                         // When assigned to salesperson
+  dateClosed          DateTime?                         // When won/lost
+  dateDeadline        DateTime?                         // Expected closing date
+  dateLastActivity    DateTime?                         // Last activity/stage update
+
+  // Won/Lost
+  wonStatus           String          @default("pending") // "won" | "lost" | "pending"
+  lostReasonId        String?
+  lostReason          CrmLostReason?  @relation(fields: [lostReasonId], references: [id])
+
+  // Description
+  description         String?                           // Internal notes (rich text)
+  referred            String?                           // Referred by
+
+  // Relations
+  activities          CrmActivity[]
+
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([stageId])
+  @@index([userId])
+  @@index([wonStatus])
+  @@index([type])
+  @@index([priority, createdAt])
+}
+
 // Odoo-inspired module system — each customer customization is a "module"
 model PlatformModule {
   id            String   @id @default(cuid())
@@ -891,4 +1089,198 @@ model ModuleVersion {
 
   @@index([moduleId, version])
   @@unique([moduleId, version])
+}
+
+// ============================================================================
+// Invoicing Module — simplified MKB invoicing (inspired by Odoo account.move)
+// ============================================================================
+
+model Invoice {
+  id              String         @id @default(cuid())
+  number          String         @unique        // Auto-generated: INV-2026-0001
+  type            String         @default("invoice") // invoice | bill | credit_note
+  status          String         @default("draft")   // draft | posted | paid | cancelled
+  customerName    String                        // Klantnaam (simpel, geen apart Contact model)
+  customerEmail   String?
+  customerAddress String?
+  date            DateTime       @default(now()) // Factuurdatum
+  dueDate         DateTime?                      // Vervaldatum
+  amountUntaxed   Float          @default(0)     // Subtotaal excl. BTW
+  amountTax       Float          @default(0)     // BTW bedrag
+  amountTotal     Float          @default(0)     // Totaal incl. BTW
+  currency        String         @default("EUR")
+  notes           String?                        // Opmerkingen
+  userId          String
+  user            User           @relation(fields: [userId], references: [id])
+  lines           InvoiceLine[]
+  payments        Payment[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([dueDate])
+  @@index([customerName])
+}
+
+model InvoiceLine {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Float    @default(1)
+  unitPrice   Float    @default(0)
+  taxPercent  Float    @default(21)  // NL BTW default 21%
+  subtotal    Float    @default(0)   // quantity * unitPrice
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([invoiceId])
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount      Float
+  date        DateTime @default(now())
+  method      String   @default("bank") // bank | cash | online
+  reference   String?                   // Betalingskenmerk
+  status      String   @default("confirmed") // pending | confirmed | cancelled
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([invoiceId])
+  @@index([status])
+}
+
+model InvoiceSequence {
+  id          String   @id @default(cuid())
+  prefix      String   @default("INV") // INV, BILL, CN
+  year        Int                       // 2026
+  nextNumber  Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([prefix, year])
+}
+
+// Email Marketing — extracted from Odoo mass_mailing module
+// Models: EmailCampaign, ContactList, EmailContact, EmailTrace
+
+model EmailCampaign {
+  id              String        @id @default(cuid())
+  name            String
+  subject         String
+  bodyHtml        String        @default("")
+  status          String        @default("draft") // draft | sending | sent | cancelled
+  scheduledDate   DateTime?
+  sentDate        DateTime?
+  contactListId   String?
+  contactList     ContactList?  @relation(fields: [contactListId], references: [id])
+  userId          String
+  replyTo         String?
+  senderName      String?
+  traces          EmailTrace[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([contactListId])
+}
+
+model ContactList {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  userId      String
+  contacts    EmailContact[]
+  campaigns   EmailCampaign[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([userId])
+}
+
+model EmailContact {
+  id             String       @id @default(cuid())
+  email          String
+  name           String?
+  listId         String
+  list           ContactList  @relation(fields: [listId], references: [id], onDelete: Cascade)
+  status         String       @default("subscribed") // subscribed | unsubscribed | bounced
+  subscribedAt   DateTime     @default(now())
+  unsubscribedAt DateTime?
+  traces         EmailTrace[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([email, listId])
+  @@index([listId])
+  @@index([status])
+}
+
+model EmailTrace {
+  id           String         @id @default(cuid())
+  campaignId   String
+  campaign     EmailCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contactId    String
+  contact      EmailContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status       String         @default("sent") // sent | opened | clicked | bounced | error
+  sentAt       DateTime?
+  openedAt     DateTime?
+  clickedAt    DateTime?
+  errorMessage String?
+  createdAt    DateTime       @default(now())
+
+  @@index([campaignId])
+  @@index([contactId])
+  @@index([status])
+}
+
+// ============================================================================
+// Calendar Module — extracted from Odoo addons/calendar
+// CalendarEvent maps to calendar.event (name, start, stop, allday, location, privacy, status, recurrence)
+// CalendarAttendee maps to calendar.attendee (event_id, partner_id/email, state)
+// ============================================================================
+
+model CalendarEvent {
+  id              String             @id @default(cuid())
+  name            String                          // Odoo: name (Meeting Subject)
+  description     String?                         // Odoo: description
+  start           DateTime                        // Odoo: start
+  stop            DateTime                        // Odoo: stop
+  allDay          Boolean            @default(false) // Odoo: allday
+  location        String?                         // Odoo: location
+  privacy         String             @default("public")   // public | private — Odoo: privacy
+  status          String             @default("confirmed") // confirmed | tentative | cancelled
+  showAs          String             @default("busy")      // busy | free — Odoo: show_as
+  color           String?                         // Category color (hex), from Odoo categ_ids simplified
+  recurrenceRule  String?                         // iCal RRULE string — Odoo: recurrence_id.rrule
+  userId          String                          // Organizer — Odoo: user_id
+  user            User               @relation("CalendarOrganizer", fields: [userId], references: [id])
+  attendees       CalendarAttendee[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([userId, start])
+  @@index([start, stop])
+}
+
+model CalendarAttendee {
+  id        String        @id @default(cuid())
+  eventId   String
+  event     CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String?                              // Linked user (if internal)
+  user      User?         @relation("CalendarAttendance", fields: [userId], references: [id])
+  email     String                               // Always stored, for external attendees too
+  name      String?                              // Odoo: common_name
+  status    String        @default("needsAction") // needsAction | accepted | declined | tentative
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([eventId])
+  @@index([userId])
+  @@unique([eventId, email])
 }
