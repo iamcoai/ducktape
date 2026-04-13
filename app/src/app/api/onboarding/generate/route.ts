@@ -3,6 +3,22 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import type { BrandingData } from '@/lib/crawl/types';
 import type { BusinessProfile } from '@/lib/stores/onboarding-store';
+import {
+  getFullTemplateForBranch,
+  getUniversalTemplates,
+  fillTemplate,
+} from '@/lib/branch-templates';
+import { buildPresetAgentToolsPayload } from '@/lib/claw-agent-presets';
+import { resolveNativePaperclipCompany } from '@/lib/paperclip-native';
+import { buildTemplateData, derivePresetTypeForTemplate, matchBranchKey } from '@/lib/onboarding-template-utils';
+
+/** Parse employee count string ("1-5", "21-50") to a number (midpoint) or null */
+function parseEmployeeCount(val: unknown): number | null {
+  if (typeof val === 'number') return val;
+  if (typeof val !== 'string' || !val) return null;
+  const match = val.match(/(\d+)/);
+  return match ? parseInt(match[1], 10) : null;
+}
 
 export interface GenerateEvent {
   type: 'step_start' | 'step_done' | 'step_error' | 'progress' | 'complete' | 'error';
@@ -10,15 +26,15 @@ export interface GenerateEvent {
   label?: string;
   detail?: string;
   progress?: number;
-  result?: { projectsCreated: number; agentsCreated: number };
+  result?: { projectsCreated: number; agentsCreated: number; docsCreated: number; deptsCreated: number };
   message?: string;
 }
 
 /**
  * POST /api/onboarding/generate
- * Sets up the workspace based on branding + business profile.
- * Streams SSE progress events.
- * Body: { branding: BrandingData, businessProfile: BusinessProfile }
+ * Genereert de complete werkruimte op basis van branding + bedrijfsprofiel.
+ * Gebruikt branch-templates voor assistenten, documenten, afdelingen, projecten.
+ * Streamt SSE progress events.
  */
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -31,11 +47,15 @@ export async function POST(req: NextRequest) {
 
   let branding: BrandingData;
   let businessProfile: BusinessProfile;
+  let selectedAgentTemplateNames: string[] | null = null;
 
   try {
     const body = await req.json();
     branding = body.branding;
     businessProfile = body.businessProfile;
+    selectedAgentTemplateNames = Array.isArray(body.selectedAgentTemplateNames)
+      ? body.selectedAgentTemplateNames.filter((value: unknown): value is string => typeof value === 'string' && value.trim().length > 0)
+      : null;
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
       status: 400,
@@ -65,10 +85,25 @@ export async function POST(req: NextRequest) {
 
       let projectsCreated = 0;
       let agentsCreated = 0;
+      let docsCreated = 0;
+      let deptsCreated = 0;
 
       try {
+        // --- Resolve branch templates ---
+        const branchKey = matchBranchKey(businessProfile.branche);
+        let templates;
+        try {
+          templates = getFullTemplateForBranch(branchKey);
+        } catch {
+          // Fallback naar universele templates als branch key niet bestaat
+          templates = getUniversalTemplates();
+        }
+        const templateData = buildTemplateData(branding, businessProfile);
+
+        console.log(`[GENERATE] Branch: "${businessProfile.branche}" → key: "${branchKey}" → ${templates.agents.length} agents, ${templates.documents.length} docs, ${templates.departments.length} depts, ${templates.projects.length} projects`);
+
         // --- Step 1: Branding ---
-        send({ type: 'step_start', stepId: 'branding', label: 'Branding bijwerken', progress: 5 });
+        send({ type: 'step_start', stepId: 'branding', label: 'Huisstijl bijwerken', progress: 5 });
 
         const existingBrand = await prisma.brandConfig.findFirst();
         if (existingBrand) {
@@ -80,6 +115,13 @@ export async function POST(req: NextRequest) {
               primaryColor: branding.primaryColor || existingBrand.primaryColor,
               secondaryColor: branding.secondaryColor || existingBrand.secondaryColor,
               toneOfVoice: branding.toneOfVoice || existingBrand.toneOfVoice,
+              branch: branchKey,
+              region: businessProfile.regio || existingBrand.region,
+              coreValues: JSON.stringify(Array.isArray(businessProfile.kernwaarden) ? businessProfile.kernwaarden : []),
+              services: JSON.stringify(Array.isArray(businessProfile.diensten) ? businessProfile.diensten : []),
+              targetAudience: JSON.stringify({ doelgroep: businessProfile.doelgroep || '' }),
+              employeeCount: parseEmployeeCount(businessProfile.aantalMedewerkers) ?? existingBrand.employeeCount,
+              businessProfile: JSON.stringify(businessProfile),
             },
           });
         } else {
@@ -90,90 +132,164 @@ export async function POST(req: NextRequest) {
               primaryColor: branding.primaryColor || '#0066FF',
               secondaryColor: branding.secondaryColor || '#1A1A2E',
               toneOfVoice: branding.toneOfVoice,
+              branch: branchKey,
+              region: businessProfile.regio || 'Nederland',
+              coreValues: JSON.stringify(Array.isArray(businessProfile.kernwaarden) ? businessProfile.kernwaarden : []),
+              services: JSON.stringify(Array.isArray(businessProfile.diensten) ? businessProfile.diensten : []),
+              targetAudience: JSON.stringify({ doelgroep: businessProfile.doelgroep || '' }),
+              employeeCount: parseEmployeeCount(businessProfile.aantalMedewerkers) ?? null,
+              businessProfile: JSON.stringify(businessProfile),
             },
           });
         }
 
-        send({ type: 'step_done', stepId: 'branding', detail: branding.companyName, progress: 20 });
+        send({ type: 'step_done', stepId: 'branding', detail: branding.companyName, progress: 15 });
 
-        // --- Step 2: Afdelingen ---
-        send({ type: 'step_start', stepId: 'departments', label: 'Afdelingen controleren', progress: 25 });
+        // --- Step 2: Afdelingen uit templates ---
+        send({ type: 'step_start', stepId: 'departments', label: 'Afdelingen instellen', progress: 18 });
 
-        const deptCount = await prisma.department.count();
+        for (const dept of templates.departments) {
+          await prisma.department.upsert({
+            where: { slug: dept.slug },
+            update: { name: dept.name, icon: dept.icon, color: dept.color },
+            create: { name: dept.name, slug: dept.slug, icon: dept.icon, color: dept.color, order: deptsCreated },
+          });
+          deptsCreated++;
+        }
+
         send({
           type: 'step_done',
           stepId: 'departments',
-          detail: `${deptCount} afdelingen klaar`,
-          progress: 35,
+          detail: `${deptsCreated} afdelingen klaar`,
+          progress: 25,
         });
 
-        // --- Step 3: Projecten ---
-        send({ type: 'step_start', stepId: 'projects', label: 'Projecten aanmaken', progress: 40 });
+        // --- Step 3: Kennisbank documenten uit templates ---
+        send({ type: 'step_start', stepId: 'knowledge', label: 'Kennisbank vullen', progress: 28 });
 
-        // Find a suitable department to attach projects to
-        const generalDept = await prisma.department.findFirst({
-          orderBy: { order: 'asc' },
-        });
+        // Maak folders per categorie
+        const folderIds: Record<string, string> = {};
+        const uniqueFolders = [...new Set(templates.documents.map((d) => d.folder))];
 
-        if (generalDept && businessProfile.diensten?.length > 0) {
-          // Create up to 3 projects from the top services
-          const services = businessProfile.diensten.slice(0, 3);
-          for (let i = 0; i < services.length; i++) {
-            const service = services[i];
-            const prefix = service
-              .split(' ')
-              .map((w: string) => w[0]?.toUpperCase() ?? '')
-              .join('')
-              .slice(0, 4) || `P${i + 1}`;
-
-            // Check if project with same prefix already exists
-            const existingProject = await prisma.project.findFirst({
-              where: { prefix: prefix.toUpperCase() },
+        for (const folderName of uniqueFolders) {
+          const existing = await prisma.knowledgeFile.findFirst({
+            where: { name: folderName, type: 'FOLDER', parentId: null },
+          });
+          if (existing) {
+            folderIds[folderName] = existing.id;
+          } else {
+            const folder = await prisma.knowledgeFile.create({
+              data: {
+                name: folderName,
+                path: `/${folderName}`,
+                type: 'FOLDER',
+                parentId: null,
+                content: '',
+              },
             });
-
-            if (!existingProject) {
-              const project = await prisma.project.create({
-                data: {
-                  name: service,
-                  description: `Project voor ${service} bij ${branding.companyName}`,
-                  prefix: prefix.toUpperCase(),
-                  departmentId: generalDept.id,
-                  ownerId: userId,
-                  color: ['#3B82F6', '#10B981', '#F59E0B'][i % 3],
-                  icon: 'Folder',
-                },
-              });
-
-              await prisma.kanbanBoard.create({
-                data: {
-                  name: `${prefix.toUpperCase()} Board`,
-                  projectId: project.id,
-                  columns: {
-                    create: [
-                      { name: 'Backlog', order: 0 },
-                      { name: 'Todo', order: 1 },
-                      { name: 'In Progress', order: 2 },
-                      { name: 'Review', order: 3 },
-                      { name: 'Done', order: 4 },
-                    ],
-                  },
-                },
-              });
-
-              await prisma.projectMember.create({
-                data: { projectId: project.id, userId, role: 'OWNER' },
-              });
-
-              projectsCreated++;
-            }
-
-            send({
-              type: 'progress',
-              stepId: 'projects',
-              detail: `${i + 1}/${services.length} aangemaakt`,
-              progress: 40 + Math.round(((i + 1) / services.length) * 20),
-            });
+            folderIds[folderName] = folder.id;
           }
+        }
+
+        // Maak documenten met gevulde templates
+        for (let i = 0; i < templates.documents.length; i++) {
+          const docTemplate = templates.documents[i];
+          const content = fillTemplate(docTemplate.contentTemplate, templateData);
+          const docName = fillTemplate(docTemplate.name, templateData);
+
+          // Check of document al bestaat
+          const existing = await prisma.knowledgeFile.findFirst({
+            where: { name: `${docName}.md`, parentId: folderIds[docTemplate.folder] || null },
+          });
+
+          if (!existing) {
+            const wordCount = content.split(/\s+/).length;
+            await prisma.knowledgeFile.create({
+              data: {
+                name: `${docName}.md`,
+                path: `/${docTemplate.folder}/${docName}.md`,
+                type: 'FILE',
+                parentId: folderIds[docTemplate.folder] || null,
+                content,
+                tags: `${docTemplate.category},auto-generated`,
+                category: docTemplate.category,
+                wordCount,
+                language: 'nl',
+              },
+            });
+            docsCreated++;
+          }
+
+          send({
+            type: 'progress',
+            stepId: 'knowledge',
+            detail: `${i + 1}/${templates.documents.length} documenten`,
+            progress: 28 + Math.round(((i + 1) / templates.documents.length) * 17),
+          });
+        }
+
+        send({
+          type: 'step_done',
+          stepId: 'knowledge',
+          detail: `${docsCreated} documenten aangemaakt`,
+          progress: 45,
+        });
+
+        // --- Step 4: Projecten uit templates ---
+        send({ type: 'step_start', stepId: 'projects', label: 'Projecten aanmaken', progress: 48 });
+
+        for (let i = 0; i < templates.projects.length; i++) {
+          const projTemplate = templates.projects[i];
+          const projName = fillTemplate(projTemplate.name, templateData);
+          const projDesc = fillTemplate(projTemplate.description, templateData);
+
+          // Vind department
+          const dept = await prisma.department.findUnique({ where: { slug: projTemplate.departmentSlug } });
+
+          // Check of project al bestaat
+          const existingProj = await prisma.project.findFirst({ where: { prefix: projTemplate.prefix } });
+
+          if (!existingProj) {
+            const project = await prisma.project.create({
+              data: {
+                name: projName,
+                description: projDesc,
+                prefix: projTemplate.prefix,
+                departmentId: dept?.id ?? (await prisma.department.findFirst({ orderBy: { order: 'asc' } }))?.id ?? '',
+                ownerId: userId,
+                color: dept?.color || ['#3B82F6', '#10B981', '#F59E0B'][i % 3],
+              },
+            });
+
+            await prisma.kanbanBoard.create({
+              data: {
+                name: `${projTemplate.prefix} Board`,
+                projectId: project.id,
+                columns: {
+                  create: [
+                    { name: 'Backlog', order: 0 },
+                    { name: 'Todo', order: 1 },
+                    { name: 'In Progress', order: 2 },
+                    { name: 'Review', order: 3 },
+                    { name: 'Done', order: 4 },
+                  ],
+                },
+              },
+            });
+
+            await prisma.projectMember.create({
+              data: { projectId: project.id, userId, role: 'OWNER' },
+            });
+
+            projectsCreated++;
+          }
+
+          send({
+            type: 'progress',
+            stepId: 'projects',
+            detail: `${i + 1}/${templates.projects.length} projecten`,
+            progress: 48 + Math.round(((i + 1) / templates.projects.length) * 17),
+          });
         }
 
         send({
@@ -183,44 +299,62 @@ export async function POST(req: NextRequest) {
           progress: 65,
         });
 
-        // --- Step 4: AI Assistenten ---
-        send({ type: 'step_start', stepId: 'agents', label: 'AI Assistenten aanmaken', progress: 70 });
+        // --- Step 5: AI Assistenten uit templates ---
+        send({ type: 'step_start', stepId: 'agents', label: 'AI Assistenten instellen', progress: 68 });
 
-        // Create a general business assistant based on the profile
-        const existingAgents = await prisma.agent.count({ where: { userId } });
+        const agentsToCreate = selectedAgentTemplateNames && selectedAgentTemplateNames.length > 0
+          ? templates.agents.filter((agentTemplate) => selectedAgentTemplateNames!.includes(agentTemplate.name))
+          : templates.agents;
+        const company = await resolveNativePaperclipCompany();
 
-        if (existingAgents === 0) {
-          const agentDefs = [
-            {
-              name: `${branding.companyName} Assistent`,
-              description: `Algemene AI assistent voor ${branding.companyName}`,
-              systemPrompt: `Je bent een AI assistent voor ${branding.companyName}. ${businessProfile.communicatiestijl ? `Communicatiestijl: ${businessProfile.communicatiestijl}.` : ''} Bedrijf actief in ${businessProfile.branche} voor ${businessProfile.doelgroep}. Diensten: ${businessProfile.diensten.join(', ')}.`,
-            },
-            {
-              name: 'Content Schrijver',
-              description: 'Schrijft teksten in de stijl van het bedrijf',
-              systemPrompt: `Je bent een content schrijver voor ${branding.companyName}. Schrijf op een ${businessProfile.communicatiestijl || 'professionele en toegankelijke'} manier. Kernwaarden: ${businessProfile.kernwaarden.join(', ')}.`,
-            },
-          ];
+        for (let i = 0; i < agentsToCreate.length; i++) {
+          const agentTemplate = agentsToCreate[i];
+          const agentName = fillTemplate(agentTemplate.name, templateData);
+          const agentDesc = fillTemplate(agentTemplate.description, templateData);
+          const systemPrompt = fillTemplate(agentTemplate.systemPromptTemplate, templateData);
+          const presetType = derivePresetTypeForTemplate(agentTemplate);
+          const toolsJson = JSON.stringify(
+            buildPresetAgentToolsPayload({
+              presetType,
+              knowledgeMode: 'auto',
+              knowledgeIds: [],
+              knowledgeDocs: agentTemplate.knowledgeDocs,
+            })
+          );
 
-          for (const def of agentDefs) {
+          // Check of agent al bestaat
+          const existing = await prisma.agent.findFirst({ where: { name: agentName, userId } });
+
+          if (!existing) {
             await prisma.agent.create({
               data: {
-                name: def.name,
-                description: def.description,
-                systemPrompt: def.systemPrompt,
-                model: 'openai/gpt-4o',
+                name: agentName,
+                description: agentDesc,
+                systemPrompt,
+                model: agentTemplate.model || 'openai/gpt-4o',
+                tools: toolsJson,
+                title: agentName,
+                capabilities: agentDesc,
+                adapterType: 'process',
+                companyId: company.id,
                 userId,
               },
             });
             agentsCreated++;
           }
+
+          send({
+            type: 'progress',
+            stepId: 'agents',
+            detail: `${i + 1}/${agentsToCreate.length} assistenten`,
+            progress: 68 + Math.round(((i + 1) / Math.max(agentsToCreate.length, 1)) * 27),
+          });
         }
 
         send({
           type: 'step_done',
           stepId: 'agents',
-          detail: agentsCreated > 0 ? `${agentsCreated} assistenten aangemaakt` : 'Assistenten al aanwezig',
+          detail: `${agentsCreated} assistenten aangemaakt`,
           progress: 95,
         });
 
@@ -228,10 +362,11 @@ export async function POST(req: NextRequest) {
         send({
           type: 'complete',
           progress: 100,
-          result: { projectsCreated, agentsCreated },
+          result: { projectsCreated, agentsCreated, docsCreated, deptsCreated },
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Generatie mislukt';
+        console.error('[GENERATE] Error:', err);
         send({ type: 'error', message });
       } finally {
         try {

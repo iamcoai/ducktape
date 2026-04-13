@@ -129,10 +129,13 @@ function SetupRouter() {
     return (
       <WithProgress phase={3}>
         <SpecialistStep
+          key={charId}
           config={config}
           onComplete={(result) => {
             s.completeSpecialist(charId, result);
-            const next = s.getNextSpecialist();
+            // Calculate next INLINE — don't rely on store.get() which may not have the update yet
+            const doneSet = new Set([...s.specialistCompleted, ...s.specialistSkipped, charId]);
+            const next = SPECIALIST_ORDER.find((id) => !doneSet.has(id)) ?? null;
             if (next) {
               s.setStep(`specialist:${next}`);
               s.setCurrentSpecialist(next);
@@ -145,7 +148,8 @@ function SetupRouter() {
           }}
           onSkip={() => {
             s.skipSpecialist(charId);
-            const next = s.getNextSpecialist();
+            const doneSet = new Set([...s.specialistCompleted, ...s.specialistSkipped, charId]);
+            const next = SPECIALIST_ORDER.find((id) => !doneSet.has(id)) ?? null;
             if (next) {
               s.setStep(`specialist:${next}`);
               s.setCurrentSpecialist(next);
@@ -227,16 +231,15 @@ function SetupRouter() {
 /**
  * Sync the current step to the backend for crash recovery.
  * Fire-and-forget — doesn't block navigation.
+ * NOTE: Do NOT modify the store step here — it's already set by the caller
+ * via s.setStep(). This function only persists to the backend.
  */
-function syncStep(step: string) {
+function syncStep(_step: string) {
   fetch('/api/onboarding/intelligence', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   }).catch(() => {});
-
-  // Also update User.onboardingStep
-  useSetupStore.setState({ step: step.split(':').pop() as never });
 }
 
 function WithProgress({ phase, children }: { phase: number; children: React.ReactNode }) {

@@ -145,8 +145,13 @@ export function SpecialistStep({ config, onComplete, onSkip }: SpecialistStepPro
     }
   };
 
-  // Next specialist label
-  const nextSpecialist = useSetupStore.getState().getNextSpecialist();
+  // Next specialist label — show the one AFTER current, not current
+  const nextSpecialistLabel = useMemo(() => {
+    const order = ['alex', 'lisa', 'sanne', 'sophie', 'max', 'tom', 'mark', 'victor'];
+    const currentIdx = order.indexOf(resolvedCharacterId);
+    if (currentIdx === -1 || currentIdx >= order.length - 1) return null;
+    return order[currentIdx + 1];
+  }, [resolvedCharacterId]);
 
   return (
     <div className="mx-auto max-w-[64rem]">
@@ -231,7 +236,7 @@ export function SpecialistStep({ config, onComplete, onSkip }: SpecialistStepPro
                 borderColor: characterInfo?.color.dominant,
               }}
             >
-              {saving ? 'Opslaan...' : nextSpecialist ? `Verder → ${getNextName(nextSpecialist)}` : 'Afronden'}
+              {saving ? 'Opslaan...' : nextSpecialistLabel ? `Verder → ${getNextName(nextSpecialistLabel)}` : 'Afronden'}
               <ArrowRight className="h-[0.875rem] w-[0.875rem]" />
             </Button>
           </div>
