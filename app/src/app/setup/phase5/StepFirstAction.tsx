@@ -50,7 +50,7 @@ export function StepFirstAction() {
             <button
               key={action.href}
               type="button"
-              onClick={() => router.push(action.href)}
+              onClick={() => { window.location.href = action.href; }}
               className="sf-card group flex flex-col items-center p-[1.25rem] text-center transition hover:scale-[1.02]"
               style={{ borderTopColor: action.color }}
             >
