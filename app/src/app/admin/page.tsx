@@ -68,8 +68,7 @@ import {
 } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { AIProviderTab } from './ai-provider-tab';
-import { useOnboardingStore } from '@/lib/stores/onboarding-store';
-import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
+import { useRouter } from 'next/navigation';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -84,6 +83,13 @@ interface UserRecord {
   email: string;
   role: 'ADMIN' | 'USER';
   lastLogin: string;
+  employee: {
+    id: string;
+    name: string;
+    status: string;
+    departmentId: string | null;
+    jobTitle: string | null;
+  } | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -157,8 +163,7 @@ export default function AdminPage() {
 /* ================================================================== */
 
 function ClientSetupTab() {
-  const openOnboardingWizard = useOnboardingStore((s) => s.open);
-  const setOnboardingUrl = useOnboardingStore((s) => s.setUrl);
+  const router = useRouter();
   const [knowledgeStats, setKnowledgeStats] = useState<{
     totalFiles: number;
     totalFolders: number;
@@ -214,18 +219,12 @@ function ClientSetupTab() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-
-    // Als er een bekende URL is, pre-fill die in de wizard
-    if (knowledgeStats?.scrapedUrl) {
-      setOnboardingUrl(knowledgeStats.scrapedUrl);
-    }
-
-    openOnboardingWizard();
+    router.push('/setup?step=scrape');
     setRefreshing(false);
   };
 
   const handleNewScrape = () => {
-    openOnboardingWizard();
+    router.push('/setup');
   };
 
   if (loading) {
@@ -311,7 +310,6 @@ function ClientSetupTab() {
         </CardContent>
       </Card>
 
-      <OnboardingWizard />
     </div>
   );
 }
@@ -817,6 +815,7 @@ function UsersTab() {
           email: u.email,
           role: u.role,
           lastLogin: u.updatedAt ? new Date(u.updatedAt as string).toLocaleString('nl-NL') : 'Nooit',
+          employee: (u.employee as UserRecord['employee']) ?? null,
         })));
       }
     } finally {
@@ -908,6 +907,7 @@ function UsersTab() {
                   <th className="pb-[0.75rem] pr-[1rem] font-medium">Naam</th>
                   <th className="pb-[0.75rem] pr-[1rem] font-medium">E-mail</th>
                   <th className="pb-[0.75rem] pr-[1rem] font-medium">Rol</th>
+                  <th className="pb-[0.75rem] pr-[1rem] font-medium">Medewerker</th>
                   <th className="pb-[0.75rem] pr-[1rem] font-medium">
                     Laatste Login
                   </th>
@@ -936,6 +936,18 @@ function UsersTab() {
                       >
                         {user.role}
                       </Badge>
+                    </td>
+                    <td className="py-[0.75rem] pr-[1rem]">
+                      {user.employee ? (
+                        <div className="flex flex-col gap-[0.125rem]">
+                          <span className="font-medium">{user.employee.name}</span>
+                          <span className="text-[0.75rem] text-muted-foreground">
+                            {user.employee.jobTitle || 'Interne medewerker'} · {user.employee.status}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-[0.75rem] text-amber-600">Nog niet gekoppeld</span>
+                      )}
                     </td>
                     <td className="py-[0.75rem] pr-[1rem] text-muted-foreground tabular-nums">
                       {user.lastLogin}
@@ -1373,7 +1385,17 @@ function AuditTrailTab() {
     sessionId: string | null;
     details: string | null;
     createdAt: string;
-    user: { id: string; name: string | null; email: string };
+    user: {
+      id: string;
+      name: string | null;
+      email: string;
+      employee?: {
+        id: string;
+        name: string;
+        jobTitle: string | null;
+        status: string;
+      } | null;
+    };
     knowledgeFile: { id: string; name: string; path: string };
   }[]>([]);
   const [total, setTotal] = useState(0);
@@ -1486,7 +1508,14 @@ function AuditTrailTab() {
                       {new Date(log.createdAt).toLocaleString()}
                     </td>
                     <td className="px-[0.75rem] py-[0.5rem]">
-                      {log.user.name || log.user.email}
+                      <div className="flex flex-col">
+                        <span>{log.user.employee?.name || log.user.name || log.user.email}</span>
+                        {log.user.employee?.jobTitle && (
+                          <span className="text-[0.6875rem] text-muted-foreground">
+                            {log.user.employee.jobTitle}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-[0.75rem] py-[0.5rem]">
                       <span className={`inline-flex px-[0.375rem] py-[0.0625rem] rounded text-[0.6875rem] font-medium ${actionColors[log.action] || ''}`}>

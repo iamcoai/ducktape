@@ -18,6 +18,7 @@ model User {
   aiEnabled          Boolean       @default(true)
   aiModelAllowlist   String        @default("")
   aiBudgetOverride   Float?
+  employee          Employee?      @relation("UserEmployee")
   sessions           ChatSession[]
   chatFolders        ChatFolder[]
   tasks              KanbanTask[]
@@ -25,9 +26,19 @@ model User {
   documentVersions   DocumentVersion[]  @relation("DocumentVersions")
   auditLogs          DocumentAuditLog[] @relation("AuditLogs")
   providerConnections ProviderConnection[]
+  crmLeads           CrmLead[]        @relation("CrmLeadUser")
+  crmTeamMemberships CrmTeamMember[]
+  ownedCrmTeams      CrmTeam[]        @relation("CrmTeamLeader")
   requestedTasks     AgentTask[]   @relation("TaskRequester")
+  assignedTasks      AgentTask[]   @relation("TaskAssigneeUser")
+  issueComments      IssueComment[]
+  issueAttachments   IssueAttachment[]
+  issueDocumentsCreated IssueDocument[] @relation("IssueDocumentCreatedByUser")
+  issueDocumentsUpdated IssueDocument[] @relation("IssueDocumentUpdatedByUser")
+  issueDocumentRevisions IssueDocumentRevision[]
   notifications      Notification[]
   ownedProjects      Project[]     @relation("ProjectOwner")
+  managedProjects    Project[]     @relation("ProjectManager")
   projectMembers     ProjectMember[]
   taskComments       TaskComment[]
   taskActivities     TaskActivity[]
@@ -39,8 +50,70 @@ model User {
   calendarEvents     CalendarEvent[]    @relation("CalendarOrganizer")
   calendarAttendances CalendarAttendee[] @relation("CalendarAttendance")
   saleOrders         SaleOrder[]   @relation("SaleOrderUser")
+  knowledgeUploads      KnowledgeUploadSession[]
+  knowledgeSharesCreated KnowledgeShare[]   @relation("KnowledgeShareCreator")
+  knowledgeSharesReceived KnowledgeShare[]  @relation("KnowledgeShareTarget")
+  projectKnowledgeAdded   ProjectKnowledgeFile[] @relation("ProjectKnowledgeAdder")
+  projectAgentsAdded      ProjectAgent[]         @relation("ProjectAgentAdder")
+  timeEntriesApproved     TimeEntry[]            @relation("TimeEntryApprover")
+  crmAttributesCreated    CrmAttribute[]         @relation("CrmAttributeCreator")
+  crmSavedViews           CrmSavedView[]         @relation("CrmSavedViewOwner")
+  personalAccessTokens    PersonalAccessToken[]
+  // Soul System — UserContext fields used by assembleSystemPrompt()
+  userRole                String?
+  userLanguage            String                 @default("nl")
+  userGoals               String?                // JSON array of goal strings
+  userCommunicationStyle  String?
+  userNotes               String?
+  userContextUpdatedAt    DateTime?
+  // Unified Onboarding
+  onboardingCompleted     Boolean                @default(false)
+  onboardingStep          String?                // "phase1:account" format for crash recovery
+  companyIntelligence     CompanyIntelligence?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
+}
+
+model Company {
+  id                               String              @id @default(cuid())
+  name                             String
+  description                      String?
+  status                           String              @default("active")
+  pauseReason                      String?
+  pausedAt                         DateTime?
+  issuePrefix                      String              @default("PAP") @unique
+  issueCounter                     Int                 @default(0)
+  budgetMonthlyCents               Int                 @default(0)
+  spentMonthlyCents                Int                 @default(0)
+  requireBoardApprovalForNewAgents Boolean            @default(true)
+  brandColor                       String?
+  agents                           Agent[]
+  agentTasks                       AgentTask[]
+  goals                            Goal[]
+  approvals                        Approval[]
+  costEvents                       CostEvent[]
+  routines                         Routine[]
+  routineTriggers                  RoutineTrigger[]
+  heartbeatRuns                    HeartbeatRun[]
+  wakeupRequests                   WakeupRequest[]
+  budgetPolicies                   BudgetPolicy[]
+  approvalComments                 ApprovalComment[]
+  activityLogs                     AgentActivityLog[]
+  agentMemories                    AgentMemory[]
+  agentRuntimeStates               AgentRuntimeState[]
+  agentTaskSessions                AgentTaskSession[]
+  heartbeatRunEvents               HeartbeatRunEvent[]
+  budgetIncidents                  BudgetIncident[]
+  companySkills                    CompanySkill[]
+  executionWorkspaces              ExecutionWorkspace[]
+  issueComments                    IssueComment[]
+  issueAttachments                 IssueAttachment[]
+  issueDocuments                   IssueDocument[]
+  issueDocumentRevisions           IssueDocumentRevision[]
+  issueLabels                      IssueLabel[]
+  issueApprovalLinks               IssueApprovalLink[]
+  createdAt                        DateTime            @default(now())
+  updatedAt                        DateTime            @updatedAt
 }
 
 model ChatSession {
@@ -58,6 +131,10 @@ model ChatSession {
   tags      String    @default("")
   folderId  String?
   folder    ChatFolder? @relation(fields: [folderId], references: [id])
+  // Soul System — persistent team membership for multi-character sessions.
+  // JSON array of CharacterId strings, e.g. ["alex","sanne","mark"].
+  // Empty/null means single-character (legacy) or picker hasn't been used yet.
+  teamMemberIds String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 }
@@ -78,16 +155,23 @@ model ChatFolder {
 }
 
 model Message {
-  id           String              @id @default(cuid())
-  sessionId    String
-  session      ChatSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  role         String
-  content      String
-  tokens       Int?
-  model        String?
-  metadata     String?
-  documentTags MessageDocumentTag[]
-  createdAt    DateTime            @default(now())
+  id            String              @id @default(cuid())
+  sessionId     String
+  session       ChatSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role          String
+  content       String
+  tokens        Int?
+  model         String?
+  metadata      String?
+  characterId   String?             // AI character ID (alex, linn, sanne, etc.)
+  characterMeta Json?               // { colorDominant, colorSecondary, colorAccent, image }
+  toolCalls     Json?               // [{ name, input, result, error? }]
+  // Soul System — handoff attribution for UI rendering on history reload
+  reason        String?             // 'explicit_mention' | 'team_broadcast' | 'last_speaker' | 'handoff'
+  handoffFromId String?             // character id that triggered this message via >>> @id block
+  handedOffTo   String?             // JSON array of character ids this message called via >>> @id
+  documentTags  MessageDocumentTag[]
+  createdAt     DateTime            @default(now())
 }
 
 model Agent {
@@ -105,7 +189,10 @@ model Agent {
   temperature         Float    @default(0.7)
   userId              String
   user                User     @relation(fields: [userId], references: [id])
+  companyId           String?
+  company             Company? @relation(fields: [companyId], references: [id])
   agentTasks          AgentTask[]
+  assignedTasks       AgentTask[]   @relation("TaskAssigneeAgent")
   // Paperclip orchestration fields
   role                String   @default("general")  // ceo | manager | general
   title               String?
@@ -116,13 +203,17 @@ model Agent {
   directReports       Agent[]  @relation("AgentReportsTo")
   adapterType         String   @default("process")  // process | claude_local | codex_local | openrouter
   adapterConfig       String?  // JSON: adapter-specific settings
+  runtimeConfig       String?  // JSON: runtime behavior config
   budgetMonthlyCents  Int      @default(0)
   spentMonthlyCents   Int      @default(0)
   heartbeatIntervalSec Int     @default(3600)
   heartbeatEnabled    Boolean  @default(true)
+  maxConcurrentTasks  Int      @default(3)    // R3: max parallel running tasks per agent
   lastHeartbeatAt     DateTime?
   pauseReason         String?
   pausedAt            DateTime?
+  permissions         String?  // JSON: resolved permission policy
+  metadata            String?  // JSON: arbitrary agent metadata
   // Paperclip relations
   ownedGoals          Goal[]         @relation("GoalOwner")
   requestedApprovals  Approval[]     @relation("ApprovalRequester")
@@ -133,21 +224,44 @@ model Agent {
   wakeupRequests      WakeupRequest[]
   budgetPolicies      BudgetPolicy[]
   approvalComments    ApprovalComment[]
+  issueComments       IssueComment[]
+  issueAttachments    IssueAttachment[]
+  issueDocumentsCreated IssueDocument[] @relation("IssueDocumentCreatedByAgent")
+  issueDocumentsUpdated IssueDocument[] @relation("IssueDocumentUpdatedByAgent")
+  issueDocumentRevisions IssueDocumentRevision[]
+  issueApprovalLinks  IssueApprovalLink[]
   agentMemories       AgentMemory[]
   checkpoints         AgentCheckpoint[]
+  runtimeState        AgentRuntimeState?
+  taskSessions        AgentTaskSession[]
+  heartbeatRunEvents  HeartbeatRunEvent[]
+  projectAssignments  ProjectAgent[]
+  kanbanTasks         KanbanTask[]
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, reportsTo])
 }
 
 model AgentTask {
   id                  String        @id @default(cuid())
   task                String
   label               String?
+  description         String?
+  issueStatus         String?       // backlog | todo | in_progress | in_review | blocked | done | cancelled
+  priority            String         @default("medium") // critical | high | medium | low
   status              String        @default("QUEUED") // QUEUED | RUNNING | SUCCEEDED | FAILED | CANCELLED
   agentId             String
   agent               Agent         @relation(fields: [agentId], references: [id])
+  companyId           String?
+  company             Company?      @relation(fields: [companyId], references: [id])
   requesterId         String
   requester           User          @relation("TaskRequester", fields: [requesterId], references: [id])
+  assigneeAgentId     String?
+  assigneeAgent       Agent?        @relation("TaskAssigneeAgent", fields: [assigneeAgentId], references: [id])
+  assigneeUserId      String?
+  assigneeUser        User?         @relation("TaskAssigneeUser", fields: [assigneeUserId], references: [id])
   chatSessionId       String?
   kanbanTaskId        String?
   input               String?
@@ -156,12 +270,21 @@ model AgentTask {
   progress            Int           @default(0) // 0-100
   startedAt           DateTime?
   completedAt         DateTime?
+  hiddenAt            DateTime?
+  parentId            String?
+  parent              AgentTask?    @relation("TaskHierarchy", fields: [parentId], references: [id])
+  children            AgentTask[]   @relation("TaskHierarchy")
+  projectId           String?
+  project             Project?      @relation(fields: [projectId], references: [id])
   // Paperclip orchestration fields
   identifier          String?       // e.g. TASK-001 style numbering
   goalId              String?
   goal                Goal?         @relation("TaskGoal", fields: [goalId], references: [id])
   billingCode         String?
-  originKind          String        @default("manual") // manual | routine | heartbeat | chat
+  originKind          String        @default("manual") // manual | routine | heartbeat | chat | build
+  // Build workspace fields (Multica session persistence pattern)
+  workDir             String?       // absolute path to git worktree directory
+  branchName          String?       // git branch name (agent/{name}/{taskId})
   requestDepth        Int           @default(0)
   checkoutRunId       String?
   checkoutRun         HeartbeatRun? @relation("TaskCheckout", fields: [checkoutRunId], references: [id])
@@ -170,9 +293,21 @@ model AgentTask {
   activityLogs        AgentActivityLog[]
   costEvents          CostEvent[]
   checkpoints         AgentCheckpoint[]
+  executionWorkspaces ExecutionWorkspace[] @relation("ExecutionWorkspaceSourceTask")
+  issueComments       IssueComment[]
+  issueDocuments      IssueDocument[]
+  issueDocumentRevisions IssueDocumentRevision[]
+  issueAttachments    IssueAttachment[]
+  issueLabelLinks     IssueLabelLink[]
+  issueApprovalLinks  IssueApprovalLink[]
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
+  @@index([companyId])
+  @@index([assigneeAgentId])
+  @@index([assigneeUserId])
+  @@index([projectId])
+  @@index([parentId])
   @@index([goalId])
   @@index([originKind])
   @@index([checkoutRunId])
@@ -205,15 +340,24 @@ model KanbanTask {
   description    String?
   order          Int
   priority       String            @default("MEDIUM")
+  state          String            @default("01_in_progress")
   labels         String            @default("")
   columnId       String
   column         KanbanColumn      @relation(fields: [columnId], references: [id], onDelete: Cascade)
   assigneeId     String?
   assignee       User?             @relation(fields: [assigneeId], references: [id])
   agentId        String?
+  agent          Agent?            @relation(fields: [agentId], references: [id])
+  partnerId      String?
+  partner        Contact?          @relation(fields: [partnerId], references: [id])
+  milestoneId    String?
+  milestone      ProjectMilestone? @relation(fields: [milestoneId], references: [id])
   dueDate        DateTime?
   taskNumber     String?
+  dateAssign     DateTime?
+  dateLastStageUpdate DateTime?
   startDate      DateTime?
+  allocatedHours Float?
   estimatedHours Float?
   parentTaskId   String?
   parentTask     KanbanTask?       @relation("SubTasks", fields: [parentTaskId], references: [id])
@@ -222,8 +366,14 @@ model KanbanTask {
   comments       TaskComment[]
   activities     TaskActivity[]
   checklist      ChecklistItem[]
+  timeEntries    TimeEntry[]       @relation("TaskTimeEntries")
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
+
+  @@index([agentId])
+  @@index([partnerId])
+  @@index([milestoneId])
+  @@index([state])
 }
 
 model KnowledgeFile {
@@ -242,11 +392,80 @@ model KnowledgeFile {
   category    String               @default("other")
   language    String               @default("nl")
   wordCount   Int                  @default(0)
+  // myDrive-style binary file storage (cycle 1: local backend)
+  mimeType       String?
+  sizeBytes      BigInt?
+  storageBackend String   @default("local")    // "local" | "s3"
+  storageKey     String?                       // path or S3 key (random nonce, not filename)
+  thumbnailKey   String?                       // path under storage/thumbnails
+  uploadStatus   String   @default("complete") // "pending" | "complete" | "failed"
+  deletedAt      DateTime?                     // soft-delete (trash)
   versions    DocumentVersion[]
   auditLogs   DocumentAuditLog[]
   messageTags MessageDocumentTag[]
+  shares      KnowledgeShare[]
+  nodes       KnowledgeNode[]
+  projectLinks ProjectKnowledgeFile[]
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
+  @@index([deletedAt])
+}
+
+model KnowledgeShare {
+  id               String   @id @default(cuid())
+  fileId           String
+  file             KnowledgeFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  type             String   // "link" | "user" | "one-time"
+  token            String   @unique
+  passwordHash     String?
+  expiresAt        DateTime?
+  oneTime          Boolean  @default(false)
+  usedAt           DateTime?
+  sharedWithUserId String?
+  sharedWithUser   User?    @relation("KnowledgeShareTarget", fields: [sharedWithUserId], references: [id])
+  createdById      String
+  createdBy        User     @relation("KnowledgeShareCreator", fields: [createdById], references: [id])
+  createdAt        DateTime @default(now())
+  @@index([fileId])
+  @@index([sharedWithUserId])
+}
+
+model KnowledgeNode {
+  // PageIndex hierarchical tree node (markdown / pdf chapter tree)
+  id           String   @id @default(cuid())
+  fileId       String
+  file         KnowledgeFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  parentNodeId String?
+  parent       KnowledgeNode?  @relation("NodeTree", fields: [parentNodeId], references: [id])
+  children     KnowledgeNode[] @relation("NodeTree")
+  depth        Int
+  nodeKey      String   // hierarchical key like "1.2.3"
+  title        String
+  summary      String?
+  text         String?  // leaf nodes get the full text content
+  startLine    Int?
+  endLine      Int?
+  tokenCount   Int      @default(0)
+  createdAt    DateTime @default(now())
+  @@index([fileId])
+  @@index([parentNodeId])
+}
+
+model KnowledgeUploadSession {
+  // myDrive-style chunked upload state
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  name           String
+  parentId       String?
+  totalSize      BigInt
+  receivedBytes  BigInt   @default(0)
+  chunkSize      Int      @default(1048576)  // 1MB
+  receivedChunks String   @default("[]")     // JSON array of chunk indices
+  status         String   @default("pending") // "pending" | "complete" | "failed"
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  @@index([userId, status])
 }
 
 model BrandConfig {
@@ -275,6 +494,10 @@ model BrandConfig {
   employeeCount   Int?
   websiteUrl      String?
   businessProfile String?  // Volledige AI-gegenereerde profiel tekst
+  // Soul System — explicit 1-2 sentence positioning for {company_value_proposition}
+  valueProposition String?
+  // Co-CEO Overlay — which co-founder was chosen at onboard ("alex" | "linn")
+  selectedCoFounder String? @default("alex")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
@@ -439,19 +662,153 @@ model Project {
   description   String?
   prefix        String          @unique
   status        String          @default("ACTIVE") // ACTIVE | ON_HOLD | COMPLETED | ARCHIVED
+  privacyVisibility String      @default("portal") // followers | invited_users | employees | portal
   color         String          @default("#3B82F6")
   icon          String          @default("Folder")
+  tags          String          @default("")
   startDate     DateTime?
   endDate       DateTime?
+  contactId     String?
+  contact       Contact?        @relation(fields: [contactId], references: [id])
+  crmLeadId     String?
+  crmLead       CrmLead?        @relation(fields: [crmLeadId], references: [id])
   departmentId  String
   department    Department      @relation(fields: [departmentId], references: [id])
   ownerId       String
   owner         User            @relation("ProjectOwner", fields: [ownerId], references: [id])
+  managerId     String?
+  manager       User?           @relation("ProjectManager", fields: [managerId], references: [id])
+  labelTasks    String          @default("Tasks")
+  allowTaskDependencies Boolean @default(false)
+  allowMilestones Boolean       @default(false)
+  allowTimesheets Boolean       @default(false)
+  allowRecurringTasks Boolean   @default(false)
+  allocatedHours Float          @default(0)
   members       ProjectMember[]
   boards        KanbanBoard[]
+  milestones    ProjectMilestone[]
+  executionWorkspaces ExecutionWorkspace[]
+  agentTasks    AgentTask[]
+  // Knowledge V2 — sync pijlers
+  knowledgeFiles ProjectKnowledgeFile[]
+  projectAgents  ProjectAgent[]
+  teamMembers    ProjectTeamMember[]
+  timeEntries    TimeEntry[]
+  invoices       Invoice[]      @relation("ProjectInvoices")
+  saleOrders     SaleOrder[]    @relation("ProjectSaleOrders")
   taskCounter   Int             @default(0)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
+
+  @@index([contactId])
+  @@index([crmLeadId])
+  @@index([managerId])
+}
+
+/* ------------------------------------------------------------------ */
+/*  Project sync pijlers                                                */
+/* ------------------------------------------------------------------ */
+
+model ProjectKnowledgeFile {
+  // Bridges a Project to a KnowledgeFile so agents/employees see only
+  // the knowledge that is relevant to *this* project.
+  id              String        @id @default(cuid())
+  projectId       String
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  knowledgeFileId String
+  knowledgeFile   KnowledgeFile @relation(fields: [knowledgeFileId], references: [id], onDelete: Cascade)
+  priority        Int           @default(0)   // higher = surfaced first to agents
+  visibility      String        @default("team") // team | public | private
+  addedById       String?
+  addedBy         User?         @relation("ProjectKnowledgeAdder", fields: [addedById], references: [id])
+  createdAt       DateTime      @default(now())
+
+  @@unique([projectId, knowledgeFileId])
+  @@index([projectId])
+  @@index([knowledgeFileId])
+}
+
+model ProjectAgent {
+  // Permanent agent assignment to a project (orthogonal to one-off AgentTask).
+  // This is what tells an agent "you live in this project, here is its
+  // knowledge / context".
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  role      String   @default("executor") // lead | executor | reviewer | observer
+  addedById String?
+  addedBy   User?    @relation("ProjectAgentAdder", fields: [addedById], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, agentId])
+  @@index([projectId])
+  @@index([agentId])
+}
+
+model ProjectTeamMember {
+  // Employee-level assignment with capacity tracking. Distinct from
+  // ProjectMember (which is User-level access control).
+  id                   String    @id @default(cuid())
+  projectId            String
+  project              Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  employeeId           String
+  employee             Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  role                 String    @default("member") // lead | senior | member | support
+  allocatedHoursWeekly Float     @default(0)
+  capacityPercent      Float     @default(100)     // 0-100, fraction of full-time on this project
+  startDate            DateTime  @default(now())
+  endDate              DateTime?
+  notes                String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([projectId, employeeId])
+  @@index([projectId])
+  @@index([employeeId])
+}
+
+model TimeEntry {
+  // Hour logging by an Employee against a Project (and optionally a task).
+  id            String      @id @default(cuid())
+  employeeId    String
+  employee      Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  projectId     String
+  project       Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  taskId        String?
+  task          KanbanTask? @relation("TaskTimeEntries", fields: [taskId], references: [id], onDelete: SetNull)
+  date          DateTime
+  hours         Float
+  description   String?
+  status        String      @default("draft") // draft | submitted | approved | rejected
+  approvedById  String?
+  approvedBy    User?       @relation("TimeEntryApprover", fields: [approvedById], references: [id])
+  approvedAt    DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([employeeId, date])
+  @@index([projectId, date])
+  @@index([taskId])
+  @@index([status])
+}
+
+model ProjectMilestone {
+  id          String      @id @default(cuid())
+  projectId   String
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  deadline    DateTime?
+  isReached   Boolean     @default(false)
+  reachedAt   DateTime?
+  tasks       KanbanTask[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([projectId, deadline])
+  @@index([projectId, isReached])
 }
 
 model ProjectMember {
@@ -608,6 +965,8 @@ model McpServer {
 
 model Goal {
   id           String      @id @default(cuid())
+  companyId     String?
+  company       Company?   @relation(fields: [companyId], references: [id])
   title        String
   description  String?
   level        String      @default("TASK") // COMPANY | DEPARTMENT | TEAM | AGENT | TASK
@@ -622,12 +981,15 @@ model Goal {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
+  @@index([companyId])
   @@index([ownerAgentId])
   @@index([parentId])
 }
 
 model Approval {
   id                  String            @id @default(cuid())
+  companyId           String?
+  company             Company?          @relation(fields: [companyId], references: [id])
   type                String            // AGENT_HIRE | BUDGET_INCREASE | ACTION_GATE | etc.
   requestedByAgentId  String?
   requestedByAgent    Agent?            @relation("ApprovalRequester", fields: [requestedByAgentId], references: [id])
@@ -637,34 +999,81 @@ model Approval {
   decidedByUserId     String?
   decidedAt           DateTime?
   comments            ApprovalComment[]
+  budgetIncidents     BudgetIncident[]
+  issueApprovalLinks  IssueApprovalLink[]
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
+  @@index([companyId])
   @@index([status])
   @@index([requestedByAgentId])
 }
 
 model CostEvent {
   id           String    @id @default(cuid())
+  companyId     String?
+  company       Company? @relation(fields: [companyId], references: [id])
   agentId      String
   agent        Agent     @relation(fields: [agentId], references: [id])
   agentTaskId  String?
   agentTask    AgentTask? @relation(fields: [agentTaskId], references: [id])
   provider     String
   model        String
-  inputTokens  Int       @default(0)
-  outputTokens Int       @default(0)
-  costCents    Int
-  occurredAt   DateTime  @default(now())
-  createdAt    DateTime  @default(now())
+  inputTokens       Int       @default(0)
+  outputTokens      Int       @default(0)
+  cacheReadTokens   Int       @default(0)   // Anthropic prompt cache reads
+  cacheWriteTokens  Int       @default(0)   // Anthropic prompt cache writes
+  costCents         Int
+  durationMs        Int?                     // wall-clock time of the LLM call
+  toolCallCount     Int       @default(0)   // number of tool calls in this step
+  occurredAt        DateTime  @default(now())
+  createdAt         DateTime  @default(now())
 
+  @@index([companyId, occurredAt])
   @@index([agentId, occurredAt])
   @@index([agentTaskId])
   @@index([provider, occurredAt])
 }
 
+// Personal Access Tokens — API key authentication alternative to JWT sessions.
+// Pattern: Multica personal_access_token.go — SHA-256 hash, prefix-only display, revoke.
+model PersonalAccessToken {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String                          // user-given label ("My CLI token")
+  prefix      String                          // first 8 chars of the token (for display)
+  hash        String    @unique               // SHA-256 hash of the full token
+  scopes      String    @default("*")         // comma-separated: "*", "read", "write", "agents"
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([hash])
+}
+
+// Persistent Emoji Reactions — survive server restarts.
+// Pattern: Multica reaction.go — polymorphic (entityType, entityId, actorType, actorId, emoji).
+model Reaction {
+  id          String   @id @default(cuid())
+  entityType  String   // "message" | "task" | "comment"
+  entityId    String
+  actorType   String   // "user" | "agent"
+  actorId     String
+  emoji       String
+  createdAt   DateTime @default(now())
+
+  @@unique([entityType, entityId, actorType, actorId, emoji])
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
+
 model Routine {
   id                  String           @id @default(cuid())
+  companyId           String?
+  company             Company?         @relation(fields: [companyId], references: [id])
   title               String
   description         String?
   assigneeAgentId     String
@@ -682,6 +1091,7 @@ model Routine {
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
+  @@index([companyId])
   @@index([assigneeAgentId])
   @@index([status])
   @@index([goalId])
@@ -689,6 +1099,8 @@ model Routine {
 
 model RoutineTrigger {
   id             String    @id @default(cuid())
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
   routineId      String
   routine        Routine   @relation(fields: [routineId], references: [id], onDelete: Cascade)
   kind           String    @default("cron") // cron | webhook | manual
@@ -702,12 +1114,15 @@ model RoutineTrigger {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  @@index([companyId])
   @@index([routineId])
   @@index([nextRunAt])
 }
 
 model HeartbeatRun {
   id               String     @id @default(cuid())
+  companyId         String?
+  company           Company?  @relation(fields: [companyId], references: [id])
   agentId          String
   agent            Agent      @relation(fields: [agentId], references: [id])
   invocationSource String     @default("on_demand") // on_demand | assignment | routine | wakeup | manual
@@ -729,9 +1144,13 @@ model HeartbeatRun {
   retryOfRun       HeartbeatRun?  @relation("HeartbeatRetry", fields: [retryOfRunId], references: [id])
   retries          HeartbeatRun[] @relation("HeartbeatRetry")
   checkedOutTasks  AgentTask[]    @relation("TaskCheckout")
+  events           HeartbeatRunEvent[]
+  taskSessions     AgentTaskSession[] @relation("AgentTaskSessionLastRun")
+  runtimeStateUpdates AgentRuntimeState[] @relation("AgentRuntimeStateLastRun")
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
+  @@index([companyId, createdAt])
   @@index([agentId, startedAt])
   @@index([status])
   @@index([wakeupRequestId])
@@ -739,6 +1158,8 @@ model HeartbeatRun {
 
 model WakeupRequest {
   id                   String         @id @default(cuid())
+  companyId            String?
+  company              Company?       @relation(fields: [companyId], references: [id])
   agentId              String
   agent                Agent          @relation(fields: [agentId], references: [id])
   source               String         // assignment | comment_mention | routine | manual
@@ -758,6 +1179,7 @@ model WakeupRequest {
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
 
+  @@index([companyId, requestedAt])
   @@index([agentId, status])
   @@index([requestedAt])
   @@index([idempotencyKey])
@@ -765,6 +1187,8 @@ model WakeupRequest {
 
 model BudgetPolicy {
   id             String   @id @default(cuid())
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
   agentId        String
   agent          Agent    @relation(fields: [agentId], references: [id])
   windowKind     String   @default("monthly") // monthly | quarterly | yearly
@@ -773,15 +1197,19 @@ model BudgetPolicy {
   hardStop       Boolean  @default(true)
   notifyEnabled  Boolean  @default(true)
   isActive       Boolean  @default(true)
+  incidents      BudgetIncident[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
+  @@index([companyId, isActive])
   @@index([agentId, isActive])
   @@unique([agentId, windowKind])
 }
 
 model ApprovalComment {
   id             String    @id @default(cuid())
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
   approvalId     String
   approval       Approval  @relation(fields: [approvalId], references: [id], onDelete: Cascade)
   authorAgentId  String?
@@ -791,12 +1219,161 @@ model ApprovalComment {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  @@index([companyId])
   @@index([approvalId])
   @@index([authorAgentId])
 }
 
+model IssueComment {
+  id             String    @id @default(cuid())
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
+  issueId        String
+  issue          AgentTask @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorAgentId  String?
+  authorAgent    Agent?    @relation(fields: [authorAgentId], references: [id])
+  authorUserId   String?
+  authorUser     User?     @relation(fields: [authorUserId], references: [id])
+  body           String
+  attachments    IssueAttachment[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([issueId])
+  @@index([authorAgentId])
+  @@index([authorUserId])
+}
+
+model IssueAttachment {
+  id               String    @id @default(cuid())
+  companyId         String?
+  company           Company? @relation(fields: [companyId], references: [id])
+  issueId          String
+  issue            AgentTask @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueCommentId   String?
+  issueComment     IssueComment? @relation(fields: [issueCommentId], references: [id], onDelete: SetNull)
+  provider         String
+  objectKey        String
+  contentType      String
+  byteSize         Int
+  sha256           String
+  originalFilename String?
+  createdByAgentId String?
+  createdByAgent   Agent?    @relation(fields: [createdByAgentId], references: [id])
+  createdByUserId  String?
+  createdByUser    User?     @relation(fields: [createdByUserId], references: [id])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([issueId])
+  @@index([issueCommentId])
+}
+
+model IssueDocument {
+  id                    String    @id @default(cuid())
+  companyId              String?
+  company                Company? @relation(fields: [companyId], references: [id])
+  issueId               String
+  issue                 AgentTask @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  key                   String
+  title                 String?
+  format                String    @default("markdown")
+  latestRevisionId      String? @unique
+  latestRevision        IssueDocumentRevision? @relation("IssueDocumentLatest", fields: [latestRevisionId], references: [id])
+  latestRevisionNumber  Int       @default(1)
+  createdByAgentId      String?
+  createdByAgent        Agent?    @relation("IssueDocumentCreatedByAgent", fields: [createdByAgentId], references: [id])
+  createdByUserId       String?
+  createdByUser         User?     @relation("IssueDocumentCreatedByUser", fields: [createdByUserId], references: [id])
+  updatedByAgentId      String?
+  updatedByAgent        Agent?    @relation("IssueDocumentUpdatedByAgent", fields: [updatedByAgentId], references: [id])
+  updatedByUserId       String?
+  updatedByUser         User?     @relation("IssueDocumentUpdatedByUser", fields: [updatedByUserId], references: [id])
+  revisions             IssueDocumentRevision[] @relation("IssueDocumentRevisions")
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([issueId, key])
+  @@index([companyId])
+  @@index([issueId])
+}
+
+model IssueDocumentRevision {
+  id             String    @id @default(cuid())
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
+  documentId     String
+  document       IssueDocument @relation("IssueDocumentRevisions", fields: [documentId], references: [id], onDelete: Cascade)
+  latestForDocument IssueDocument? @relation("IssueDocumentLatest")
+  issueId        String
+  issue          AgentTask @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  key            String
+  revisionNumber Int
+  title          String?
+  format         String    @default("markdown")
+  body           String
+  changeSummary  String?
+  createdByAgentId String?
+  createdByAgent  Agent?   @relation(fields: [createdByAgentId], references: [id])
+  createdByUserId String?
+  createdByUser   User?    @relation(fields: [createdByUserId], references: [id])
+  createdAt      DateTime  @default(now())
+
+  @@index([companyId])
+  @@index([documentId])
+  @@index([issueId])
+}
+
+model IssueLabel {
+  id        String    @id @default(cuid())
+  companyId  String?
+  company    Company? @relation(fields: [companyId], references: [id])
+  name      String
+  color     String
+  links     IssueLabelLink[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([companyId])
+}
+
+model IssueLabelLink {
+  id        String    @id @default(cuid())
+  issueId   String
+  issue     AgentTask @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  labelId   String
+  label     IssueLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([issueId, labelId])
+  @@index([labelId])
+  @@index([issueId])
+}
+
+model IssueApprovalLink {
+  companyId        String?
+  company          Company? @relation(fields: [companyId], references: [id])
+  issueId          String
+  issue            AgentTask @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  approvalId       String
+  approval         Approval @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+  linkedByAgentId  String?
+  linkedByAgent    Agent?   @relation(fields: [linkedByAgentId], references: [id], onDelete: SetNull)
+  linkedByUserId   String?
+  createdAt        DateTime @default(now())
+
+  @@id([issueId, approvalId])
+  @@index([approvalId])
+  @@index([issueId])
+  @@index([companyId])
+}
+
 model AgentActivityLog {
   id           String    @id @default(cuid())
+  companyId     String?
+  company       Company? @relation(fields: [companyId], references: [id])
   agentId      String
   agent        Agent     @relation(fields: [agentId], references: [id])
   agentTaskId  String?
@@ -807,6 +1384,7 @@ model AgentActivityLog {
   details      String?   // JSON: e.g. {"fileIds": [...], "query": "...", "count": 3}
   createdAt    DateTime  @default(now())
 
+  @@index([companyId, createdAt])
   @@index([agentId, createdAt])
   @@index([agentTaskId])
   @@index([entityType, entityId])
@@ -818,6 +1396,8 @@ model AgentActivityLog {
 // Injected into agent system prompt at every heartbeat/execution via snapshotMemory().
 model AgentMemory {
   id        String   @id @default(cuid())
+  companyId  String?
+  company    Company? @relation(fields: [companyId], references: [id])
   agentId   String
   agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
   key       String
@@ -825,8 +1405,161 @@ model AgentMemory {
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
 
+  @@index([companyId])
   @@unique([agentId, key])
   @@index([agentId])
+}
+
+model AgentRuntimeState {
+  agentId                String       @id
+  agent                  Agent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  companyId              String?
+  company                Company?     @relation(fields: [companyId], references: [id])
+  adapterType            String
+  sessionId              String?
+  stateJson              String       @default("{}") // JSON
+  lastRunId              String?
+  lastRun                HeartbeatRun? @relation("AgentRuntimeStateLastRun", fields: [lastRunId], references: [id])
+  lastRunStatus          String?
+  totalInputTokens       Int          @default(0)
+  totalOutputTokens      Int          @default(0)
+  totalCachedInputTokens Int          @default(0)
+  totalCostCents         Int          @default(0)
+  lastError              String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  @@index([companyId, agentId])
+  @@index([companyId, updatedAt])
+}
+
+model AgentTaskSession {
+  id                String        @id @default(cuid())
+  companyId         String?
+  company           Company?      @relation(fields: [companyId], references: [id])
+  agentId           String
+  agent             Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  adapterType       String
+  taskKey           String
+  sessionParamsJson String?       // JSON
+  sessionDisplayId  String?
+  lastRunId         String?
+  lastRun           HeartbeatRun? @relation("AgentTaskSessionLastRun", fields: [lastRunId], references: [id])
+  lastError         String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@unique([companyId, agentId, adapterType, taskKey])
+  @@index([companyId, agentId, updatedAt])
+  @@index([companyId, taskKey, updatedAt])
+}
+
+model HeartbeatRunEvent {
+  id         BigInt       @id @default(autoincrement())
+  companyId   String?
+  company     Company?     @relation(fields: [companyId], references: [id])
+  runId      String
+  run        HeartbeatRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  agentId    String
+  agent      Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  seq        Int
+  eventType  String
+  stream     String?
+  level      String?
+  color      String?
+  message    String?
+  payload    String?       // JSON
+  createdAt  DateTime      @default(now())
+
+  @@index([runId, seq])
+  @@index([companyId, runId])
+  @@index([companyId, createdAt])
+}
+
+model BudgetIncident {
+  id             String        @id @default(cuid())
+  companyId       String?
+  company         Company?      @relation(fields: [companyId], references: [id])
+  policyId        String
+  policy          BudgetPolicy  @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  scopeType       String
+  scopeId         String
+  metric          String
+  windowKind      String
+  windowStart     DateTime
+  windowEnd       DateTime
+  thresholdType   String
+  amountLimit     Int
+  amountObserved  Int
+  status          String        @default("open")
+  approvalId      String?
+  approval        Approval?     @relation(fields: [approvalId], references: [id])
+  resolvedAt      DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, scopeType, scopeId, status])
+  @@unique([policyId, windowStart, thresholdType])
+}
+
+model CompanySkill {
+  id            String    @id @default(cuid())
+  companyId      String
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  key           String
+  slug          String
+  name          String
+  description   String?
+  markdown      String
+  sourceType    String    @default("local_path")
+  sourceLocator String?
+  sourceRef     String?
+  trustLevel    String    @default("markdown_only")
+  compatibility String    @default("compatible")
+  fileInventory String    @default("[]") // JSON
+  metadata      String?   // JSON
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([companyId, key])
+  @@index([companyId, name])
+}
+
+model ExecutionWorkspace {
+  id                     String               @id @default(cuid())
+  companyId              String?
+  company                Company?             @relation(fields: [companyId], references: [id])
+  projectId              String?
+  project                Project?             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceTaskId           String?
+  sourceTask             AgentTask?           @relation("ExecutionWorkspaceSourceTask", fields: [sourceTaskId], references: [id], onDelete: SetNull)
+  mode                   String
+  strategyType           String
+  name                   String
+  status                 String               @default("active")
+  cwd                    String?
+  repoUrl                String?
+  baseRef                String?
+  branchName             String?
+  providerType           String               @default("local_fs")
+  providerRef            String?
+  derivedFromWorkspaceId String?
+  derivedFromWorkspace   ExecutionWorkspace?  @relation("ExecutionWorkspaceLineage", fields: [derivedFromWorkspaceId], references: [id], onDelete: SetNull)
+  derivedWorkspaces      ExecutionWorkspace[] @relation("ExecutionWorkspaceLineage")
+  lastUsedAt             DateTime             @default(now())
+  openedAt               DateTime             @default(now())
+  closedAt               DateTime?
+  cleanupEligibleAt      DateTime?
+  cleanupReason          String?
+  metadata               String?              // JSON
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  @@index([companyId, projectId, status])
+  @@index([companyId, sourceTaskId])
+  @@index([companyId, lastUsedAt])
+  @@index([companyId, branchName])
 }
 
 // Smart Onboarding — branche templates voor automatische workspace setup
@@ -843,8 +1576,9 @@ model BranchTemplate {
   updatedAt   DateTime @updatedAt
 }
 
-// HR / Employees — gebaseerd op Odoo hr module
-// Employee reuses existing Department model, optional link to User for platform access
+// HR / Employees
+// In SOLARIF is Employee de interne operationele projectie van een User.
+// Contact blijft een aparte externe business-entiteit voor CRM/commercie.
 
 model Employee {
   id               String          @id @default(cuid())
@@ -859,9 +1593,10 @@ model Employee {
   directReports    Employee[]      @relation("EmployeeManager")
   jobPositionId    String?
   jobPosition      JobPosition?    @relation(fields: [jobPositionId], references: [id])
-  contactId        String?                          // Employee IS a contact (res.partner pattern)
+  contactId        String?                          // Optional explicit link only; not part of default employee lifecycle
   contact          Contact?        @relation(fields: [contactId], references: [id])
   userId           String?
+  user             User?           @relation("UserEmployee", fields: [userId], references: [id])
   startDate        DateTime?
   address          String?
   emergencyContact String?
@@ -870,9 +1605,12 @@ model Employee {
   status           String          @default("active") // active | archived
   avatar           String?
   skills           EmployeeSkill[]
+  projectAssignments ProjectTeamMember[]
+  timeEntries      TimeEntry[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
+  @@unique([userId])
   @@index([departmentId])
   @@index([managerId])
   @@index([status])
@@ -909,10 +1647,10 @@ model EmployeeSkill {
 }
 
 // ============================================================================
-// CRM Module — extracted from Odoo CRM (crm.lead, crm.stage, crm.lost.reason)
+// CRM Module
 // ============================================================================
 
-// Pipeline stages for CRM leads/opportunities (Odoo crm.stage)
+// Pipeline stages for CRM leads/opportunities
 model CrmStage {
   id                   String    @id @default(cuid())
   name                 String                          // "Nieuw", "Gekwalificeerd", "Offerte", "Gewonnen"
@@ -927,7 +1665,46 @@ model CrmStage {
   updatedAt            DateTime  @updatedAt
 }
 
-// Lost reasons for tracking why deals were lost (Odoo crm.lost.reason)
+model CrmTeam {
+  id                String          @id @default(cuid())
+  name              String
+  active            Boolean         @default(true)
+  assignmentEnabled Boolean         @default(false)
+  assignmentOptout  Boolean         @default(false)
+  assignmentDomain  String?
+  useLeads          Boolean         @default(true)
+  useOpportunities  Boolean         @default(true)
+  userId            String?
+  user              User?           @relation("CrmTeamLeader", fields: [userId], references: [id])
+  leads             CrmLead[]
+  members           CrmTeamMember[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([active])
+  @@index([userId])
+}
+
+model CrmTeamMember {
+  id                        String    @id @default(cuid())
+  crmTeamId                 String
+  crmTeam                   CrmTeam   @relation(fields: [crmTeamId], references: [id], onDelete: Cascade)
+  userId                    String
+  user                      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignmentOptout          Boolean   @default(false)
+  assignmentMax             Int       @default(30)
+  assignmentDomain          String?
+  assignmentDomainPreferred String?
+  leadDayCount              Int       @default(0)
+  leadMonthCount            Int       @default(0)
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@unique([crmTeamId, userId])
+  @@index([userId])
+}
+
+// Lost reasons for tracking why deals were lost
 model CrmLostReason {
   id        String    @id @default(cuid())
   name      String                                     // "Te duur", "Concurrent", "Geen reactie"
@@ -937,7 +1714,7 @@ model CrmLostReason {
   updatedAt DateTime  @updatedAt
 }
 
-// Tags for categorizing leads (Odoo crm.tag)
+// Tags for categorizing leads
 model CrmTag {
   id        String    @id @default(cuid())
   name      String    @unique
@@ -945,7 +1722,7 @@ model CrmTag {
   createdAt DateTime  @default(now())
 }
 
-// Activities/follow-ups scheduled for a lead (Odoo mail.activity for CRM)
+// Activities and follow-ups scheduled for a lead
 model CrmActivity {
   id          String    @id @default(cuid())
   leadId      String
@@ -964,7 +1741,7 @@ model CrmActivity {
   @@index([userId, dueDate])
 }
 
-// CRM Lead — the core entity (lead + opportunity combined, like Odoo crm.lead)
+// CRM lead — the core combined lead/opportunity entity
 model CrmLead {
   id                  String          @id @default(cuid())
   name                String                            // Opportunity/lead title
@@ -981,15 +1758,17 @@ model CrmLead {
   // Revenue
   expectedRevenue     Float           @default(0)       // Expected deal value in EUR
   probability         Float           @default(10)      // 0-100 win probability
+  automatedProbability Float          @default(10)      // Automated probability
   recurringRevenue    Float           @default(0)       // Monthly recurring revenue
   recurringPlanMonths Int             @default(0)       // Duration in months
 
   // Contact info
-  contactId           String?                           // Link to Contact (res.partner pattern)
+  contactId           String?                           // Link to contact
   contact             Contact?        @relation(fields: [contactId], references: [id])
   contactName         String?                           // Person name (denormalized)
   partnerName         String?                           // Company name (denormalized)
   email               String?
+  emailNormalized     String?                           // Normalized email
   phone               String?
   mobile              String?
   website             String?
@@ -1005,9 +1784,11 @@ model CrmLead {
 
   // Assignment
   userId              String                            // Salesperson (owner)
+  user                User            @relation("CrmLeadUser", fields: [userId], references: [id])
   teamId              String?                           // Sales team (optional)
+  team                CrmTeam?        @relation(fields: [teamId], references: [id])
 
-  // UTM tracking (source/medium/campaign — from Odoo utm.mixin)
+  // UTM tracking (source / medium / campaign)
   source              String?                           // Where the lead came from
   medium              String?                           // Channel (email, social, etc)
   campaign            String?                           // Marketing campaign name
@@ -1015,8 +1796,10 @@ model CrmLead {
   // Dates
   dateOpen            DateTime?                         // When assigned to salesperson
   dateClosed          DateTime?                         // When won/lost
+  dateConversion      DateTime?                         // Conversion timestamp
   dateDeadline        DateTime?                         // Expected closing date
   dateLastActivity    DateTime?                         // Last activity/stage update
+  dateLastStageUpdate DateTime?                         // Last stage update timestamp
 
   // Won/Lost
   wonStatus           String          @default("pending") // "won" | "lost" | "pending"
@@ -1029,19 +1812,102 @@ model CrmLead {
 
   // Relations
   activities          CrmActivity[]
+  projects            Project[]
 
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
   @@index([stageId])
   @@index([userId])
+  @@index([teamId])
   @@index([wonStatus])
   @@index([type])
   @@index([priority, createdAt])
   @@index([contactId])
+  @@index([emailNormalized])
 }
 
-// Odoo-inspired module system — each customer customization is a "module"
+// ============================================================================
+// CRM Schemaless Attribute System
+// Attio-style composable CRM: dynamic columns with type-aware editors +
+// AI-fillable configuration. Values live in CrmAttributeValue keyed by
+// (objectType, recordId) so a single attribute can apply to Contact, CrmLead,
+// or any other CRM record type.
+// ============================================================================
+
+// Definition of one column on one object type. System attributes (isSystem)
+// map to native columns on the record model. Custom attributes store their
+// values in CrmAttributeValue.
+model CrmAttribute {
+  id           String   @id @default(cuid())
+  objectType   String                                  // "company" | "person" | "deal"
+  name         String                                  // Human label shown in column header
+  slug         String                                  // Machine key (stable across renames)
+  type         String                                  // text | number | checkbox | date | rating | timestamp | select | multi_select | currency | record | user | status | location | phone_number | url
+  description  String?                                 // Help text
+  options      String?                                 // JSON: for select/multi_select: [{id,label,color}]; for currency: {code}; for rating: {max}; for record: {targetObject}
+  isSystem     Boolean  @default(false)                // True = maps to a native field on the record row, not stored in CrmAttributeValue
+  systemField  String?                                 // For system attrs: field name on the underlying Prisma model (e.g. "name", "description", "twitterFollowerCount")
+  aiConfig     String?                                 // JSON: { mode: "web_research"|"completion"|"summary"|"classification", prompt: "..." }
+  icon         String?                                 // Lucide icon slug rendered in the column header (e.g. "building-2", "calendar")
+  sequence     Int      @default(0)                    // Default order
+  createdById  String
+  createdBy    User     @relation("CrmAttributeCreator", fields: [createdById], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  values       CrmAttributeValue[]
+
+  @@unique([objectType, slug])
+  @@index([objectType])
+  @@index([createdById])
+}
+
+// Polymorphic value row. Only one of the value* columns should be populated
+// per row based on the parent attribute's type. Multi-value types (multi_select,
+// domains, etc.) serialize to valueJson.
+model CrmAttributeValue {
+  id          String       @id @default(cuid())
+  attributeId String
+  attribute   CrmAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  recordType  String                                  // "contact" | "crmLead"
+  recordId    String                                  // FK into the matching record table
+  valueText   String?
+  valueNumber Float?
+  valueDate   DateTime?
+  valueBool   Boolean?
+  valueJson   String?                                 // Arrays, ref lists, select[], etc.
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([attributeId, recordType, recordId])
+  @@index([recordType, recordId])
+  @@index([attributeId])
+}
+
+// User-scoped saved view: which columns are visible, in what order, how rows
+// are sorted, and which filters apply. Mirrors Attio's "Views" feature.
+// `type` switches the renderer (table spreadsheet vs kanban board), and
+// `groupBy` is the attribute id used as the kanban grouping column.
+model CrmSavedView {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation("CrmSavedViewOwner", fields: [userId], references: [id], onDelete: Cascade)
+  objectType           String                         // "company" | "person" | "deal"
+  name                 String                         // Display name shown in view picker
+  type                 String   @default("table")     // "table" | "kanban"
+  groupBy              String?                        // CrmAttribute.id for kanban grouping (only used when type=kanban)
+  isDefault            Boolean  @default(false)       // One default per (user, objectType)
+  visibleAttributeIds  String                         // JSON array of attribute IDs in column order
+  filters              String?                        // JSON: { and: [ { attrId, op, value } ] }
+  sort                 String?                        // JSON: [{ attrId, dir: "asc"|"desc" }]
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([userId, objectType])
+}
+
+// Module system — each customer customization is a "module"
 model PlatformModule {
   id            String   @id @default(cuid())
   name          String   @unique  // "my-sales-agent", "custom-knowledge-pack"
@@ -1050,17 +1916,17 @@ model PlatformModule {
   description   String   @default("")
   category      String   @default("custom") // "agents" | "knowledge" | "projects" | "workflows" | "custom"
 
-  // Odoo manifest pattern
+  // Manifest data
   manifest      String   @default("{}") // JSON: full manifest (depends, permissions, data, hooks)
 
-  // State machine (from Odoo ir_module_module)
+  // State machine
   state         String   @default("installed") // "uninstalled" | "to_install" | "installed" | "to_upgrade" | "to_remove"
 
   // What entities belong to this module
   entityType    String?  // "Agent" | "KnowledgeFile" | "Project" | null (multi-entity)
   entityIds     String   @default("[]") // JSON array of entity IDs owned by this module
 
-  // Inheritance (Odoo _inherit pattern)
+  // Inheritance configuration
   parentId      String?  // If this module extends another module
   parent        PlatformModule?  @relation("ModuleInheritance", fields: [parentId], references: [id])
   children      PlatformModule[] @relation("ModuleInheritance")
@@ -1098,23 +1964,23 @@ model ModuleVersion {
 }
 
 // ============================================================================
-// Contacts Module — extracted from Odoo addons/contacts + base/res.partner
-// Contact = Odoo res.partner (is_company, parent_id self-relation, category_id tags)
+// Contacts Module
+// Contact supports company/person records, parent-child relations, and tags
 // ============================================================================
 
 model Contact {
   id            String    @id @default(cuid())
   name          String
-  type          String    @default("person")   // "person" | "company" (Odoo: company_type)
-  isCompany     Boolean   @default(false)       // Odoo: is_company
-  title         String?                         // Odoo: title — "dhr." | "mevr."
-  jobTitle      String?                         // Odoo: function (Job Position)
+  type          String    @default("person")   // "person" | "company"
+  isCompany     Boolean   @default(false)
+  title         String?
+  jobTitle      String?
   email         String?
-  phone         String?                         // Odoo: phone
-  mobile        String?                         // Odoo: mobile
-  website       String?                         // Odoo: website
+  phone         String?
+  mobile        String?
+  website       String?
 
-  // Address (Odoo address fields)
+  // Address
   street        String?
   street2       String?
   city          String?
@@ -1123,32 +1989,47 @@ model Contact {
   country       String?
 
   // Business info
-  vatNumber     String?                         // Odoo: vat (Tax ID)
-  companyRegistry String?                       // Odoo: company_registry (KvK nummer)
-  ref           String?                         // Odoo: ref (Internal Reference)
+  vatNumber     String?                         // Tax ID
+  companyRegistry String?                       // Chamber of commerce number
+  ref           String?                         // Internal reference
 
-  // Classification (Odoo customer/supplier booleans + category_id tags)
+  // Company intelligence (spreadsheet-native fields)
+  description        String?                    // Short pitch/summary — may be AI-generated
+  logoUrl            String?                    // Company logo URL
+  linkedin           String?                    // LinkedIn handle or URL
+  twitter            String?                    // Twitter/X handle
+  twitterFollowerCount Int?                     // Cached follower count (AI-refreshable)
+  domains            String?                    // JSON array: ["solarif.com", "solarif.nl"]
+  foundationDate     DateTime?                  // Founded on (year-only UI)
+  estimatedArr       Float?                     // Estimated ARR in EUR
+  fundingRaised      Float?                     // Total funding raised in EUR
+  lastInteractionAt  DateTime?                  // Last message/meeting/task timestamp
+  connectionStrength Int?                       // 0-100 computed closeness
+
+  // Classification
   isCustomer    Boolean   @default(false)
   isSupplier    Boolean   @default(false)
   tags          String    @default("")          // JSON array: ["VIP", "B2B"]
-  color         Int       @default(0)           // Odoo: color index for kanban
+  color         Int       @default(0)           // Kanban color index
 
-  // Company → Person relation (Odoo: parent_id / child_ids)
+  // Company → Person relation
   parentId      String?
   parent        Contact?  @relation("ContactCompany", fields: [parentId], references: [id])
   children      Contact[] @relation("ContactCompany")
 
   // Notes
-  notes         String?                         // Odoo: comment (Internal notes)
+  notes         String?                         // Internal notes
   avatar        String?                         // Base64 or URL
 
   // Ownership
   userId        String                          // Who created this contact
 
-  active        Boolean   @default(true)        // Odoo: active (for archiving)
+  active        Boolean   @default(true)        // Archiving flag
 
-  // Reverse relations — Contact as central entity (like Odoo res.partner)
+  // Reverse relations — contact as central entity
   crmLeads      CrmLead[]
+  projects      Project[]
+  projectTasks  KanbanTask[]
   invoices      Invoice[]
   saleOrders    SaleOrder[]
   webOrders     WebOrder[]
@@ -1167,7 +2048,7 @@ model Contact {
 }
 
 // ============================================================================
-// Invoicing Module — simplified MKB invoicing (inspired by Odoo account.move)
+// Invoicing Module
 // ============================================================================
 
 model Invoice {
@@ -1175,7 +2056,7 @@ model Invoice {
   number          String         @unique        // Auto-generated: INV-2026-0001
   type            String         @default("invoice") // invoice | bill | credit_note
   status          String         @default("draft")   // draft | posted | paid | cancelled
-  contactId       String?                        // Link to Contact (res.partner pattern)
+  contactId       String?                        // Link to contact
   contact         Contact?       @relation(fields: [contactId], references: [id])
   customerName    String                        // Klantnaam (denormalized for display)
   customerEmail   String?
@@ -1189,6 +2070,8 @@ model Invoice {
   notes           String?                        // Opmerkingen
   userId          String
   user            User           @relation(fields: [userId], references: [id])
+  projectId       String?
+  project         Project?       @relation("ProjectInvoices", fields: [projectId], references: [id])
   lines           InvoiceLine[]
   payments        Payment[]
   createdAt       DateTime       @default(now())
@@ -1199,6 +2082,7 @@ model Invoice {
   @@index([dueDate])
   @@index([customerName])
   @@index([contactId])
+  @@index([projectId])
 }
 
 model InvoiceLine {
@@ -1243,7 +2127,7 @@ model InvoiceSequence {
   @@unique([prefix, year])
 }
 
-// Email Marketing — extracted from Odoo mass_mailing module
+// Email Marketing
 // Models: EmailCampaign, ContactList, EmailContact, EmailTrace
 
 model EmailCampaign {
@@ -1318,25 +2202,25 @@ model EmailTrace {
 }
 
 // ============================================================================
-// Calendar Module — extracted from Odoo addons/calendar
-// CalendarEvent maps to calendar.event (name, start, stop, allday, location, privacy, status, recurrence)
-// CalendarAttendee maps to calendar.attendee (event_id, partner_id/email, state)
+// Calendar Module
+// CalendarEvent stores subject, timing, privacy, and recurrence data
+// CalendarAttendee stores attendee identity and response state
 // ============================================================================
 
 model CalendarEvent {
   id              String             @id @default(cuid())
-  name            String                          // Odoo: name (Meeting Subject)
-  description     String?                         // Odoo: description
-  start           DateTime                        // Odoo: start
-  stop            DateTime                        // Odoo: stop
-  allDay          Boolean            @default(false) // Odoo: allday
-  location        String?                         // Odoo: location
-  privacy         String             @default("public")   // public | private — Odoo: privacy
+  name            String                          // Meeting subject
+  description     String?
+  start           DateTime
+  stop            DateTime
+  allDay          Boolean            @default(false)
+  location        String?
+  privacy         String             @default("public")   // public | private
   status          String             @default("confirmed") // confirmed | tentative | cancelled
-  showAs          String             @default("busy")      // busy | free — Odoo: show_as
-  color           String?                         // Category color (hex), from Odoo categ_ids simplified
-  recurrenceRule  String?                         // iCal RRULE string — Odoo: recurrence_id.rrule
-  userId          String                          // Organizer — Odoo: user_id
+  showAs          String             @default("busy")      // busy | free
+  color           String?                         // Category color (hex)
+  recurrenceRule  String?                         // iCal RRULE string
+  userId          String                          // Organizer
   user            User               @relation("CalendarOrganizer", fields: [userId], references: [id])
   attendees       CalendarAttendee[]
   createdAt       DateTime           @default(now())
@@ -1353,7 +2237,7 @@ model CalendarAttendee {
   userId    String?                              // Linked user (if internal)
   user      User?         @relation("CalendarAttendance", fields: [userId], references: [id])
   email     String                               // Always stored, for external attendees too
-  name      String?                              // Odoo: common_name
+  name      String?
   status    String        @default("needsAction") // needsAction | accepted | declined | tentative
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
@@ -1364,7 +2248,7 @@ model CalendarAttendee {
 }
 
 // ============================================================================
-// Sales Module — extracted from Odoo sale.order + sale.order.line
+// Sales Module
 // Workflow: draft (Offerte) → sent (Verstuurd) → confirmed (Bevestigd) → done (Afgerond)
 // Confirming a SaleOrder auto-creates a linked Invoice
 // ============================================================================
@@ -1372,24 +2256,26 @@ model CalendarAttendee {
 model SaleOrder {
   id              String          @id @default(cuid())
   number          String          @unique           // Auto-generated: SO-2026-0001
-  contactId       String?                           // Link to Contact (res.partner pattern)
+  contactId       String?                           // Link to contact
   contact         Contact?        @relation(fields: [contactId], references: [id])
-  customerName    String                            // Odoo: partner_id.name (denormalized)
-  customerEmail   String?                           // Odoo: partner_id.email (denormalized)
-  customerAddress String?                           // Odoo: partner_shipping_id (denormalized)
+  customerName    String                            // Denormalized customer name
+  customerEmail   String?                           // Denormalized customer email
+  customerAddress String?                           // Denormalized shipping address
   status          String          @default("draft") // draft | sent | confirmed | cancelled | done
-  dateOrder       DateTime        @default(now())   // Odoo: date_order
-  validityDate    DateTime?                         // Odoo: validity_date (Expiration)
-  paymentTerms    String?                           // Odoo: payment_term_id (simplified to text)
-  amountUntaxed   Float           @default(0)       // Odoo: amount_untaxed
-  amountTax       Float           @default(0)       // Odoo: amount_tax
-  amountTotal     Float           @default(0)       // Odoo: amount_total
+  dateOrder       DateTime        @default(now())
+  validityDate    DateTime?                         // Expiration
+  paymentTerms    String?
+  amountUntaxed   Float           @default(0)
+  amountTax       Float           @default(0)
+  amountTotal     Float           @default(0)
   currency        String          @default("EUR")
-  notes           String?                           // Odoo: note (Terms and conditions)
-  clientOrderRef  String?                           // Odoo: client_order_ref (Customer Reference)
+  notes           String?                           // Terms and conditions
+  clientOrderRef  String?                           // Customer reference
   invoiceId       String?                           // Linked invoice (created on confirm)
-  userId          String                            // Odoo: user_id (Salesperson)
+  userId          String                            // Salesperson
   user            User            @relation("SaleOrderUser", fields: [userId], references: [id])
+  projectId       String?
+  project         Project?        @relation("ProjectSaleOrders", fields: [projectId], references: [id])
   lines           SaleOrderLine[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
@@ -1399,19 +2285,20 @@ model SaleOrder {
   @@index([dateOrder])
   @@index([customerName])
   @@index([contactId])
+  @@index([projectId])
 }
 
 model SaleOrderLine {
   id          String    @id @default(cuid())
   orderId     String
   order       SaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  sequence    Int       @default(10)            // Odoo: sequence (line ordering)
-  productName String                            // Odoo: product_id.name (simplified)
-  description String?                           // Odoo: name (description)
-  quantity    Float     @default(1)             // Odoo: product_uom_qty
-  unitPrice   Float     @default(0)             // Odoo: price_unit
-  taxPercent  Float     @default(21)            // NL BTW default 21% — Odoo: tax_ids
-  discount    Float     @default(0)             // Odoo: discount (percentage)
+  sequence    Int       @default(10)            // Line ordering
+  productName String
+  description String?
+  quantity    Float     @default(1)
+  unitPrice   Float     @default(0)
+  taxPercent  Float     @default(21)            // NL VAT default 21%
+  discount    Float     @default(0)             // Percentage
   subtotal    Float     @default(0)             // Computed: qty * price * (1 - discount/100)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -1431,27 +2318,27 @@ model SaleOrderSequence {
 }
 
 // ============================================================================
-// Inventory Module — extracted from Odoo addons/stock
-// Product maps to product.product (name, default_code/sku, list_price, standard_price, qty_available)
-// StockMove maps to stock.move (product_id, location_id, location_dest_id, product_uom_qty, state, date)
-// StockLocation maps to stock.location (name, usage, location_id/parent)
+// Inventory Module
+// Product stores pricing and stock metadata
+// StockMove stores movements between locations
+// StockLocation stores location hierarchy and usage
 // Simplified for MKB: no barcode scanning, no multi-warehouse, no lot/serial tracking
 // ============================================================================
 
 model InventoryProduct {
   id          String      @id @default(cuid())
-  name        String                                // Odoo: product_tmpl_id.name
-  sku         String?     @unique                   // Odoo: default_code
-  description String?                               // Odoo: description
+  name        String
+  sku         String?     @unique
+  description String?
   category    String      @default("Algemeen")      // Simplified from product.category
-  unitPrice   Float       @default(0)               // Odoo: list_price (verkoopprijs)
-  costPrice   Float       @default(0)               // Odoo: standard_price (kostprijs)
-  quantity    Int         @default(0)               // Odoo: qty_available (on-hand stock)
-  minStock    Int         @default(0)               // Odoo: reordering rule min_qty
-  unit        String      @default("stuks")         // Odoo: uom_id simplified
-  weight      Float?                                // Odoo: weight
-  imageUrl    String?                               // Odoo: image_1920
-  isActive    Boolean     @default(true)            // Odoo: active
+  unitPrice   Float       @default(0)               // Sales price
+  costPrice   Float       @default(0)               // Cost price
+  quantity    Int         @default(0)               // On-hand stock
+  minStock    Int         @default(0)               // Minimum stock level
+  unit        String      @default("stuks")
+  weight      Float?
+  imageUrl    String?
+  isActive    Boolean     @default(true)
   userId      String                                // Created by
   stockMoves  StockMove[]
   createdAt   DateTime    @default(now())
@@ -1466,16 +2353,16 @@ model StockMove {
   id             String           @id @default(cuid())
   productId      String
   product        InventoryProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
-  type           String           @default("in")     // "in" | "out" | "transfer" — from Odoo stock.picking.type code
-  quantity       Int                                  // Odoo: product_uom_qty
+  type           String           @default("in")     // "in" | "out" | "transfer"
+  quantity       Int
   fromLocationId String?
   fromLocation   StockLocation?   @relation("MoveFrom", fields: [fromLocationId], references: [id])
   toLocationId   String?
   toLocation     StockLocation?   @relation("MoveTo", fields: [toLocationId], references: [id])
-  reference      String?                             // Odoo: reference (e.g. WH/IN/00001)
-  notes          String?                             // Odoo: description_picking
-  status         String           @default("draft")  // Odoo: state — draft | confirmed | done | cancelled
-  date           DateTime         @default(now())    // Odoo: date
+  reference      String?
+  notes          String?
+  status         String           @default("draft")  // draft | confirmed | done | cancelled
+  date           DateTime         @default(now())
   userId         String                              // Created by
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -1489,8 +2376,8 @@ model StockMove {
 
 model StockLocation {
   id          String          @id @default(cuid())
-  name        String                                 // Odoo: name
-  type        String          @default("internal")   // Odoo: usage — internal | supplier | customer
+  name        String
+  type        String          @default("internal")   // internal | supplier | customer
   parentId    String?
   parent      StockLocation?  @relation("LocationTree", fields: [parentId], references: [id])
   children    StockLocation[] @relation("LocationTree")
@@ -1504,7 +2391,7 @@ model StockLocation {
 }
 
 // ============================================================================
-// Website + eCommerce Module — extracted from Odoo website + website_sale
+// Website + eCommerce Module
 // WebPage: website.page (url, content, published, indexed)
 // WebProduct: product.template (name, price, stock, images, category)
 // WebCategory: product.public.category (hierarchical)
@@ -1638,7 +2525,7 @@ model WebOrderSequence {
 }
 
 // ============================================================================
-// Manufacturing Module — simplified MKB version of Odoo MRP
+// Manufacturing Module
 // BillOfMaterials = mrp.bom, BomLine = mrp.bom.line, ManufacturingOrder = mrp.production
 // ============================================================================
 
@@ -1782,7 +2669,7 @@ model PosOrderSequence {
 }
 
 // ============================================================================
-// Fleet Module — extracted from Odoo fleet module
+// Fleet Module
 // Vehicle = fleet.vehicle, VehicleLogFuel = fleet.vehicle.odometer + fuel, VehicleLogService = fleet.vehicle.log.services
 // ============================================================================
 
@@ -1856,4 +2743,31 @@ model AppToggle {
   category  String   @default("apps")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model CompanyIntelligence {
+  id               String   @id @default(cuid())
+  // 8 analyse secties (JSON strings)
+  identity         String?  // Alex/Linn: bedrijfsprofiel
+  brand            String?  // Lisa: branding, tone of voice
+  customers        String?  // Sanne: ICP, doelgroep, funnel
+  customerSuccess  String?  // Sophie: FAQ, bezwaren, retentie
+  sales            String?  // Max: pipeline, pricing, closing
+  product          String?  // Tom: aanbod, complexiteit
+  operations       String?  // Mark: workflows, delivery
+  growth           String?  // Victor: bottlenecks, KPI's
+  // Completeness tracking
+  completeness     Float    @default(0)
+  sectionScores    String?  // JSON: { identity: 0.85, brand: 0.70, ... }
+  // Scrape data
+  scrapeData       String?  // JSON: raw CrawledPage[] array
+  scrapeAssets     String?  // JSON: AssetDiscoveryResult (images, colors, fonts)
+  websiteUrl       String?
+  // Analyse metadata
+  analysisLog      String?  // JSON: [{ characterId, timestamp, fieldsFound, fieldsValidated }]
+  // Relatie
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
