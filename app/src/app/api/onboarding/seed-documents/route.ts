@@ -1,17 +1,22 @@
+export const maxDuration = 300; // 5 minutes for LLM synthesis
+
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { getAllSpecialistTemplates, renderSpecialistDocument } from '@/lib/onboarding/specialist-templates';
+import { generateText } from 'ai';
+import { getModelForUser } from '@/lib/provider-routing';
+import { DEEP_DOCUMENT_PROMPTS, buildDeepDocumentPrompt } from '@/lib/onboarding/deep-document-prompts';
+import { renderSpecialistDocument, getAllSpecialistTemplates } from '@/lib/onboarding/specialist-templates';
 
 /**
  * POST /api/onboarding/seed-documents
  *
- * Seeds the specialist output documents as KnowledgeFile entries:
- * 1. /Onboarding/Analyse/*.md — analysis documents per specialist
- * 2. /Wiki/Company/*.md — wiki pages for agent context
+ * Generates deep specialist documents using LLM synthesis:
+ * 1. Reads all CompanyIntelligence sections + scrape data
+ * 2. Per specialist: LLM call with website data + field data → 1000+ word document
+ * 3. Saves as KnowledgeFile under /Onboarding/Analyse/ and /Wiki/Company/
  *
- * Reads _document from each CompanyIntelligence section.
- * Called after workspace generation in Phase 5.
+ * Falls back to template rendering if LLM is unavailable.
  */
 export async function POST() {
   const session = await auth();
@@ -23,98 +28,175 @@ export async function POST() {
 
   if (!ci) return NextResponse.json({ error: 'No CompanyIntelligence found' }, { status: 404 });
 
-  const templates = getAllSpecialistTemplates();
-  const seededFiles: string[] = [];
+  // Parse all sections
+  const sections: Record<string, Record<string, unknown>> = {};
+  const sectionKeys = ['identity', 'brand', 'customers', 'customerSuccess', 'sales', 'product', 'operations', 'growth'];
 
-  // Ensure folder structure exists
+  for (const key of sectionKeys) {
+    const raw = (ci as Record<string, unknown>)[key];
+    if (typeof raw === 'string' && raw) {
+      try { sections[key] = JSON.parse(raw); } catch { /* skip */ }
+    }
+  }
+
+  // Parse scrape data
+  let scrapeData: unknown[] = [];
+  if (ci.scrapeData) {
+    try { scrapeData = JSON.parse(ci.scrapeData); } catch { /* skip */ }
+  }
+
+  const companyName = (sections.identity?.companyName as string) || 'Bedrijf';
+
+  // Resolve LLM model
+  let model: Awaited<ReturnType<typeof getModelForUser>>['model'] | null = null;
+  try {
+    const resolved = await getModelForUser(session.user.id, 'anthropic/claude-sonnet-4-20250514');
+    model = resolved.model;
+  } catch {
+    console.log('[seed-documents] No LLM model available, using template fallback');
+  }
+
+  const seededFiles: string[] = [];
+  const errors: string[] = [];
+
+  // Ensure folder structure
   const analyseFolder = await ensureFolder('/Onboarding/Analyse', 'Analyse');
   const wikiCompanyFolder = await ensureFolder('/Wiki/Company', 'Company', '/Wiki');
 
-  for (const template of templates) {
-    const sectionRaw = (ci as Record<string, unknown>)[template.sectionKey];
-    if (!sectionRaw || typeof sectionRaw !== 'string') continue;
+  // Process specialists in parallel batches of 2 (to avoid rate limits)
+  const activeSections = DEEP_DOCUMENT_PROMPTS.filter((prompt) => {
+    const data = sections[prompt.sectionKey];
+    return data && Object.keys(data).filter((k) => !k.startsWith('_')).length > 0;
+  });
 
-    let sectionData: Record<string, unknown>;
-    try {
-      sectionData = JSON.parse(sectionRaw);
-    } catch {
-      continue;
+  async function generateDocument(prompt: (typeof DEEP_DOCUMENT_PROMPTS)[number]): Promise<{
+    prompt: typeof prompt;
+    document: string;
+    error?: string;
+  }> {
+    const sectionData = sections[prompt.sectionKey]!;
+
+    if (model && scrapeData.length > 0) {
+      try {
+        const { system, user } = buildDeepDocumentPrompt(
+          prompt, sectionData, scrapeData, sections, companyName,
+        );
+
+        console.log(`[seed-documents] Generating ${prompt.title} via LLM...`);
+        const result = await generateText({
+          model,
+          system,
+          messages: [{ role: 'user', content: user }],
+          maxOutputTokens: 4000,
+          temperature: 0.3,
+        });
+
+        const words = result.text.split(/\s+/).length;
+        console.log(`[seed-documents] ✓ ${prompt.title}: ${words} woorden`);
+        return { prompt, document: result.text };
+      } catch (err) {
+        console.error(`[seed-documents] ✗ LLM failed for ${prompt.sectionKey}:`, err);
+        const fallback = renderSpecialistDocument(prompt.sectionKey, sectionData, companyName) || '';
+        return { prompt, document: fallback, error: `LLM failed: ${(err as Error).message}` };
+      }
     }
 
-    // Use stored _document or render on-the-fly from template
-    const identityRaw = (ci as Record<string, unknown>).identity;
-    const companyName = identityRaw ? (JSON.parse(identityRaw as string).companyName as string) : '';
-    const document = (sectionData._document as string) || renderSpecialistDocument(template.sectionKey, sectionData, companyName);
-    if (!document) continue;
-
-    const wordCount = document.split(/\s+/).length;
-    const abstract = document.split('\n').find((line) =>
-      line.trim() && !line.startsWith('#') && !line.startsWith('---') && !line.startsWith('|') && !line.startsWith('>')
-    )?.trim().slice(0, 200) || '';
-
-    // 1. Seed as /Onboarding/Analyse/{filename}
-    const analysePath = `/Onboarding/Analyse/${template.filename}`;
-    const existingAnalyse = await prisma.knowledgeFile.findFirst({ where: { path: analysePath } });
-    if (existingAnalyse) {
-      await prisma.knowledgeFile.update({
-        where: { id: existingAnalyse.id },
-        data: { content: document, abstract, wordCount },
-      });
-    } else {
-      await prisma.knowledgeFile.create({
-        data: {
-          name: template.filename,
-          path: analysePath,
-          type: 'FILE',
-          parentId: analyseFolder.id,
-          content: document,
-          category: 'onboarding',
-          language: 'nl',
-          keywords: `onboarding,analyse,${template.sectionKey},${template.title.toLowerCase()}`,
-          tags: 'onboarding,analyse',
-          abstract,
-          wordCount,
-          mimeType: 'text/markdown',
-        },
-      });
-    }
-    seededFiles.push(analysePath);
-
-    // 2. Seed as /Wiki/Company/{filename}
-    const wikiPath = `/Wiki/Company/${template.filename}`;
-    const existingWiki = await prisma.knowledgeFile.findFirst({ where: { path: wikiPath } });
-    if (existingWiki) {
-      await prisma.knowledgeFile.update({
-        where: { id: existingWiki.id },
-        data: { content: document, abstract, wordCount },
-      });
-    } else {
-      await prisma.knowledgeFile.create({
-        data: {
-          name: template.filename,
-          path: wikiPath,
-          type: 'FILE',
-          parentId: wikiCompanyFolder.id,
-          content: document,
-          category: 'wiki',
-          language: 'nl',
-          keywords: `wiki,company,${template.sectionKey},${template.title.toLowerCase()}`,
-          tags: 'wiki,company',
-          abstract,
-          wordCount,
-          mimeType: 'text/markdown',
-        },
-      });
-    }
-    seededFiles.push(wikiPath);
+    const fallback = renderSpecialistDocument(prompt.sectionKey, sectionData, companyName) || '';
+    return { prompt, document: fallback };
   }
 
-  return NextResponse.json({ ok: true, seeded: seededFiles.length, files: seededFiles });
+  // Run in batches of 2 to avoid rate limits
+  for (let i = 0; i < activeSections.length; i += 2) {
+    const batch = activeSections.slice(i, i + 2);
+    const results = await Promise.all(batch.map(generateDocument));
+
+    for (const { prompt, document, error } of results) {
+      if (error) errors.push(`${prompt.sectionKey}: ${error}`);
+      if (!document) continue;
+
+      const wordCount = document.split(/\s+/).length;
+      const abstract = document.split('\n').find((line) =>
+        line.trim() && !line.startsWith('#') && !line.startsWith('---') && !line.startsWith('|') && !line.startsWith('>')
+      )?.trim().slice(0, 200) || '';
+
+      // Save to /Onboarding/Analyse/
+      const analysePath = `/Onboarding/Analyse/${prompt.filename}`;
+      await upsertKnowledgeFile(analysePath, {
+        name: prompt.filename,
+        parentId: analyseFolder.id,
+        content: document,
+        category: 'onboarding',
+        keywords: `onboarding,analyse,${prompt.sectionKey},${prompt.title.toLowerCase()}`,
+        tags: 'onboarding,analyse',
+        abstract,
+        wordCount,
+      });
+      seededFiles.push(analysePath);
+
+      // Save to /Wiki/Company/
+      const wikiPath = `/Wiki/Company/${prompt.filename}`;
+      await upsertKnowledgeFile(wikiPath, {
+        name: prompt.filename,
+        parentId: wikiCompanyFolder.id,
+        content: document,
+        category: 'wiki',
+        keywords: `wiki,company,${prompt.sectionKey},${prompt.title.toLowerCase()}`,
+        tags: 'wiki,company',
+        abstract,
+        wordCount,
+      });
+      seededFiles.push(wikiPath);
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    seeded: seededFiles.length,
+    files: seededFiles,
+    errors: errors.length > 0 ? errors : undefined,
+    mode: model ? 'llm-synthesized' : 'template-fallback',
+  });
 }
 
-/**
- * Ensure a folder exists at the given path, creating parent if needed.
- */
+async function upsertKnowledgeFile(
+  path: string,
+  data: {
+    name: string;
+    parentId: string;
+    content: string;
+    category: string;
+    keywords: string;
+    tags: string;
+    abstract: string;
+    wordCount: number;
+  },
+) {
+  const existing = await prisma.knowledgeFile.findFirst({ where: { path } });
+  if (existing) {
+    await prisma.knowledgeFile.update({
+      where: { id: existing.id },
+      data: { content: data.content, abstract: data.abstract, wordCount: data.wordCount },
+    });
+  } else {
+    await prisma.knowledgeFile.create({
+      data: {
+        name: data.name,
+        path,
+        type: 'FILE',
+        parentId: data.parentId,
+        content: data.content,
+        category: data.category,
+        language: 'nl',
+        keywords: data.keywords,
+        tags: data.tags,
+        abstract: data.abstract,
+        wordCount: data.wordCount,
+        mimeType: 'text/markdown',
+      },
+    });
+  }
+}
+
 async function ensureFolder(path: string, name: string, parentPath?: string) {
   let folder = await prisma.knowledgeFile.findFirst({
     where: { path, type: 'FOLDER' },
@@ -122,7 +204,6 @@ async function ensureFolder(path: string, name: string, parentPath?: string) {
 
   if (!folder) {
     let parentId: string | null = null;
-
     if (parentPath) {
       let parent = await prisma.knowledgeFile.findFirst({
         where: { path: parentPath, type: 'FOLDER' },
@@ -140,27 +221,10 @@ async function ensureFolder(path: string, name: string, parentPath?: string) {
         });
       }
       parentId = parent.id;
-    } else {
-      // Check if parent folder exists from the path
-      const parentDir = path.split('/').slice(0, -1).join('/');
-      if (parentDir && parentDir !== '') {
-        const parent = await prisma.knowledgeFile.findFirst({
-          where: { path: parentDir, type: 'FOLDER' },
-        });
-        if (parent) parentId = parent.id;
-      }
     }
 
     folder = await prisma.knowledgeFile.create({
-      data: {
-        name,
-        path,
-        type: 'FOLDER',
-        parentId,
-        language: 'nl',
-        keywords: '',
-        tags: '',
-      },
+      data: { name, path, type: 'FOLDER', parentId, language: 'nl', keywords: '', tags: '' },
     });
   }
 

@@ -117,24 +117,32 @@ export function StepGenerate({ onNext }: { onNext: () => void }) {
                   ),
                 );
               } else if (event.type === 'complete') {
-                // Seed specialist documents as KnowledgeFile + Wiki pages
+                // Start wiki document synthesis in background (LLM calls, can take 2-3 min)
                 setSteps((prev) =>
                   prev.map((s) => s.id === 'wiki' ? { ...s, status: 'running' } : s),
                 );
+
+                // Fire-and-forget: user can proceed while documents generate
                 fetch('/api/onboarding/seed-documents', { method: 'POST' })
-                  .then(() => {
+                  .then((res) => res.json())
+                  .then((data) => {
+                    console.log(`[onboarding] Wiki documents seeded: ${data.seeded} files, mode: ${data.mode}`);
                     setSteps((prev) =>
                       prev.map((s) => s.id === 'wiki' ? { ...s, status: 'done' } : s),
                     );
                   })
-                  .catch(() => {})
-                  .finally(() => {
-                    setStatus('done');
-                    setGenerationStatus('done');
-                    setProgress(100);
-                    // Mark onboarding complete
-                    fetch('/api/onboarding/complete', { method: 'POST' }).catch(() => {});
+                  .catch((err) => {
+                    console.error('[onboarding] Wiki seeding failed:', err);
+                    setSteps((prev) =>
+                      prev.map((s) => s.id === 'wiki' ? { ...s, status: 'error' } : s),
+                    );
                   });
+
+                // Don't wait for wiki — mark as done immediately so user can proceed
+                setStatus('done');
+                setGenerationStatus('done');
+                setProgress(100);
+                fetch('/api/onboarding/complete', { method: 'POST' }).catch(() => {});
               } else if (event.type === 'error') {
                 setStatus('error');
                 setGenerationStatus('error');

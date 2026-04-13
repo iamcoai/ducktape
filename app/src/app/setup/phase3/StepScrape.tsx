@@ -199,6 +199,16 @@ export function StepScrape({ onNext }: { onNext: () => void }) {
           addLog(`✅ Klaar! ${pages.length} pagina's geanalyseerd`, 'success');
           setCurrentPhase('done');
           if (pollingRef.current) clearInterval(pollingRef.current);
+
+          // Persist scrape data to backend for LLM document synthesis later
+          fetch('/api/onboarding/intelligence', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              scrapeData: pages,
+              websiteUrl: useSetupStore.getState().websiteUrl,
+            }),
+          }).catch(() => {});
           break;
         }
 
