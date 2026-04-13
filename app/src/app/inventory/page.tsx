@@ -365,7 +365,7 @@ export default function InventoryPage() {
 
   return (
     <div className="flex flex-col gap-[1.5rem] p-[1.5rem]">
-      {/* Header — Odoo style: title left, primary action right */}
+      {/* Header: title left, primary action right */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-[1.75rem] font-bold tracking-tight">Voorraad</h1>
@@ -375,7 +375,7 @@ export default function InventoryPage() {
         </div>
       </div>
 
-      {/* Stats cards — Odoo stat buttons pattern */}
+      {/* Stats cards */}
       {stats && (
         <div className="grid grid-cols-2 gap-[1rem] sm:grid-cols-3 lg:grid-cols-6">
           <Card>
@@ -423,7 +423,7 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Low stock alerts — Odoo style warning banner */}
+      {/* Low stock alerts */}
       {lowStockProducts.length > 0 && (
         <Card className="border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/30">
           <CardHeader className="pb-[0.5rem]">
@@ -444,7 +444,7 @@ export default function InventoryPage() {
         </Card>
       )}
 
-      {/* Tabs — Odoo notebook pattern: Producten / Bewegingen / Locaties */}
+      {/* Tabs: Producten / Bewegingen / Locaties */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="flex items-center justify-between gap-[1rem] flex-wrap">
           <TabsList>
@@ -484,7 +484,7 @@ export default function InventoryPage() {
         </div>
 
         {/* ============================================================ */}
-        {/*  PRODUCTS TAB — Odoo product list: naam, SKU, qty, prijs     */}
+        {/*  PRODUCTS TAB — naam, SKU, qty, prijs                         */}
         {/* ============================================================ */}
         <TabsContent value="products" className="mt-[1rem]">
           <Card>
@@ -523,7 +523,7 @@ export default function InventoryPage() {
                             <td className="px-[1rem] py-[0.75rem]">
                               <Badge variant="secondary" className="text-[0.75rem]">{product.category}</Badge>
                             </td>
-                            {/* Odoo pattern: qty colored red if below min, green if ok */}
+                            {/* Qty highlighted when below minimum */}
                             <td className={`px-[1rem] py-[0.75rem] text-right font-bold ${isLowStock ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                               {product.quantity} {product.unit}
                               {isLowStock && (
@@ -557,7 +557,7 @@ export default function InventoryPage() {
         </TabsContent>
 
         {/* ============================================================ */}
-        {/*  MOVES TAB — Odoo stock.move list: reference, product,       */}
+        {/*  MOVES TAB — reference, product,                              */}
         {/*  from/to, qty, status badge                                  */}
         {/* ============================================================ */}
         <TabsContent value="moves" className="mt-[1rem]">
@@ -609,7 +609,7 @@ export default function InventoryPage() {
                             <td className="px-[1rem] py-[0.75rem] text-muted-foreground">
                               {move.toLocation?.name || '-'}
                             </td>
-                            {/* Odoo pattern: qty colored by direction */}
+                            {/* Qty colored by direction */}
                             <td className={`px-[1rem] py-[0.75rem] text-right font-bold ${move.type === 'in' ? 'text-green-600 dark:text-green-400' : move.type === 'out' ? 'text-red-600 dark:text-red-400' : ''}`}>
                               {move.quantity} {move.product.unit}
                             </td>
@@ -643,7 +643,7 @@ export default function InventoryPage() {
         </TabsContent>
 
         {/* ============================================================ */}
-        {/*  LOCATIONS TAB — Odoo stock.location list: name, type, parent*/}
+        {/*  LOCATIONS TAB — name, type, parent                           */}
         {/* ============================================================ */}
         <TabsContent value="locations" className="mt-[1rem]">
           <Card>
@@ -701,7 +701,7 @@ export default function InventoryPage() {
       </Tabs>
 
       {/* ============================================================ */}
-      {/*  PRODUCT DIALOG — Odoo form: groups of fields                */}
+      {/*  PRODUCT DIALOG                                               */}
       {/* ============================================================ */}
       <Dialog open={showProductDialog} onOpenChange={setShowProductDialog}>
         <DialogContent className="max-w-[32rem]">
@@ -815,7 +815,7 @@ export default function InventoryPage() {
       </Dialog>
 
       {/* ============================================================ */}
-      {/*  MOVE DIALOG — Odoo picking form: product, type, qty, locs   */}
+      {/*  MOVE DIALOG                                                  */}
       {/* ============================================================ */}
       <Dialog open={showMoveDialog} onOpenChange={setShowMoveDialog}>
         <DialogContent className="max-w-[28rem]">
@@ -913,7 +913,7 @@ export default function InventoryPage() {
       </Dialog>
 
       {/* ============================================================ */}
-      {/*  LOCATION DIALOG — Odoo location form: name, type, parent    */}
+      {/*  LOCATION DIALOG                                              */}
       {/* ============================================================ */}
       <Dialog open={showLocationDialog} onOpenChange={setShowLocationDialog}>
         <DialogContent className="max-w-[24rem]">

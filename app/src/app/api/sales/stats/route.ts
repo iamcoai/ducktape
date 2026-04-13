@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth';
 
 /* ------------------------------------------------------------------ */
 /*  GET  /api/sales/stats — sales statistics                          */
-/*  Mirrors Odoo sale.report pivot/graph aggregations                 */
+/*  Sales report aggregations                                         */
 /* ------------------------------------------------------------------ */
 export async function GET() {
   try {

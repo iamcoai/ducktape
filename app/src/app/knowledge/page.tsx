@@ -1,1131 +1,1329 @@
 'use client';
 
+/**
+ * Knowledge / Drive page — SOLARIF Fortnite Design System
+ *
+ * Complete redesign: sf-* glass morphism, angled cards, gradient mesh,
+ * Fortnite sidebar nav, stagger animations, branded empty states.
+ *
+ * All logic/state/handlers preserved from myDrive port; only visual layer changed.
+ */
+
 import React, {
-  useState,
-  useEffect,
   useCallback,
-  useRef,
+  useEffect,
   useMemo,
+  useRef,
+  useState,
 } from 'react';
 import {
-  ChevronRight,
-  ChevronDown,
-  FileText,
-  FolderOpen,
-  FolderClosed,
   Plus,
-  MoreHorizontal,
-  Search,
+  Home as HomeIcon,
   Trash2,
-  Pencil,
-  FolderPlus,
-  FilePlus,
-  X,
+  Image as ImageIcon,
+  Sparkles,
   BookOpen,
-  Tag,
-  Clock,
-  Eye,
+  LayoutGrid,
+  List as ListIcon,
+  Upload as UploadIcon,
+  FolderPlus,
+  Share2,
+  Download,
+  Pencil,
   RotateCcw,
-  AlignLeft,
-  ArrowLeft,
-  Bot,
+  Search,
+  X,
+  HardDrive,
+  FileText,
+  Zap,
+  CloudUpload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ShareModal } from '@/components/knowledge/ShareModal';
+import { MediaViewer } from '@/components/knowledge/MediaViewer';
+import { FileItem, type DriveFile } from '@/components/knowledge/FileItem';
+import { FolderItem, type DriveFolder } from '@/components/knowledge/FolderItem';
+import { ParentBar, type BreadcrumbCrumb } from '@/components/knowledge/ParentBar';
+import { MultiSelectBar } from '@/components/knowledge/MultiSelectBar';
+import {
+  ContextMenu,
+  type ContextMenuItem,
+} from '@/components/knowledge/ContextMenu';
+import { useContextMenu } from '@/lib/knowledge/use-context-menu';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-interface FileNode {
-  id: string;
-  name: string;
-  path: string;
+interface FileNode extends DriveFile {
   type: 'FOLDER' | 'FILE';
   parentId: string | null;
-  tags: string[];
+  path: string;
+  tags: string;
   children: FileNode[];
-  createdAt: string;
-  updatedAt: string;
+  deletedAt: string | null;
 }
 
-interface Document {
+type View = 'home' | 'folder' | 'media' | 'trash' | 'indexed' | 'wiki';
+
+interface SelectedItem {
   id: string;
-  name: string;
-  path: string;
-  content: string | null;
-  tags: string[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface DocumentVersion {
-  id: string;
-  version: number;
-  content: string;
-  name: string;
-  tags: string;
-  source: string;
-  changeNote: string | null;
-  createdAt: string;
-  editedBy: { id: string; name: string | null; email: string };
-}
-
-interface SearchResult {
-  id: string;
-  name: string;
-  path: string;
-  tags: string;
-  updatedAt: string;
+  type: 'file' | 'folder';
+  file?: FileNode;
+  folder?: FileNode;
 }
 
 /* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
+/*  Nav items config                                                    */
 /* ------------------------------------------------------------------ */
 
-function filterTree(nodes: FileNode[], query: string): FileNode[] {
-  if (!query.trim()) return nodes;
-  const q = query.toLowerCase();
-
-  return nodes.reduce<FileNode[]>((acc, node) => {
-    const childMatches = filterTree(node.children, query);
-    const nameMatches = node.name.toLowerCase().includes(q);
-
-    if (nameMatches || childMatches.length > 0) {
-      acc.push({ ...node, children: childMatches });
-    }
-    return acc;
-  }, []);
-}
-
-function formatRelativeTime(dateStr: string): string {
-  const now = Date.now();
-  const then = new Date(dateStr).getTime();
-  const diffSec = Math.floor((now - then) / 1000);
-  if (diffSec < 60) return 'just now';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-  return `${Math.floor(diffSec / 86400)}d ago`;
-}
-
-/* ------------------------------------------------------------------ */
-/*  FileTreeItem — recursive component                                 */
-/* ------------------------------------------------------------------ */
-
-function FileTreeItem({
-  node,
-  depth,
-  selectedId,
-  expandedIds,
-  onSelect,
-  onToggle,
-  onContextAction,
-}: {
-  node: FileNode;
-  depth: number;
-  selectedId: string | null;
-  expandedIds: Set<string>;
-  onSelect: (node: FileNode) => void;
-  onToggle: (id: string) => void;
-  onContextAction: (
-    action: 'new-folder' | 'new-file' | 'rename' | 'delete',
-    node: FileNode
-  ) => void;
-}) {
-  const isFolder = node.type === 'FOLDER';
-  const isExpanded = expandedIds.has(node.id);
-  const isSelected = node.id === selectedId;
-
-  return (
-    <div>
-      <div
-        className={`group flex items-center gap-[0.25rem] rounded-[var(--radius)] cursor-pointer select-none
-          py-[0.25rem] pr-[0.25rem] hover:bg-accent/50 transition-colors
-          ${isSelected ? 'bg-accent text-accent-foreground' : ''}`}
-        style={{ paddingLeft: `${depth * 1}rem` }}
-        onClick={() => {
-          if (isFolder) {
-            onToggle(node.id);
-          } else {
-            onSelect(node);
-          }
-        }}
-      >
-        {/* Expand / collapse chevron */}
-        {isFolder ? (
-          <button
-            className="shrink-0 p-[0.125rem] rounded-sm hover:bg-accent"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle(node.id);
-            }}
-          >
-            {isExpanded ? (
-              <ChevronDown className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-            ) : (
-              <ChevronRight className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-            )}
-          </button>
-        ) : (
-          <span className="w-[1.125rem] shrink-0" />
-        )}
-
-        {/* Icon */}
-        {isFolder ? (
-          isExpanded ? (
-            <FolderOpen className="h-[1rem] w-[1rem] shrink-0 text-blue-500" />
-          ) : (
-            <FolderClosed className="h-[1rem] w-[1rem] shrink-0 text-blue-500" />
-          )
-        ) : (
-          <FileText className="h-[1rem] w-[1rem] shrink-0 text-muted-foreground" />
-        )}
-
-        {/* Name */}
-        <span className="flex-1 truncate text-[0.8125rem] ml-[0.25rem]">
-          {node.name}
-        </span>
-
-        {/* Context menu */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              className="shrink-0 p-[0.25rem] rounded-sm opacity-0 group-hover:opacity-100 hover:bg-accent transition-opacity"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <MoreHorizontal className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[10rem]">
-            {isFolder && (
-              <>
-                <DropdownMenuItem
-                  onClick={() => onContextAction('new-folder', node)}
-                >
-                  <FolderPlus className="mr-[0.5rem] h-[0.875rem] w-[0.875rem]" />
-                  New Folder
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => onContextAction('new-file', node)}
-                >
-                  <FilePlus className="mr-[0.5rem] h-[0.875rem] w-[0.875rem]" />
-                  New Document
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
-            )}
-            <DropdownMenuItem
-              onClick={() => onContextAction('rename', node)}
-            >
-              <Pencil className="mr-[0.5rem] h-[0.875rem] w-[0.875rem]" />
-              Rename
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() => onContextAction('delete', node)}
-            >
-              <Trash2 className="mr-[0.5rem] h-[0.875rem] w-[0.875rem]" />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {/* Children */}
-      {isFolder && isExpanded && node.children.length > 0 && (
-        <div>
-          {node.children.map((child) => (
-            <FileTreeItem
-              key={child.id}
-              node={child}
-              depth={depth + 1}
-              selectedId={selectedId}
-              expandedIds={expandedIds}
-              onSelect={onSelect}
-              onToggle={onToggle}
-              onContextAction={onContextAction}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
+const NAV_ITEMS: {
+  view: View;
+  icon: React.ReactNode;
+  label: string;
+  color: string;
+  matchAlso?: View;
+}[] = [
+  {
+    view: 'home',
+    icon: <HomeIcon className="sf-nav-icon" />,
+    label: 'HOME',
+    color: '#2563EB',
+    matchAlso: 'folder',
+  },
+  {
+    view: 'media',
+    icon: <ImageIcon className="sf-nav-icon" />,
+    label: 'MEDIA',
+    color: '#F59E0B',
+  },
+  {
+    view: 'indexed',
+    icon: <Sparkles className="sf-nav-icon" />,
+    label: 'AI INDEXED',
+    color: '#8B5CF6',
+  },
+  {
+    view: 'wiki',
+    icon: <BookOpen className="sf-nav-icon" />,
+    label: 'WIKI',
+    color: '#22C55E',
+  },
+];
 
 /* ------------------------------------------------------------------ */
-/*  KnowledgePage — main component                                     */
+/*  Page                                                               */
 /* ------------------------------------------------------------------ */
 
-export default function KnowledgePage() {
-  /* ---- State ---- */
+export default function KnowledgeDrivePage() {
+  // Tree (full) — single fetch, then filter client-side per view.
   const [tree, setTree] = useState<FileNode[]>([]);
+  const [trashed, setTrashed] = useState<FileNode[]>([]);
   const [loading, setLoading] = useState(true);
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showMobileEditor, setShowMobileEditor] = useState(false);
+
+  // Active view + folder navigation
+  const [view, setView] = useState<View>('home');
+  const [folderId, setFolderId] = useState<string | null>(null);
+
+  // Selection
+  const [mainSelected, setMainSelected] = useState<SelectedItem | null>(null);
+  const [multiSelect, setMultiSelect] = useState<Map<string, SelectedItem>>(
+    new Map()
+  );
+  const multiSelectMode = multiSelect.size > 0;
+
+  // Display options
+  const [listView, setListView] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isContentSearch, setIsContentSearch] = useState(false);
-  const [contentSearchResults, setContentSearchResults] = useState<SearchResult[]>([]);
-  const [contentSearchLoading, setContentSearchLoading] = useState(false);
 
-  // Document editor state
-  const [doc, setDoc] = useState<Document | null>(null);
-  const [docTitle, setDocTitle] = useState('');
-  const [docContent, setDocContent] = useState('');
-  const [docTags, setDocTags] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [tagInput, setTagInput] = useState('');
+  // Modals & overlays
+  const [shareModalFile, setShareModalFile] = useState<DriveFile | null>(null);
+  const [viewerFile, setViewerFile] = useState<DriveFile | null>(null);
+  const [renameTarget, setRenameTarget] = useState<FileNode | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [addNewOpen, setAddNewOpen] = useState(false);
 
-  // Version history state
-  const [showHistory, setShowHistory] = useState(false);
-  const [versions, setVersions] = useState<DocumentVersion[]>([]);
-  const [loadingVersions, setLoadingVersions] = useState(false);
-  const [previewVersion, setPreviewVersion] = useState<DocumentVersion | null>(null);
+  // Upload progress
+  interface UploadItem {
+    id: string;
+    file: File;
+    progress: number;
+    status: 'uploading' | 'done' | 'error';
+    error?: string;
+  }
+  const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const uploadAutoHideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Agent usage sidebar state
-  const [agentUsage, setAgentUsage] = useState<Array<{
-    file: { id: string; name: string; category: string | null; abstract: string | null };
-    lastUsedAt: string;
-    usageCount: number;
-    usedByAgents: string[];
-  }>>([]);
+  useEffect(() => {
+    if (uploadAutoHideRef.current) {
+      clearTimeout(uploadAutoHideRef.current);
+      uploadAutoHideRef.current = null;
+    }
+    if (uploads.length === 0) return;
+    const stillUploading = uploads.some((u) => u.status === 'uploading');
+    if (stillUploading) return;
+    uploadAutoHideRef.current = setTimeout(() => {
+      setUploads([]);
+      uploadAutoHideRef.current = null;
+    }, 3000);
+    return () => {
+      if (uploadAutoHideRef.current) {
+        clearTimeout(uploadAutoHideRef.current);
+        uploadAutoHideRef.current = null;
+      }
+    };
+  }, [uploads]);
 
-  // Dialog state
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogMode, setDialogMode] = useState<
-    'new-folder' | 'new-file' | 'rename' | 'delete'
-  >('new-file');
-  const [dialogTarget, setDialogTarget] = useState<FileNode | null>(null);
-  const [dialogValue, setDialogValue] = useState('');
+  // Drag & drop overlay
+  const [dragOverlay, setDragOverlay] = useState(false);
+  const dragCounter = useRef(0);
 
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const contentSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Context menu (cursor-positioned)
+  const ctxMenu = useContextMenu<FileNode>();
 
-  /* ---- Fetch file tree ---- */
-  const fetchTree = useCallback(async () => {
+  // Indexing banner
+  const [indexBanner, setIndexBanner] = useState<string | null>(null);
+
+  // Hidden file input
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  /* ---- Fetch tree ---- */
+  const fetchTrees = useCallback(async () => {
     try {
-      const res = await fetch('/api/knowledge/files');
-      if (res.ok) {
-        const data = await res.json();
-        // Convert tags from comma-separated string to array recursively
-        const fixTags = (nodes: FileNode[]): FileNode[] =>
-          nodes.map(n => ({
-            ...n,
-            tags: typeof (n.tags as unknown) === 'string'
-              ? (n.tags as unknown as string).split(',').filter(Boolean)
-              : (n.tags ?? []),
-            children: fixTags(n.children || []),
-          }));
-        setTree(fixTags(data));
+      const [activeRes, trashRes] = await Promise.all([
+        fetch('/api/knowledge/files'),
+        fetch('/api/knowledge/files?trash=1'),
+      ]);
+      if (activeRes.ok) {
+        const data = (await activeRes.json()) as FileNode[];
+        setTree(normalizeTree(data));
+      }
+      if (trashRes.ok) {
+        const data = (await trashRes.json()) as FileNode[];
+        setTrashed(normalizeTree(data));
       }
     } catch (err) {
-      console.error('Failed to fetch file tree:', err);
+      console.error('Failed to fetch knowledge tree', err);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchTree();
-    // Fetch agent usage for sidebar
-    fetch('/api/knowledge/agent-usage?limit=5')
-      .then(r => r.ok ? r.json() : [])
-      .then(setAgentUsage)
-      .catch(() => {});
-  }, [fetchTree]);
+    fetchTrees();
+  }, [fetchTrees]);
 
-  /* ---- Fetch document content ---- */
-  const fetchDocument = useCallback(async (id: string) => {
-    try {
-      const res = await fetch(`/api/knowledge/documents?id=${id}`);
-      if (res.ok) {
-        const data: Document = await res.json();
-        setDoc(data);
-        setDocTitle(data.name);
-        setDocContent(data.content ?? '');
-        // Tags come as comma-separated string from API, convert to array
-        const rawTags = data.tags as unknown;
-        const tags = typeof rawTags === 'string'
-          ? rawTags.split(',').filter(Boolean)
-          : Array.isArray(rawTags) ? rawTags : [];
-        setDocTags(tags);
-        // Reset history state when switching documents
-        setShowHistory(false);
-        setVersions([]);
-        setPreviewVersion(null);
+  /* ---- Helpers ---- */
+  function flatten(nodes: FileNode[]): FileNode[] {
+    const out: FileNode[] = [];
+    function walk(ns: FileNode[]) {
+      for (const n of ns) {
+        out.push(n);
+        if (n.children?.length) walk(n.children);
       }
-    } catch (err) {
-      console.error('Failed to fetch document:', err);
     }
-  }, []);
+    walk(nodes);
+    return out;
+  }
 
-  /* ---- Fetch version history ---- */
-  const fetchVersions = useCallback(async (id: string) => {
-    setLoadingVersions(true);
-    try {
-      const res = await fetch(`/api/knowledge/documents/${id}/versions`);
-      if (res.ok) {
-        const data: DocumentVersion[] = await res.json();
-        setVersions(data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch versions:', err);
-    } finally {
-      setLoadingVersions(false);
+  function findNode(id: string, nodes: FileNode[] = tree): FileNode | null {
+    for (const n of nodes) {
+      if (n.id === id) return n;
+      const c = findNode(id, n.children ?? []);
+      if (c) return c;
     }
-  }, []);
+    return null;
+  }
 
-  const handleToggleHistory = useCallback(() => {
-    setShowHistory(prev => {
-      const next = !prev;
-      if (next && doc && versions.length === 0) {
-        fetchVersions(doc.id);
-      }
-      if (!next) {
-        setPreviewVersion(null);
-      }
-      return next;
-    });
-  }, [doc, versions.length, fetchVersions]);
-
-  /* ---- Restore a previous version ---- */
-  const handleRestoreVersion = useCallback(async (version: DocumentVersion) => {
-    if (!doc) return;
-    setSaving(true);
-    try {
-      await fetch('/api/knowledge/documents', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: doc.id,
-          content: version.content,
-          name: version.name,
-          tags: version.tags,
-        }),
-      });
-      setDocContent(version.content);
-      setDocTitle(version.name);
-      const restoredTags = version.tags
-        ? version.tags.split(',').filter(Boolean)
-        : [];
-      setDocTags(restoredTags);
-      setPreviewVersion(null);
-      setShowHistory(false);
-      // Refresh version list after restore
-      fetchVersions(doc.id);
-    } catch (err) {
-      console.error('Failed to restore version:', err);
-    } finally {
-      setSaving(false);
+  function buildTrail(id: string | null): BreadcrumbCrumb[] {
+    if (!id) return [];
+    const trail: BreadcrumbCrumb[] = [];
+    let current = findNode(id);
+    while (current) {
+      trail.unshift({ id: current.id, name: current.name });
+      current = current.parentId ? findNode(current.parentId) : null;
     }
-  }, [doc, fetchVersions]);
+    return trail;
+  }
 
-  /* ---- Auto-save with debounce ---- */
-  const saveDocument = useCallback(
-    async (id: string, title: string, content: string, tags: string[]) => {
-      setSaving(true);
-      try {
-        await fetch('/api/knowledge/documents', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, name: title, content, tags: tags.join(',') }),
+  /* ---- Compute current view's items ---- */
+  const { folders, files } = useMemo(() => {
+    let pool: FileNode[] = [];
+    if (view === 'home' || view === 'folder') {
+      pool =
+        folderId == null
+          ? tree
+          : findNode(folderId, tree)?.children ?? [];
+    } else if (view === 'wiki') {
+      const wikiRoot = tree.find(
+        (n) => n.type === 'FOLDER' && n.name === 'Wiki' && n.parentId === null
+      );
+      pool =
+        folderId == null
+          ? wikiRoot?.children ?? []
+          : findNode(folderId, tree)?.children ?? [];
+    } else if (view === 'trash') {
+      pool = flatten(trashed);
+    } else if (view === 'media') {
+      pool = flatten(tree).filter(
+        (n) =>
+          n.type === 'FILE' &&
+          (n.mimeType?.startsWith('image/') ||
+            n.mimeType?.startsWith('video/'))
+      );
+    } else if (view === 'indexed') {
+      pool = flatten(tree).filter(
+        (n) =>
+          n.type === 'FILE' &&
+          (!n.mimeType || n.mimeType.startsWith('text/'))
+      );
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      pool = pool.filter((n) => n.name.toLowerCase().includes(q));
+    }
+
+    return {
+      folders: pool.filter((n) => n.type === 'FOLDER'),
+      files: pool.filter((n) => n.type === 'FILE'),
+    };
+  }, [view, folderId, tree, trashed, searchQuery]);
+
+  const trail = useMemo(() => buildTrail(folderId), [folderId, tree]);
+
+  /* ---- Selection handlers ---- */
+  const handleClickItem = useCallback(
+    (item: FileNode, modifierKey: boolean) => {
+      const sel: SelectedItem = {
+        id: item.id,
+        type: item.type === 'FILE' ? 'file' : 'folder',
+        file: item.type === 'FILE' ? item : undefined,
+        folder: item.type === 'FOLDER' ? item : undefined,
+      };
+      if (modifierKey || multiSelectMode) {
+        setMultiSelect((prev) => {
+          const next = new Map(prev);
+          if (next.has(item.id)) next.delete(item.id);
+          else next.set(item.id, sel);
+          return next;
         });
-      } catch (err) {
-        console.error('Failed to save document:', err);
-      } finally {
-        setSaving(false);
+        return;
       }
+      setMainSelected(sel);
     },
-    []
+    [multiSelectMode]
   );
 
-  const debouncedSave = useCallback(
-    (id: string, title: string, content: string, tags: string[]) => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => {
-        saveDocument(id, title, content, tags);
-      }, 1500);
-    },
-    [saveDocument]
-  );
-
-  // Trigger auto-save when editor values change
-  useEffect(() => {
-    if (!doc) return;
-    debouncedSave(doc.id, docTitle, docContent, docTags);
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, [docTitle, docContent, docTags, doc, debouncedSave]);
-
-  /* ---- Content search with debounce ---- */
-  const doContentSearch = useCallback(async (query: string) => {
-    if (!query.trim()) {
-      setContentSearchResults([]);
-      return;
-    }
-    setContentSearchLoading(true);
-    try {
-      const res = await fetch(`/api/knowledge/search?q=${encodeURIComponent(query)}`);
-      if (res.ok) {
-        const data: SearchResult[] = await res.json();
-        setContentSearchResults(data);
-      }
-    } catch (err) {
-      console.error('Content search error:', err);
-    } finally {
-      setContentSearchLoading(false);
+  const handleDoubleClickFile = useCallback((file: FileNode) => {
+    if (file.type === 'FILE') {
+      setViewerFile(file);
     }
   }, []);
 
-  useEffect(() => {
-    if (!isContentSearch) return;
-    if (contentSearchTimerRef.current) clearTimeout(contentSearchTimerRef.current);
-    contentSearchTimerRef.current = setTimeout(() => {
-      doContentSearch(searchQuery);
-    }, 300);
-    return () => {
-      if (contentSearchTimerRef.current) clearTimeout(contentSearchTimerRef.current);
-    };
-  }, [searchQuery, isContentSearch, doContentSearch]);
-
-  /* ---- Tree interactions ---- */
-  const handleToggle = useCallback((id: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  const handleSelect = useCallback(
-    (node: FileNode) => {
-      if (node.type === 'FILE') {
-        setSelectedId(node.id);
-        fetchDocument(node.id);
-        setShowMobileEditor(true);
-        // Switch back to tree mode when a file is selected
-        setIsContentSearch(false);
-        setSearchQuery('');
-        setContentSearchResults([]);
+  const handleDoubleClickFolder = useCallback(
+    (folder: FileNode) => {
+      if (folder.type === 'FOLDER') {
+        setFolderId(folder.id);
+        if (view !== 'wiki') {
+          setView(folder.id ? 'folder' : 'home');
+        }
+        setMainSelected(null);
+        setMultiSelect(new Map());
       }
     },
-    [fetchDocument]
+    [view]
   );
 
-  /* ---- Context actions ---- */
-  const handleContextAction = useCallback(
-    (
-      action: 'new-folder' | 'new-file' | 'rename' | 'delete',
+  /* ---- Context menu actions ---- */
+  const handleAction = useCallback(
+    async (
+      action:
+        | 'rename'
+        | 'share'
+        | 'download'
+        | 'trash'
+        | 'restore'
+        | 'delete'
+        | 'index'
+        | 'open',
       node: FileNode
     ) => {
-      setDialogTarget(node);
-      setDialogMode(action);
-      setDialogValue(action === 'rename' ? node.name : '');
-      setDialogOpen(true);
-    },
-    []
-  );
-
-  const handleDialogConfirm = useCallback(async () => {
-    if (!dialogTarget && dialogMode !== 'new-folder' && dialogMode !== 'new-file')
-      return;
-
-    try {
-      switch (dialogMode) {
-        case 'new-folder':
-        case 'new-file': {
-          if (!dialogValue.trim()) return;
-          await fetch('/api/knowledge/files', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              name: dialogValue.trim(),
-              type: dialogMode === 'new-folder' ? 'FOLDER' : 'FILE',
-              parentId: dialogTarget?.id ?? null,
-            }),
-          });
-          // Expand parent so the new item is visible
-          if (dialogTarget) {
-            setExpandedIds((prev) => new Set(prev).add(dialogTarget.id));
-          }
-          break;
-        }
-        case 'rename': {
-          if (!dialogValue.trim() || !dialogTarget) return;
-          await fetch('/api/knowledge/files', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              id: dialogTarget.id,
-              name: dialogValue.trim(),
-            }),
-          });
-          // If renaming the currently open doc, update local title
-          if (dialogTarget.id === selectedId) {
-            setDocTitle(dialogValue.trim());
-          }
-          break;
-        }
-        case 'delete': {
-          if (!dialogTarget) return;
-          await fetch(`/api/knowledge/files?id=${dialogTarget.id}`, {
-            method: 'DELETE',
-          });
-          // If the deleted item was selected, clear the editor
-          if (dialogTarget.id === selectedId) {
-            setSelectedId(null);
-            setDoc(null);
-          }
-          break;
-        }
+      if (action === 'rename') {
+        setRenameTarget(node);
+        setRenameValue(node.name);
+        return;
       }
-    } catch (err) {
-      console.error('Dialog action failed:', err);
-    } finally {
-      setDialogOpen(false);
-      fetchTree();
+      if (action === 'share') {
+        setShareModalFile(node);
+        return;
+      }
+      if (action === 'open') {
+        if (node.type === 'FILE') setViewerFile(node);
+        return;
+      }
+      if (action === 'download') {
+        window.location.href = `/api/knowledge/download/${node.id}?download=1`;
+        return;
+      }
+      if (action === 'trash') {
+        await fetch(`/api/knowledge/files/${node.id}/trash`, { method: 'POST' });
+        await fetchTrees();
+        return;
+      }
+      if (action === 'restore') {
+        await fetch(`/api/knowledge/files/${node.id}/restore`, { method: 'POST' });
+        await fetchTrees();
+        return;
+      }
+      if (action === 'delete') {
+        if (
+          !confirm(
+            `Definitief verwijderen "${node.name}"? Dit kan niet ongedaan worden gemaakt.`
+          )
+        )
+          return;
+        await fetch(`/api/knowledge/files?id=${node.id}`, { method: 'DELETE' });
+        await fetchTrees();
+        return;
+      }
+      if (action === 'index') {
+        setIndexBanner(`${node.name}: indexeren...`);
+        try {
+          const res = await fetch(`/api/knowledge/files/${node.id}/index`, {
+            method: 'POST',
+          });
+          const body = await res.json().catch(() => ({}));
+          if (res.ok) {
+            setIndexBanner(`${node.name}: ${body.inserted ?? 0} nodes geindexeerd`);
+          } else {
+            setIndexBanner(`Indexeren mislukt: ${body.error ?? res.status}`);
+          }
+        } catch (err) {
+          setIndexBanner(`Indexeren mislukt: ${(err as Error).message}`);
+        }
+        setTimeout(() => setIndexBanner(null), 4000);
+      }
+    },
+    [fetchTrees]
+  );
+
+  /* ---- Rename submit ---- */
+  async function submitRename() {
+    if (!renameTarget || !renameValue.trim()) return;
+    await fetch('/api/knowledge/files', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: renameTarget.id, name: renameValue.trim() }),
+    });
+    setRenameTarget(null);
+    setRenameValue('');
+    fetchTrees();
+  }
+
+  /* ---- New folder submit ---- */
+  async function submitNewFolder() {
+    if (!newFolderName.trim()) return;
+    await fetch('/api/knowledge/files', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: newFolderName.trim(),
+        type: 'FOLDER',
+        parentId: folderId,
+      }),
+    });
+    setNewFolderOpen(false);
+    setNewFolderName('');
+    fetchTrees();
+  }
+
+  /* ---- Upload ---- */
+  const uploadFile = useCallback(
+    async (file: File) => {
+      const id = `${file.name}-${Date.now()}-${Math.random()}`;
+      setUploads((prev) => [
+        ...prev,
+        { id, file, progress: 0, status: 'uploading' },
+      ]);
+      return new Promise<void>((resolve) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/knowledge/upload');
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const pct = Math.round((ev.loaded / ev.total) * 100);
+            setUploads((prev) =>
+              prev.map((u) => (u.id === id ? { ...u, progress: pct } : u))
+            );
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setUploads((prev) =>
+              prev.map((u) =>
+                u.id === id ? { ...u, status: 'done', progress: 100 } : u
+              )
+            );
+            fetchTrees();
+          } else {
+            let msg = `HTTP ${xhr.status}`;
+            try {
+              const body = JSON.parse(xhr.responseText);
+              if (body?.error) msg = body.error;
+            } catch {}
+            setUploads((prev) =>
+              prev.map((u) =>
+                u.id === id ? { ...u, status: 'error', error: msg } : u
+              )
+            );
+          }
+          resolve();
+        };
+        xhr.onerror = () => {
+          setUploads((prev) =>
+            prev.map((u) =>
+              u.id === id ? { ...u, status: 'error', error: 'Netwerkfout' } : u
+            )
+          );
+          resolve();
+        };
+        const fd = new FormData();
+        fd.append('file', file, file.name);
+        if (folderId) fd.append('parentId', folderId);
+        xhr.send(fd);
+      });
+    },
+    [folderId, fetchTrees]
+  );
+
+  function handleFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (!e.target.files) return;
+    Array.from(e.target.files).forEach(uploadFile);
+    e.target.value = '';
+  }
+
+  /* ---- Drag-drop ---- */
+  function onDragEnter(e: React.DragEvent) {
+    e.preventDefault();
+    dragCounter.current++;
+    if (e.dataTransfer.types.includes('Files')) setDragOverlay(true);
+  }
+  function onDragLeave(e: React.DragEvent) {
+    e.preventDefault();
+    dragCounter.current--;
+    if (dragCounter.current <= 0) {
+      dragCounter.current = 0;
+      setDragOverlay(false);
     }
-  }, [dialogMode, dialogTarget, dialogValue, selectedId, fetchTree]);
+  }
+  function onDragOver(e: React.DragEvent) {
+    e.preventDefault();
+  }
+  function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    dragCounter.current = 0;
+    setDragOverlay(false);
+    if (e.dataTransfer.files.length > 0) {
+      Array.from(e.dataTransfer.files).forEach(uploadFile);
+    }
+  }
 
-  /* ---- Create at root ---- */
-  const handleRootCreate = useCallback(
-    (type: 'FOLDER' | 'FILE') => {
-      setDialogTarget(null);
-      setDialogMode(type === 'FOLDER' ? 'new-folder' : 'new-file');
-      setDialogValue('');
-      setDialogOpen(true);
-    },
-    []
+  /* ---- Bulk actions ---- */
+  async function bulkTrash() {
+    for (const item of multiSelect.values()) {
+      await fetch(`/api/knowledge/files/${item.id}/trash`, { method: 'POST' });
+    }
+    setMultiSelect(new Map());
+    fetchTrees();
+  }
+  async function bulkRestore() {
+    for (const item of multiSelect.values()) {
+      await fetch(`/api/knowledge/files/${item.id}/restore`, { method: 'POST' });
+    }
+    setMultiSelect(new Map());
+    fetchTrees();
+  }
+  async function bulkDelete() {
+    if (
+      !confirm(
+        `${multiSelect.size} items definitief verwijderen? Dit kan niet ongedaan worden gemaakt.`
+      )
+    )
+      return;
+    for (const item of multiSelect.values()) {
+      await fetch(`/api/knowledge/files?id=${item.id}`, { method: 'DELETE' });
+    }
+    setMultiSelect(new Map());
+    fetchTrees();
+  }
+  function bulkDownload() {
+    for (const item of multiSelect.values()) {
+      if (item.type === 'file') {
+        window.open(
+          `/api/knowledge/download/${item.id}?download=1`,
+          '_blank'
+        );
+      }
+    }
+  }
+
+  /* ---- Sidebar nav ---- */
+  function nav(target: View) {
+    setView(target);
+    setFolderId(null);
+    setMainSelected(null);
+    setMultiSelect(new Map());
+    setSearchQuery('');
+  }
+
+  const title = useMemo(() => {
+    if (view === 'home') return 'Mijn Bestanden';
+    if (view === 'media') return 'Media';
+    if (view === 'trash') return 'Prullenbak';
+    if (view === 'indexed') return 'Geindexeerd voor AI';
+    if (view === 'wiki') {
+      if (folderId) return findNode(folderId ?? '')?.name ?? 'Wiki';
+      return 'Company Wiki';
+    }
+    if (view === 'folder')
+      return findNode(folderId ?? '')?.name ?? 'Map';
+    return 'Bestanden';
+  }, [view, folderId, tree]);
+
+  /* ---- Stats ---- */
+  const totalFiles = useMemo(
+    () => flatten(tree).filter((n) => n.type === 'FILE').length,
+    [tree]
+  );
+  const totalFolders = useMemo(
+    () => flatten(tree).filter((n) => n.type === 'FOLDER').length,
+    [tree]
   );
 
-  /* ---- Add tag ---- */
-  const handleAddTag = useCallback(() => {
-    const tag = tagInput.trim();
-    if (!tag || docTags.includes(tag)) return;
-    setDocTags((prev) => [...prev, tag]);
-    setTagInput('');
-  }, [tagInput, docTags]);
-
-  const handleRemoveTag = useCallback((tag: string) => {
-    setDocTags((prev) => prev.filter((t) => t !== tag));
-  }, []);
-
-  /* ---- Filtered tree ---- */
-  const filteredTree = useMemo(
-    () => filterTree(tree, searchQuery),
-    [tree, searchQuery]
-  );
-
-  /* ---- Dialog labels ---- */
-  const dialogLabels = {
-    'new-folder': { title: 'New Folder', description: 'Enter a name for the new folder.' },
-    'new-file': { title: 'New Document', description: 'Enter a name for the new document.' },
-    rename: { title: 'Rename', description: `Rename "${dialogTarget?.name ?? ''}".` },
-    delete: {
-      title: 'Delete',
-      description: `Are you sure you want to delete "${dialogTarget?.name ?? ''}"? This action cannot be undone.`,
-    },
-  };
-
-  /* ---------------------------------------------------------------- */
-  /*  Render                                                           */
-  /* ---------------------------------------------------------------- */
-
+  /* ================================================================ */
+  /*  RENDER                                                           */
+  /* ================================================================ */
   return (
-    <div className="flex h-full">
-      {/* ==================== Left Panel — File Tree ==================== */}
-      <aside className={cn(
-        "flex shrink-0 flex-col border-r bg-muted/30",
-        showMobileEditor ? "hidden md:flex md:w-[18rem]" : "w-full md:w-[18rem]"
-      )}>
-        {/* Header */}
-        <div className="flex items-center justify-between border-b px-[0.75rem] py-[0.75rem]">
-          <h2 className="text-[0.875rem] font-semibold">Knowledge Base</h2>
-          <div className="flex gap-[0.25rem]">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-[1.75rem] w-[1.75rem]"
-              title="New Folder"
-              onClick={() => handleRootCreate('FOLDER')}
+    <div
+      className="flex h-full relative"
+      onDragEnter={onDragEnter}
+      onDragLeave={onDragLeave}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
+      {/* ============ LEFT SIDEBAR — Fortnite Nav ============ */}
+      <aside className="w-[14rem] shrink-0 border-r border-slate-100 bg-white/60 backdrop-blur-md p-[0.75rem] flex flex-col gap-[0.75rem]">
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={handleFileInputChange}
+        />
+
+        {/* NIEUW button — Fortnite angled */}
+        <DropdownMenu open={addNewOpen} onOpenChange={setAddNewOpen}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={[
+                'relative flex items-center justify-center gap-[0.375rem] w-full',
+                'py-[0.625rem] px-[0.75rem]',
+                'bg-[#2563EB] hover:bg-[#1D4ED8] text-white',
+                'font-bold text-[0.75rem] tracking-[0.06em] uppercase',
+                'transition-all duration-200',
+                'shadow-[0_4px_16px_rgba(37,99,235,0.3)]',
+                'hover:shadow-[0_6px_24px_rgba(37,99,235,0.4)]',
+                'hover:translate-y-[-1px]',
+                '[clip-path:polygon(0_0,100%_0,100%_calc(100%-0.5rem),calc(100%-0.5rem)_100%,0_100%)]',
+              ].join(' ')}
+              style={{ fontFamily: 'var(--font-space-grotesk, Space Grotesk, sans-serif)' }}
             >
-              <FolderPlus className="h-[0.875rem] w-[0.875rem]" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-[1.75rem] w-[1.75rem]"
-              title="New Document"
-              onClick={() => handleRootCreate('FILE')}
+              <Plus className="h-[1rem] w-[1rem]" strokeWidth={3} />
+              NIEUW
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-[12rem] bg-white/90 backdrop-blur-xl border-white/60 shadow-xl">
+            <DropdownMenuItem
+              onClick={() => {
+                setAddNewOpen(false);
+                fileInputRef.current?.click();
+              }}
+              className="gap-[0.5rem] text-[0.8125rem] font-medium cursor-pointer"
             >
-              <FilePlus className="h-[0.875rem] w-[0.875rem]" />
-            </Button>
+              <UploadIcon className="h-[0.875rem] w-[0.875rem] text-[#2563EB]" />
+              Bestand uploaden
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => {
+                setAddNewOpen(false);
+                setNewFolderOpen(true);
+              }}
+              className="gap-[0.5rem] text-[0.8125rem] font-medium cursor-pointer"
+            >
+              <FolderPlus className="h-[0.875rem] w-[0.875rem] text-[#2563EB]" />
+              Nieuwe map
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Divider */}
+        <div className="sf-sidebar-divider" />
+
+        {/* Navigation — Fortnite sf-nav-item style */}
+        <nav className="flex flex-col gap-[0.25rem]">
+          {NAV_ITEMS.map((item) => {
+            const isActive =
+              view === item.view || (item.matchAlso && view === item.matchAlso);
+            return (
+              <button
+                key={item.view}
+                type="button"
+                onClick={() => nav(item.view)}
+                className={cn('sf-nav-item', isActive && 'sf-nav-active')}
+                style={{ '--nav-color': item.color } as React.CSSProperties}
+              >
+                <span className="sf-nav-icon-wrap">{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+
+          {/* Divider before trash */}
+          <div className="h-[1px] bg-slate-100 my-[0.25rem]" />
+
+          {/* Trash — special destructive red */}
+          <button
+            type="button"
+            onClick={() => nav('trash')}
+            className={cn('sf-nav-item', view === 'trash' && 'sf-nav-active')}
+            style={{ '--nav-color': '#EF4444' } as React.CSSProperties}
+          >
+            <span className="sf-nav-icon-wrap">
+              <Trash2 className="sf-nav-icon" />
+            </span>
+            <span>PRULLENBAK</span>
+          </button>
+        </nav>
+
+        {/* Spacer */}
+        <div className="flex-1" />
+
+        {/* Stats footer */}
+        <div className="space-y-[0.375rem]">
+          <div className="sf-sidebar-divider" />
+          <div className="flex items-center justify-between px-[0.25rem]">
+            <div className="flex items-center gap-[0.375rem]">
+              <FileText className="w-[0.75rem] h-[0.75rem] text-[#2563EB]" />
+              <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>BESTANDEN</span>
+            </div>
+            <span className="sf-mono text-[0.75rem] font-bold text-slate-600">{totalFiles}</span>
+          </div>
+          <div className="flex items-center justify-between px-[0.25rem]">
+            <div className="flex items-center gap-[0.375rem]">
+              <HardDrive className="w-[0.75rem] h-[0.75rem] text-[#2563EB]" />
+              <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>MAPPEN</span>
+            </div>
+            <span className="sf-mono text-[0.75rem] font-bold text-slate-600">{totalFolders}</span>
           </div>
         </div>
+      </aside>
 
-        {/* Search */}
-        <div className="px-[0.75rem] py-[0.5rem] space-y-[0.375rem]">
-          <div className="relative">
-            <Search className="absolute left-[0.5rem] top-1/2 h-[0.875rem] w-[0.875rem] -translate-y-1/2 text-muted-foreground" />
-            <Input
+      {/* ============ MAIN CONTENT ============ */}
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+
+        {/* Top bar — glass morphism */}
+        <div className="sf-header-glass px-[1.25rem] py-[0.625rem] flex items-center gap-[0.75rem] border-b border-white/40">
+          {/* Page title */}
+          <h1 className="sf-heading text-[1rem] text-slate-800 shrink-0 hidden md:block">
+            {title}
+          </h1>
+
+          {/* Search — glass input */}
+          <div className="relative flex-1 max-w-[28rem]">
+            <Search className="absolute left-[0.75rem] top-1/2 -translate-y-1/2 h-[0.875rem] w-[0.875rem] text-slate-400" />
+            <input
+              type="text"
+              placeholder={`Zoeken in ${title.toLowerCase()}...`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isContentSearch ? 'Search content...' : 'Search files...'}
-              className="h-[2rem] pl-[2rem] pr-[2rem] text-[0.8125rem]"
+              className={[
+                'w-full pl-[2.25rem] pr-[2rem] h-[2.25rem]',
+                'bg-white/50 backdrop-blur-sm',
+                'border border-white/60 rounded-[0.5rem]',
+                'text-[0.8125rem] text-slate-700 placeholder:text-slate-400',
+                'focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]/30',
+                'transition-all duration-200',
+              ].join(' ')}
             />
             {searchQuery && (
               <button
-                className="absolute right-[0.5rem] top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setSearchQuery('');
-                  setContentSearchResults([]);
-                }}
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-[0.625rem] top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
               >
                 <X className="h-[0.75rem] w-[0.75rem]" />
               </button>
             )}
           </div>
-          {/* Search mode toggle */}
-          <div className="flex gap-[0.25rem]">
+
+          {/* View toggle — angled buttons */}
+          <div className="flex items-center gap-[0.25rem] ml-auto shrink-0">
             <button
-              onClick={() => { setIsContentSearch(false); setContentSearchResults([]); }}
-              className={`flex items-center gap-[0.25rem] rounded-[0.25rem] px-[0.5rem] py-[0.125rem] text-[0.6875rem] transition-colors
-                ${!isContentSearch ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              type="button"
+              onClick={() => setListView(false)}
+              className={cn(
+                'p-[0.375rem] rounded-[0.375rem] transition-all duration-200',
+                !listView
+                  ? 'text-[#2563EB] bg-[var(--brand-primary-15)] shadow-sm'
+                  : 'text-slate-400 hover:text-[#2563EB] hover:bg-[var(--brand-primary-5)]'
+              )}
+              title="Rasterweergave"
             >
-              <FolderClosed className="h-[0.625rem] w-[0.625rem]" />
-              Files
+              <LayoutGrid className="h-[1rem] w-[1rem]" />
             </button>
             <button
-              onClick={() => setIsContentSearch(true)}
-              className={`flex items-center gap-[0.25rem] rounded-[0.25rem] px-[0.5rem] py-[0.125rem] text-[0.6875rem] transition-colors
-                ${isContentSearch ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+              type="button"
+              onClick={() => setListView(true)}
+              className={cn(
+                'p-[0.375rem] rounded-[0.375rem] transition-all duration-200',
+                listView
+                  ? 'text-[#2563EB] bg-[var(--brand-primary-15)] shadow-sm'
+                  : 'text-slate-400 hover:text-[#2563EB] hover:bg-[var(--brand-primary-5)]'
+              )}
+              title="Lijstweergave"
             >
-              <AlignLeft className="h-[0.625rem] w-[0.625rem]" />
-              Content
+              <ListIcon className="h-[1rem] w-[1rem]" />
             </button>
           </div>
         </div>
 
-        {/* Tree or content search results */}
-        <ScrollArea className="flex-1">
-          <div className="px-[0.5rem] py-[0.25rem]">
-            {isContentSearch ? (
-              /* Content search results */
-              contentSearchLoading ? (
-                <p className="px-[0.75rem] py-[2rem] text-center text-[0.8125rem] text-muted-foreground">
-                  Searching...
-                </p>
-              ) : contentSearchResults.length === 0 ? (
-                <div className="flex flex-col items-center gap-[0.5rem] px-[0.75rem] py-[2rem] text-center">
-                  <Search className="h-[2rem] w-[2rem] text-muted-foreground/50" />
-                  <p className="text-[0.8125rem] text-muted-foreground">
-                    {searchQuery
-                      ? 'No matching documents.'
-                      : 'Type to search document content.'}
-                  </p>
-                </div>
-              ) : (
-                contentSearchResults.map((result) => (
-                  <button
-                    key={result.id}
-                    className={`w-full flex flex-col gap-[0.125rem] rounded-[var(--radius)] px-[0.5rem] py-[0.375rem] text-left hover:bg-accent/50 transition-colors
-                      ${selectedId === result.id ? 'bg-accent text-accent-foreground' : ''}`}
-                    onClick={() => {
-                      setSelectedId(result.id);
-                      fetchDocument(result.id);
-                      setShowMobileEditor(true);
-                    }}
-                  >
-                    <div className="flex items-center gap-[0.375rem]">
-                      <FileText className="h-[0.875rem] w-[0.875rem] shrink-0 text-muted-foreground" />
-                      <span className="truncate text-[0.8125rem] font-medium">{result.name}</span>
-                    </div>
-                    <span className="text-[0.6875rem] text-muted-foreground truncate pl-[1.25rem]">
-                      {result.path}
-                    </span>
-                  </button>
-                ))
-              )
-            ) : (
-              /* File tree */
-              loading ? (
-                <p className="px-[0.75rem] py-[2rem] text-center text-[0.8125rem] text-muted-foreground">
-                  Loading...
-                </p>
-              ) : filteredTree.length === 0 ? (
-                <div className="flex flex-col items-center gap-[0.5rem] px-[0.75rem] py-[2rem] text-center">
-                  <FolderOpen className="h-[2rem] w-[2rem] text-muted-foreground/50" />
-                  <p className="text-[0.8125rem] text-muted-foreground">
-                    {searchQuery
-                      ? 'No matching files found.'
-                      : 'No files yet. Create one to get started.'}
-                  </p>
-                </div>
-              ) : (
-                filteredTree.map((node) => (
-                  <FileTreeItem
-                    key={node.id}
-                    node={node}
-                    depth={0}
-                    selectedId={selectedId}
-                    expandedIds={expandedIds}
-                    onSelect={handleSelect}
-                    onToggle={handleToggle}
-                    onContextAction={handleContextAction}
-                  />
-                ))
-              )
-            )}
-          </div>
-        </ScrollArea>
+        {/* Multi-select bar */}
+        {multiSelectMode && (
+          <MultiSelectBar
+            count={multiSelect.size}
+            isTrash={view === 'trash'}
+            onClose={() => setMultiSelect(new Map())}
+            onTrash={bulkTrash}
+            onDelete={bulkDelete}
+            onRestore={bulkRestore}
+            onDownload={bulkDownload}
+          />
+        )}
 
-        {/* ---- Laatst gebruikt door agents ---- */}
-        {agentUsage.length > 0 && (
-          <div className="border-t shrink-0">
-            <div className="flex items-center gap-[0.375rem] px-[0.75rem] py-[0.5rem]">
-              <Bot className="h-[0.75rem] w-[0.75rem] text-muted-foreground" />
-              <span className="text-[0.6875rem] font-semibold text-muted-foreground uppercase tracking-wide">
-                Gebruikt door agents
+        {/* Index banner — glass style */}
+        {indexBanner && (
+          <div className="mx-[1.25rem] mt-[0.75rem] sf-animate-in">
+            <div className="flex items-center gap-[0.5rem] px-[1rem] py-[0.5rem] bg-[var(--brand-primary-8)] backdrop-blur-sm border border-[var(--brand-primary-15)] rounded-[0.5rem]">
+              <Zap className="w-[0.875rem] h-[0.875rem] text-[#2563EB] shrink-0" />
+              <span className="text-[0.8125rem] font-medium text-[#2563EB]">
+                {indexBanner}
               </span>
             </div>
-            <div className="flex flex-col gap-[0.125rem] px-[0.5rem] pb-[0.5rem]">
-              {agentUsage.map(({ file, lastUsedAt, usedByAgents }) => (
-                <button
-                  key={file.id}
-                  className={`w-full flex items-start gap-[0.375rem] rounded-[var(--radius)] px-[0.5rem] py-[0.375rem] text-left hover:bg-accent/50 transition-colors ${
-                    selectedId === file.id ? 'bg-accent text-accent-foreground' : ''
-                  }`}
-                  onClick={() => {
-                    setSelectedId(file.id);
-                    fetchDocument(file.id);
-                    setShowMobileEditor(true);
-                  }}
-                >
-                  <Bot className="h-[0.75rem] w-[0.75rem] shrink-0 text-muted-foreground mt-[0.125rem]" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[0.75rem] truncate">{file.name}</p>
-                    <p className="text-[0.625rem] text-muted-foreground truncate">
-                      {usedByAgents[0] || 'Agent'} · {formatRelativeTime(lastUsedAt)}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
           </div>
         )}
-      </aside>
 
-      {/* ==================== Right Area — Editor + History ==================== */}
-      <div className={cn("flex flex-1 overflow-hidden", !showMobileEditor && "hidden md:flex")}>
-        {/* ---- Document Editor ---- */}
-        <main className="flex flex-1 flex-col overflow-hidden">
-          {doc && selectedId ? (
-            <>
-              {/* Title bar */}
-              <div className="flex items-center gap-[0.75rem] border-b px-[1.5rem] py-[0.75rem]">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="md:hidden h-[2rem] w-[2rem] shrink-0"
-                  onClick={() => setShowMobileEditor(false)}
-                >
-                  <ArrowLeft className="h-[1rem] w-[1rem]" />
-                </Button>
-                <div className="flex-1">
-                  <Input
-                    value={previewVersion ? previewVersion.name : docTitle}
-                    onChange={(e) => !previewVersion && setDocTitle(e.target.value)}
-                    readOnly={!!previewVersion}
-                    className="h-auto border-none bg-transparent p-0 text-[1.25rem] font-semibold shadow-none focus-visible:ring-0"
-                    placeholder="Untitled Document"
-                  />
-                </div>
-                {previewVersion && (
-                  <Badge variant="secondary" className="text-[0.75rem] gap-[0.25rem]">
-                    <Eye className="h-[0.625rem] w-[0.625rem]" />
-                    Version {previewVersion.version}
-                  </Badge>
-                )}
-                <span className="text-[0.75rem] text-muted-foreground">
-                  {saving ? 'Saving...' : previewVersion ? 'Preview' : 'Saved'}
-                </span>
-                <Button
-                  variant={showHistory ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-[1.75rem] w-[1.75rem]"
-                  title="Version History"
-                  onClick={handleToggleHistory}
-                >
-                  <Clock className="h-[0.875rem] w-[0.875rem]" />
-                </Button>
-              </div>
-
-              {/* Tags */}
-              {!previewVersion && (
-                <div className="flex flex-wrap items-center gap-[0.375rem] border-b px-[1.5rem] py-[0.5rem]">
-                  <Tag className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-                  {docTags.map((tag) => (
-                    <Badge
-                      key={tag}
-                      variant="secondary"
-                      className="gap-[0.25rem] text-[0.75rem]"
-                    >
-                      {tag}
-                      <button
-                        onClick={() => handleRemoveTag(tag)}
-                        className="ml-[0.125rem] rounded-full hover:bg-muted-foreground/20"
-                      >
-                        <X className="h-[0.625rem] w-[0.625rem]" />
-                      </button>
-                    </Badge>
-                  ))}
-                  <form
-                    className="flex items-center gap-[0.25rem]"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      handleAddTag();
-                    }}
-                  >
-                    <Input
-                      value={tagInput}
-                      onChange={(e) => setTagInput(e.target.value)}
-                      placeholder="Add tag..."
-                      className="h-[1.5rem] w-[6rem] border-dashed text-[0.75rem]"
-                    />
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="icon"
-                      className="h-[1.5rem] w-[1.5rem]"
-                      disabled={!tagInput.trim()}
-                    >
-                      <Plus className="h-[0.75rem] w-[0.75rem]" />
-                    </Button>
-                  </form>
-                </div>
-              )}
-
-              {/* Content editor or version preview */}
-              <ScrollArea className="flex-1">
-                <div className="p-[1.5rem]">
-                  {previewVersion ? (
-                    <>
-                      {/* Read-only preview of historical version */}
-                      <div className="mb-[1rem] flex items-center justify-between rounded-[0.375rem] bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-[1rem] py-[0.625rem]">
-                        <div className="text-[0.8125rem] text-amber-700 dark:text-amber-400">
-                          Viewing version {previewVersion.version} — saved by{' '}
-                          <span className="font-medium">
-                            {previewVersion.editedBy.name ?? previewVersion.editedBy.email}
-                          </span>{' '}
-                          {formatRelativeTime(previewVersion.createdAt)}
-                        </div>
-                        <div className="flex gap-[0.5rem]">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-[1.75rem] text-[0.75rem]"
-                            onClick={() => setPreviewVersion(null)}
-                          >
-                            Back to current
-                          </Button>
-                          <Button
-                            size="sm"
-                            className="h-[1.75rem] text-[0.75rem] gap-[0.375rem]"
-                            onClick={() => handleRestoreVersion(previewVersion)}
-                          >
-                            <RotateCcw className="h-[0.75rem] w-[0.75rem]" />
-                            Restore
-                          </Button>
-                        </div>
-                      </div>
-                      <pre className="whitespace-pre-wrap font-sans text-[0.875rem] leading-relaxed text-foreground">
-                        {previewVersion.content || (
-                          <span className="text-muted-foreground italic">Empty document</span>
-                        )}
-                      </pre>
-                    </>
-                  ) : (
-                    <Textarea
-                      value={docContent}
-                      onChange={(e) => setDocContent(e.target.value)}
-                      placeholder="Start writing in Markdown..."
-                      className="min-h-[24rem] w-full resize-none border-none bg-transparent p-0 text-[0.875rem] leading-relaxed shadow-none focus-visible:ring-0"
-                    />
-                  )}
-                </div>
-              </ScrollArea>
-            </>
-          ) : (
-            /* Empty state */
-            <div className="flex flex-1 flex-col items-center justify-center gap-[1rem] text-muted-foreground">
-              <BookOpen className="h-[3rem] w-[3rem] opacity-30" />
-              <p className="text-[0.9375rem]">
-                Select a document or create a new one
-              </p>
-              <div className="flex gap-[0.5rem]">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRootCreate('FOLDER')}
-                >
-                  <FolderPlus className="mr-[0.375rem] h-[0.875rem] w-[0.875rem]" />
-                  New Folder
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRootCreate('FILE')}
-                >
-                  <FilePlus className="mr-[0.375rem] h-[0.875rem] w-[0.875rem]" />
-                  New Document
-                </Button>
-              </div>
-            </div>
-          )}
-        </main>
-
-        {/* ==================== History Panel ==================== */}
-        {showHistory && doc && (
-          <aside className="flex w-[16rem] shrink-0 flex-col border-l bg-muted/20">
-            <div className="flex items-center justify-between border-b px-[0.75rem] py-[0.75rem]">
-              <div className="flex items-center gap-[0.375rem]">
-                <Clock className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-                <h3 className="text-[0.8125rem] font-semibold">Version History</h3>
-              </div>
-              <button
-                className="rounded-sm p-[0.125rem] hover:bg-accent text-muted-foreground hover:text-foreground"
-                onClick={() => { setShowHistory(false); setPreviewVersion(null); }}
-              >
-                <X className="h-[0.875rem] w-[0.875rem]" />
-              </button>
-            </div>
-
-            <ScrollArea className="flex-1">
-              <div className="px-[0.5rem] py-[0.5rem] space-y-[0.25rem]">
-                {loadingVersions ? (
-                  <p className="px-[0.5rem] py-[2rem] text-center text-[0.8125rem] text-muted-foreground">
-                    Loading...
-                  </p>
-                ) : versions.length === 0 ? (
-                  <div className="flex flex-col items-center gap-[0.5rem] py-[2rem] text-center">
-                    <Clock className="h-[1.5rem] w-[1.5rem] text-muted-foreground/40" />
-                    <p className="text-[0.8125rem] text-muted-foreground px-[0.5rem]">
-                      No history yet. Versions are saved automatically when you edit.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    {/* Current version */}
-                    <button
-                      className={`w-full text-left rounded-[0.375rem] px-[0.5rem] py-[0.5rem] transition-colors hover:bg-accent/50
-                        ${!previewVersion ? 'bg-accent text-accent-foreground' : ''}`}
-                      onClick={() => setPreviewVersion(null)}
-                    >
-                      <div className="text-[0.8125rem] font-medium">Current version</div>
-                      <div className="text-[0.6875rem] text-muted-foreground mt-[0.125rem]">
-                        Now editing
-                      </div>
-                    </button>
-
-                    <div className="h-[1px] bg-border mx-[0.25rem] my-[0.25rem]" />
-
-                    {/* Past versions */}
-                    {versions.map((v) => (
-                      <button
-                        key={v.id}
-                        className={`w-full text-left rounded-[0.375rem] px-[0.5rem] py-[0.5rem] transition-colors hover:bg-accent/50
-                          ${previewVersion?.id === v.id ? 'bg-accent text-accent-foreground' : ''}`}
-                        onClick={() => setPreviewVersion(v)}
-                      >
-                        <div className="flex items-center justify-between gap-[0.25rem]">
-                          <span className="text-[0.8125rem] font-medium">
-                            Version {v.version}
-                          </span>
-                          <Badge variant="outline" className="text-[0.625rem] h-[1rem] px-[0.25rem]">
-                            {v.source === 'CHAT' ? 'Chat' : 'Editor'}
-                          </Badge>
-                        </div>
-                        <div className="text-[0.6875rem] text-muted-foreground mt-[0.125rem]">
-                          {formatRelativeTime(v.createdAt)}
-                        </div>
-                        <div className="text-[0.6875rem] text-muted-foreground truncate">
-                          {v.editedBy.name ?? v.editedBy.email}
-                        </div>
-                      </button>
-                    ))}
-                  </>
-                )}
-              </div>
-            </ScrollArea>
-          </aside>
-        )}
-      </div>
-
-      {/* ==================== Dialog ==================== */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{dialogLabels[dialogMode].title}</DialogTitle>
-            <DialogDescription>
-              {dialogLabels[dialogMode].description}
-            </DialogDescription>
-          </DialogHeader>
-
-          {dialogMode !== 'delete' && (
-            <Input
-              value={dialogValue}
-              onChange={(e) => setDialogValue(e.target.value)}
-              placeholder={
-                dialogMode === 'new-folder'
-                  ? 'Folder name'
-                  : dialogMode === 'new-file'
-                    ? 'Document name'
-                    : 'New name'
-              }
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleDialogConfirm();
+        {/* Content scroll area */}
+        <div className="flex-1 overflow-auto px-[1.25rem] py-[1rem]">
+          {/* Breadcrumb */}
+          {(view === 'folder' || (view === 'wiki' && folderId)) && trail.length > 0 && (
+            <ParentBar
+              trail={trail}
+              onNavigate={(id) => {
+                setFolderId(id);
+                if (id == null && view === 'folder') setView('home');
+                setMainSelected(null);
+                setMultiSelect(new Map());
               }}
-              autoFocus
             />
           )}
 
+          {loading ? (
+            /* Loading — skeleton shimmer */
+            <div className="sf-stagger">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-[0.75rem]">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="sf-skeleton h-[10.5rem] rounded-[0.625rem]"
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Folders section */}
+              {folders.length > 0 && view !== 'media' && view !== 'indexed' && (
+                <section className="mb-[1.5rem] select-none sf-animate-in">
+                  <div className="flex items-center gap-[0.5rem] mb-[0.75rem]">
+                    <h2 className="sf-heading text-[0.875rem] text-slate-700 m-0">
+                      Mappen
+                    </h2>
+                    <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>
+                      {folders.length}
+                    </span>
+                  </div>
+                  <div className="sf-stagger grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-[0.625rem]">
+                    {folders.map((f) => (
+                      <FolderItem
+                        key={f.id}
+                        folder={f as DriveFolder}
+                        selected={mainSelected?.id === f.id}
+                        multiSelected={multiSelect.has(f.id)}
+                        onClick={(folder, m) =>
+                          handleClickItem(folder as FileNode, m)
+                        }
+                        onDoubleClick={(folder) =>
+                          handleDoubleClickFolder(folder as FileNode)
+                        }
+                        onContextMenu={(folder, e) => ctxMenu.open(e, folder as FileNode)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Files section */}
+              <section className="select-none sf-animate-in">
+                <div className="flex items-center justify-between mb-[0.75rem]">
+                  <div className="flex items-center gap-[0.5rem]">
+                    <h2 className="sf-heading text-[0.875rem] text-slate-700 m-0">
+                      {view === 'media'
+                        ? 'Media'
+                        : view === 'indexed'
+                          ? 'Geindexeerde documenten'
+                          : 'Bestanden'}
+                    </h2>
+                    {files.length > 0 && (
+                      <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>
+                        {files.length}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {files.length === 0 && folders.length === 0 ? (
+                  /* Empty state — branded */
+                  <div className="sf-animate-in flex flex-col items-center justify-center py-[4rem]">
+                    <div
+                      className="relative w-[5rem] h-[5rem] rounded-[1rem] flex items-center justify-center mb-[1.25rem]"
+                      style={{
+                        background: 'linear-gradient(135deg, rgba(37,99,235,0.08), rgba(139,92,246,0.06))',
+                      }}
+                    >
+                      <CloudUpload className="w-[2.5rem] h-[2.5rem] text-[#2563EB]/50" />
+                      <div className="absolute inset-0 rounded-[1rem] border-2 border-dashed border-[#2563EB]/20" />
+                    </div>
+                    <p className="sf-heading text-[0.9375rem] text-slate-600 mb-[0.25rem]">
+                      {searchQuery ? 'Geen resultaten' : 'Nog geen bestanden'}
+                    </p>
+                    <p className="text-[0.8125rem] text-slate-400 max-w-[20rem] text-center">
+                      {searchQuery
+                        ? `Geen bestanden gevonden voor "${searchQuery}"`
+                        : 'Sleep bestanden hierheen of klik op NIEUW om te beginnen'}
+                    </p>
+                  </div>
+                ) : !listView ? (
+                  /* Grid view — staggered angled cards */
+                  <div className="sf-stagger grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-[0.75rem]">
+                    {files.map((f) => (
+                      <FileItem
+                        key={f.id}
+                        file={f}
+                        selected={mainSelected?.id === f.id}
+                        multiSelected={multiSelect.has(f.id)}
+                        listView={false}
+                        onClick={(file, m) =>
+                          handleClickItem(file as FileNode, m)
+                        }
+                        onDoubleClick={(file) =>
+                          handleDoubleClickFile(file as FileNode)
+                        }
+                        onContextMenu={(file, e) =>
+                          ctxMenu.open(e, file as FileNode)
+                        }
+                        onActionsClick={(file, e) =>
+                          ctxMenu.open(e, file as FileNode)
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  /* List view — glass table */
+                  <div className="bg-white/60 backdrop-blur-md border border-white/50 rounded-[0.625rem] overflow-hidden shadow-sm">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-slate-100">
+                          <th className="text-left py-[0.5rem] px-[1rem]">
+                            <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>NAAM</span>
+                          </th>
+                          <th className="hidden md:table-cell text-center py-[0.5rem] px-[1rem]">
+                            <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>GROOTTE</span>
+                          </th>
+                          <th className="hidden md:table-cell text-center py-[0.5rem] px-[1rem]">
+                            <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>GEWIJZIGD</span>
+                          </th>
+                          <th className="text-center py-[0.5rem] px-[0.5rem]">
+                            <span className="sf-label text-slate-400" style={{ fontSize: '0.5625rem' }}>ACTIES</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {files.map((f) => (
+                          <FileItem
+                            key={f.id}
+                            file={f}
+                            selected={mainSelected?.id === f.id}
+                            multiSelected={multiSelect.has(f.id)}
+                            listView={true}
+                            onClick={(file, m) =>
+                              handleClickItem(file as FileNode, m)
+                            }
+                            onDoubleClick={(file) =>
+                              handleDoubleClickFile(file as FileNode)
+                            }
+                            onContextMenu={(file, e) =>
+                              ctxMenu.open(e, file as FileNode)
+                            }
+                            onActionsClick={(file, e) =>
+                              ctxMenu.open(e, file as FileNode)
+                            }
+                          />
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+
+        {/* ============ UPLOAD PROGRESS WIDGET — Glass float ============ */}
+        {uploads.length > 0 && (
+          <div className="fixed bottom-[1rem] right-[1rem] w-[20rem] z-30 sf-animate-in">
+            <div
+              className={[
+                'bg-white/85 backdrop-blur-xl',
+                'border border-white/60',
+                'shadow-[0_8px_32px_rgba(37,99,235,0.12),0_2px_8px_rgba(0,0,0,0.06)]',
+                'overflow-hidden',
+                '[clip-path:polygon(0_0,100%_0,100%_calc(100%-0.75rem),calc(100%-0.75rem)_100%,0_100%)]',
+              ].join(' ')}
+            >
+              {/* Top accent */}
+              <div className="h-[0.125rem] bg-gradient-to-r from-[#2563EB] via-[#8B5CF6] to-transparent" />
+
+              <div className="flex items-center justify-between px-[0.75rem] py-[0.5rem] border-b border-slate-100">
+                <div className="flex items-center gap-[0.375rem]">
+                  <CloudUpload className="w-[0.875rem] h-[0.875rem] text-[#2563EB]" />
+                  <span className="sf-label text-slate-600" style={{ fontSize: '0.5625rem' }}>
+                    UPLOADS
+                  </span>
+                  <span className="sf-mono text-[0.75rem] font-bold text-[#2563EB]">
+                    {uploads.filter((u) => u.status === 'done').length}/{uploads.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUploads([])}
+                  className="text-slate-400 hover:text-slate-600 transition-colors p-[0.125rem]"
+                >
+                  <X className="h-[0.75rem] w-[0.75rem]" />
+                </button>
+              </div>
+
+              <div className="max-h-[10rem] overflow-y-auto p-[0.5rem] space-y-[0.375rem]">
+                {uploads.map((u) => (
+                  <div key={u.id} className="px-[0.25rem]">
+                    <div className="flex justify-between gap-[0.5rem] mb-[0.25rem]">
+                      <span className="text-[0.6875rem] text-slate-600 truncate font-medium">
+                        {u.file.name}
+                      </span>
+                      <span className="sf-mono text-[0.625rem] text-slate-400 tabular-nums shrink-0">
+                        {u.progress}%
+                      </span>
+                    </div>
+                    {/* Progress bar */}
+                    <div className="h-[0.1875rem] bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-all duration-300',
+                          u.status === 'error'
+                            ? 'bg-red-500'
+                            : u.status === 'done'
+                              ? 'bg-[#22C55E]'
+                              : 'bg-gradient-to-r from-[#2563EB] to-[#8B5CF6]'
+                        )}
+                        style={{ width: `${u.progress}%` }}
+                      />
+                    </div>
+                    {u.error && (
+                      <p className="text-red-500 text-[0.625rem] mt-[0.125rem] font-medium">
+                        {u.error}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ============ DRAG OVERLAY — Dramatic glass ============ */}
+      {dragOverlay && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center pointer-events-none">
+          {/* Background blur + gradient mesh */}
+          <div className="absolute inset-0 bg-[#2563EB]/5 backdrop-blur-md" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: 'radial-gradient(ellipse 60% 50% at 50% 50%, rgba(37,99,235,0.08), transparent 70%)',
+            }}
+          />
+
+          {/* Drop zone card — angled */}
+          <div
+            className={[
+              'relative z-10',
+              'bg-white/85 backdrop-blur-xl',
+              'border-2 border-dashed border-[#2563EB]/40',
+              'px-[3rem] py-[2.5rem]',
+              'shadow-[0_16px_48px_rgba(37,99,235,0.15)]',
+              '[clip-path:polygon(0_0,100%_0,100%_calc(100%-1.5rem),calc(100%-1.5rem)_100%,0_100%)]',
+              'sf-animate-in',
+            ].join(' ')}
+          >
+            <div className="flex flex-col items-center">
+              <div className="w-[4rem] h-[4rem] rounded-[0.75rem] bg-[var(--brand-primary-8)] flex items-center justify-center mb-[1rem]">
+                <CloudUpload className="w-[2rem] h-[2rem] text-[#2563EB]" />
+              </div>
+              <p className="sf-heading text-[1.125rem] text-[#2563EB] mb-[0.25rem]">
+                Sleep om te uploaden
+              </p>
+              <p className="text-[0.8125rem] text-slate-400">
+                Bestanden worden toegevoegd aan {title.toLowerCase()}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============ MODALS ============ */}
+      <ShareModal
+        file={shareModalFile}
+        open={!!shareModalFile}
+        onOpenChange={(open) => !open && setShareModalFile(null)}
+      />
+      <MediaViewer
+        file={viewerFile}
+        open={!!viewerFile}
+        onOpenChange={(open) => !open && setViewerFile(null)}
+      />
+
+      {/* New folder dialog */}
+      <Dialog open={newFolderOpen} onOpenChange={setNewFolderOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="sf-heading">Nieuwe map</DialogTitle>
+            <DialogDescription>
+              Geef een naam voor de nieuwe map in{' '}
+              {folderId
+                ? findNode(folderId)?.name ?? 'huidige map'
+                : 'Home'}.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={newFolderName}
+            onChange={(e) => setNewFolderName(e.target.value)}
+            placeholder="Mapnaam"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submitNewFolder();
+            }}
+            autoFocus
+          />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Cancel
+            <Button variant="outline" onClick={() => setNewFolderOpen(false)}>
+              Annuleren
             </Button>
             <Button
-              variant={dialogMode === 'delete' ? 'destructive' : 'default'}
-              onClick={handleDialogConfirm}
-              disabled={
-                dialogMode !== 'delete' && !dialogValue.trim()
-              }
+              onClick={submitNewFolder}
+              disabled={!newFolderName.trim()}
+              className="bg-[#2563EB] hover:bg-[#1D4ED8]"
             >
-              {dialogMode === 'delete' ? 'Delete' : 'Confirm'}
+              Aanmaken
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Rename dialog */}
+      <Dialog open={!!renameTarget} onOpenChange={(open) => !open && setRenameTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="sf-heading">Hernoemen</DialogTitle>
+            <DialogDescription>
+              Hernoem &quot;{renameTarget?.name ?? ''}&quot;.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            placeholder="Nieuwe naam"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submitRename();
+            }}
+            autoFocus
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameTarget(null)}>
+              Annuleren
+            </Button>
+            <Button
+              onClick={submitRename}
+              disabled={!renameValue.trim()}
+              className="bg-[#2563EB] hover:bg-[#1D4ED8]"
+            >
+              Bevestigen
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ============ CURSOR-POSITIONED CONTEXT MENU ============ */}
+      <ContextMenu
+        open={ctxMenu.state.open}
+        x={ctxMenu.state.x}
+        y={ctxMenu.state.y}
+        onClose={ctxMenu.close}
+        items={
+          ctxMenu.state.target
+            ? buildContextMenuItems(
+                ctxMenu.state.target,
+                view === 'trash',
+                handleAction
+              )
+            : []
+        }
+      />
     </div>
   );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Context menu items builder                                          */
+/* ------------------------------------------------------------------ */
+
+function buildContextMenuItems(
+  node: FileNode,
+  isTrashView: boolean,
+  handleAction: (
+    action:
+      | 'rename'
+      | 'share'
+      | 'download'
+      | 'trash'
+      | 'restore'
+      | 'delete'
+      | 'index'
+      | 'open',
+    node: FileNode
+  ) => void
+): ContextMenuItem[] {
+  const isFolder = node.type === 'FOLDER';
+  const items: ContextMenuItem[] = [];
+
+  if (!isFolder) {
+    items.push({
+      key: 'open',
+      label: 'Openen',
+      icon: <ImageIcon className="h-[0.875rem] w-[0.875rem]" />,
+      onClick: () => handleAction('open', node),
+    });
+    if (!isTrashView) {
+      items.push({
+        key: 'share',
+        label: 'Delen',
+        icon: <Share2 className="h-[0.875rem] w-[0.875rem]" />,
+        onClick: () => handleAction('share', node),
+      });
+    }
+    items.push({
+      key: 'download',
+      label: 'Download',
+      icon: <Download className="h-[0.875rem] w-[0.875rem]" />,
+      onClick: () => handleAction('download', node),
+    });
+    if (!isTrashView) {
+      items.push({
+        key: 'index',
+        label: 'Indexeren voor AI',
+        icon: <Sparkles className="h-[0.875rem] w-[0.875rem]" />,
+        onClick: () => handleAction('index', node),
+      });
+    }
+  }
+
+  if (!isTrashView) {
+    items.push({
+      key: 'rename',
+      label: 'Hernoemen',
+      icon: <Pencil className="h-[0.875rem] w-[0.875rem]" />,
+      onClick: () => handleAction('rename', node),
+    });
+    items.push({
+      key: 'trash',
+      label: 'Naar prullenbak',
+      icon: <Trash2 className="h-[0.875rem] w-[0.875rem]" />,
+      destructive: true,
+      onClick: () => handleAction('trash', node),
+    });
+  } else {
+    items.push({
+      key: 'restore',
+      label: 'Herstellen',
+      icon: <RotateCcw className="h-[0.875rem] w-[0.875rem]" />,
+      onClick: () => handleAction('restore', node),
+    });
+    items.push({
+      key: 'delete',
+      label: 'Definitief verwijderen',
+      icon: <Trash2 className="h-[0.875rem] w-[0.875rem]" />,
+      destructive: true,
+      onClick: () => handleAction('delete', node),
+    });
+  }
+
+  return items;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
+function normalizeTree(nodes: FileNode[]): FileNode[] {
+  return nodes.map((n) => ({
+    ...n,
+    tags: typeof n.tags === 'string' ? n.tags : '',
+    children: n.children ? normalizeTree(n.children) : [],
+  }));
 }

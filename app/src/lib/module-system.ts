@@ -1,10 +1,10 @@
 import { prisma } from '@/lib/prisma';
 
 // ============================================================================
-// Odoo-inspired module system for SOLARIF
+// Module system for SOLARIF.
 // Each customer customization (agents, knowledge packs, projects, workflows)
 // is tracked as a PlatformModule with versioning, rollback, and inheritance.
-// Based on Odoo's ir_module_module state machine and _inherit pattern.
+// It uses a state-driven lifecycle and inheritance model.
 // ============================================================================
 
 type ModuleCategory = 'agents' | 'knowledge' | 'projects' | 'workflows' | 'custom';
@@ -61,7 +61,7 @@ export async function createModule(params: {
 }
 
 /**
- * Install a module template — creates a customer's copy with the Odoo _inherit pattern.
+ * Install a module template and create a customer's inheriting copy.
  * The new module links back to the template via parentId.
  * Returns the new module id (customer's copy).
  */
@@ -409,7 +409,7 @@ export async function getModuleWithVersions(moduleId: string): Promise<{
 
 /**
  * Uninstall a module — marks as "to_remove".
- * Does NOT delete the record (Odoo pattern: soft state transition).
+ * Does not delete the record; uses a soft state transition.
  * A background process or explicit purge can delete "to_remove" modules later.
  */
 export async function uninstallModule(

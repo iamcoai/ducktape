@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { archiveEmployeeForUser, syncEmployeeForUser } from '@/lib/actor-sync';
 
 const createUserSchema = z.object({
   name: z.string().min(1).max(100),
@@ -32,9 +33,19 @@ export async function GET() {
       id: true,
       name: true,
       email: true,
+      avatar: true,
       role: true,
       canAccessKnowledge: true,
       aiEnabled: true,
+      employee: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          departmentId: true,
+          jobTitle: true,
+        },
+      },
       createdAt: true,
       updatedAt: true,
     },
@@ -64,7 +75,7 @@ export async function POST(req: NextRequest) {
 
   const passwordHash = await bcrypt.hash(password, 12);
 
-  const user = await prisma.user.create({
+  const createdUser = await prisma.user.create({
     data: {
       name,
       email,
@@ -76,6 +87,36 @@ export async function POST(req: NextRequest) {
       name: true,
       email: true,
       role: true,
+      createdAt: true,
+    },
+  });
+
+  await syncEmployeeForUser(prisma, {
+    userId: createdUser.id,
+    name: createdUser.name,
+    email: createdUser.email,
+    status: 'active',
+  });
+
+  const user = await prisma.user.findUnique({
+    where: { id: createdUser.id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      role: true,
+      canAccessKnowledge: true,
+      aiEnabled: true,
+      employee: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          departmentId: true,
+          jobTitle: true,
+        },
+      },
       createdAt: true,
     },
   });
@@ -104,10 +145,40 @@ export async function PATCH(req: NextRequest) {
   if (aiEnabled !== undefined) data.aiEnabled = aiEnabled;
   if (password) data.passwordHash = await bcrypt.hash(password, 12);
 
-  const user = await prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id },
     data,
-    select: { id: true, name: true, email: true, role: true },
+    select: { id: true, name: true, email: true, avatar: true, role: true },
+  });
+
+  await syncEmployeeForUser(prisma, {
+    userId: updatedUser.id,
+    name: updatedUser.name,
+    email: updatedUser.email,
+    avatar: updatedUser.avatar,
+    status: 'active',
+  });
+
+  const user = await prisma.user.findUnique({
+    where: { id: updatedUser.id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      role: true,
+      canAccessKnowledge: true,
+      aiEnabled: true,
+      employee: {
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          departmentId: true,
+          jobTitle: true,
+        },
+      },
+    },
   });
 
   return NextResponse.json(user);
@@ -131,6 +202,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Cannot delete your own account' }, { status: 400 });
   }
 
+  await archiveEmployeeForUser(prisma, id);
   await prisma.user.delete({ where: { id } });
 
   return NextResponse.json({ success: true });

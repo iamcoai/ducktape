@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { validateCron, nextCronTickFromExpression } from '@/lib/cron';
+import { resolveNativePaperclipCompany } from '@/lib/paperclip-native';
 
 // GET /api/routines — list all routines with triggers
 export async function GET() {
@@ -46,9 +47,11 @@ export async function POST(req: NextRequest) {
 
   const agent = await prisma.agent.findUnique({ where: { id: assigneeAgentId } });
   if (!agent) return NextResponse.json({ error: 'Agent niet gevonden' }, { status: 404 });
+  const company = await resolveNativePaperclipCompany();
 
   const routine = await prisma.routine.create({
     data: {
+      companyId: company.id,
       title,
       description: description ?? null,
       assigneeAgentId,
@@ -68,6 +71,7 @@ export async function POST(req: NextRequest) {
 
     await prisma.routineTrigger.create({
       data: {
+        companyId: company.id,
         routineId: routine.id,
         kind: 'cron',
         label: `${title} — cron`,

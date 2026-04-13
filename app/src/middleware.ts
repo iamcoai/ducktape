@@ -1,7 +1,15 @@
 import { auth } from './lib/auth';
 import { NextResponse } from 'next/server';
 
-const publicPaths = ['/login', '/setup', '/api/auth', '/api/admin/crawl', '/api/admin/crawl/create-knowledge'];
+const publicPaths = [
+  '/login',
+  '/setup',
+  '/api/auth',
+  '/api/admin/crawl',
+  '/api/admin/crawl/create-knowledge',
+  // Knowledge V2 — public share download (token in URL is the auth)
+  '/api/knowledge/share/',
+];
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;

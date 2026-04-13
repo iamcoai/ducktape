@@ -4,6 +4,37 @@ import { auth } from '@/lib/auth';
 import { processDocument } from '@/lib/knowledge-processor';
 import { createCheckpoint } from '@/lib/checkpoint';
 import { logAudit } from '@/lib/session-audit';
+import { getStorageBackend } from '@/lib/storage';
+
+export const runtime = 'nodejs';
+
+const TEXT_LIKE_MIMES = new Set([
+  'text/plain',
+  'text/markdown',
+  'text/html',
+  'text/x-markdown',
+  'application/json',
+  'application/xml',
+]);
+
+function isTextLike(mime: string | null, name: string): boolean {
+  if (mime && (TEXT_LIKE_MIMES.has(mime) || mime.startsWith('text/'))) return true;
+  return /\.(md|markdown|txt|json|xml|csv|log|yaml|yml)$/i.test(name);
+}
+
+async function readStorageAsText(
+  backend: string,
+  key: string
+): Promise<string> {
+  const storage = getStorageBackend(backend);
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const stream = storage.createReadStream({ key });
+    stream.on('data', (c: Buffer) => chunks.push(c));
+    stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
+    stream.on('error', reject);
+  });
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -27,12 +58,32 @@ export async function GET(req: NextRequest) {
       select: {
         id: true, name: true, path: true, type: true,
         content: true, tags: true, metadata: true,
+        mimeType: true, storageBackend: true, storageKey: true,
         createdAt: true, updatedAt: true,
       },
     });
 
     if (!doc) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
-    if (doc.type === 'folder') return NextResponse.json({ error: 'Requested item is a folder' }, { status: 400 });
+    if (doc.type !== 'FILE') {
+      return NextResponse.json({ error: 'Requested item is a folder' }, { status: 400 });
+    }
+
+    // For storage-backed text files (uploaded via myDrive port), the inline
+    // `content` column is empty. Read the live file from storage so the editor
+    // sees the latest bytes.
+    let resolvedContent = doc.content ?? '';
+    if (
+      (!resolvedContent || resolvedContent.length === 0) &&
+      doc.storageKey &&
+      isTextLike(doc.mimeType, doc.name)
+    ) {
+      try {
+        resolvedContent = await readStorageAsText(doc.storageBackend, doc.storageKey);
+      } catch (err) {
+        console.warn('[knowledge/documents] storage read failed:', err);
+      }
+    }
+    const responseDoc = { ...doc, content: resolvedContent };
 
     // Log VIEW action
     if (session?.user?.id) {
@@ -46,7 +97,7 @@ export async function GET(req: NextRequest) {
       }).catch(() => {});
     }
 
-    return NextResponse.json(doc);
+    return NextResponse.json(responseDoc);
   } catch (error) {
     console.error('[knowledge/documents] GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch document' }, { status: 500 });
@@ -135,12 +186,31 @@ export async function PUT(req: NextRequest) {
       data.wordCount = meta.wordCount;
     }
 
+    // If this row is storage-backed, write the new content to storage too so
+    // download/share/share-token endpoints serve fresh bytes. We re-use the
+    // same storageKey so external links don't break.
+    if (
+      content !== undefined &&
+      existing.storageKey &&
+      isTextLike(existing.mimeType, existing.name)
+    ) {
+      try {
+        const storage = getStorageBackend(existing.storageBackend);
+        const buffer = Buffer.from(content, 'utf-8');
+        await storage.putBuffer(buffer, existing.storageKey);
+        data.sizeBytes = BigInt(buffer.length);
+      } catch (err) {
+        console.warn('[knowledge/documents] storage write failed:', err);
+      }
+    }
+
     const updated = await prisma.knowledgeFile.update({
       where: { id },
       data,
       select: {
         id: true, name: true, path: true, type: true,
         content: true, tags: true, metadata: true,
+        mimeType: true, storageBackend: true, storageKey: true,
         createdAt: true, updatedAt: true,
       },
     });

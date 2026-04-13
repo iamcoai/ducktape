@@ -412,7 +412,7 @@ export default function PosPage() {
         </Card>
       )}
 
-      {/* Split view: Products left, Cart right (Odoo POS layout) */}
+      {/* Split view: products left, cart right */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_22rem] gap-[1rem]">
         {/* Left: Product Grid */}
         <Card>

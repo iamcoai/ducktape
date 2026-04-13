@@ -6,7 +6,7 @@ import { parseBody, ContactCreateSchema } from '@/lib/validate';
 /**
  * GET /api/contacts — List contacts with filters
  * Query params: type, isCustomer, isSupplier, parentId, search, limit, offset
- * Follows Odoo view_res_partner_filter search pattern
+ * Contact search endpoint.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     if (isSupplier === 'true') where.isSupplier = true;
     if (parentId) where.parentId = parentId;
 
-    // Odoo search filter: name OR email OR ref OR vat
+    // Search by name, email, reference, or VAT.
     if (search) {
       where.OR = [
         { name: { contains: search } },
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/contacts — Create a new contact
- * Follows Odoo res.partner create pattern
+ * Create a contact record.
  */
 export async function POST(req: NextRequest) {
   try {

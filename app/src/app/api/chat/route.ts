@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { getCharacterIntro } from '@/lib/chat/character-intros';
+import { getCharacterById, getCharacterMeta } from '@/lib/chat/character-routing';
 
 async function getCurrentUserId(): Promise<string | null> {
   const session = await auth();
@@ -91,13 +93,15 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const title = body.title?.trim() || 'New conversation';
-    const model = body.model || 'openai/gpt-4o';
+    const model = body.model || 'anthropic/claude-sonnet-4-20250514';
+    const teamMemberIds: string[] = Array.isArray(body.teamMemberIds) ? body.teamMemberIds : [];
 
     const session = await prisma.chatSession.create({
       data: {
         title,
         model,
         userId,
+        teamMemberIds: teamMemberIds.length > 0 ? JSON.stringify(teamMemberIds) : undefined,
       },
       select: {
         id: true,
@@ -108,7 +112,30 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ session }, { status: 201 });
+    // Create intro messages for each selected team member
+    if (teamMemberIds.length > 0) {
+      const introMessages = teamMemberIds
+        .map((charId, index) => {
+          const character = getCharacterById(charId);
+          if (!character) return null;
+          return {
+            sessionId: session.id,
+            role: 'assistant' as const,
+            content: getCharacterIntro(charId),
+            characterId: charId,
+            createdAt: new Date(Date.now() + index * 500),
+          };
+        })
+        .filter(Boolean);
+
+      if (introMessages.length > 0) {
+        await prisma.message.createMany({
+          data: introMessages as any[],
+        });
+      }
+    }
+
+    return NextResponse.json(session, { status: 201 });
   } catch (error) {
     console.error('[POST /api/chat] Error creating session:', error);
     return NextResponse.json(

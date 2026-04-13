@@ -6,7 +6,7 @@ import { parseBody, CalendarEventCreateSchema } from '@/lib/validate';
 /**
  * GET /api/calendar — List calendar events with optional date range filter
  * Query params: from (ISO date), to (ISO date)
- * Inspired by Odoo calendar.event list with date range filtering
+ * Calendar event list with date range filtering.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/calendar — Create a new calendar event
- * Follows Odoo calendar.event create pattern: creates event + attendees in one call
+ * Creates an event and its attendees in one call.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
         color: color ?? null,
         recurrenceRule: recurrenceRule ?? null,
         userId: session.user.id,
-        // Create attendees inline (Odoo pattern: organizer is auto-accepted)
+        // Create attendees inline; organizer is auto-accepted.
         attendees: {
           create: [
             // Organizer is always an attendee with status 'accepted'

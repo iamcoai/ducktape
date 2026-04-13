@@ -9,7 +9,7 @@ import {
   resolveProviderCredentialOrder,
   getDecryptedCredential,
 } from './providers/auth-profiles';
-import { getOpenRouterApiKey } from '@/lib/openrouter-config';
+import { getOpenRouterApiKeyForUser } from '@/lib/openrouter-config';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyLanguageModel = any;
@@ -23,8 +23,12 @@ interface RouteResult {
 
 /**
  * Get the appropriate AI SDK model for a given user and model ID.
- * Uses OpenClaw credential chain: tries all credentials per provider,
- * falls back to OpenRouter if no direct credentials work.
+ *
+ * Resolution order (BYOK-first):
+ *   1. Direct credential matching the model's provider prefix
+ *      (e.g. openai/gpt-4o → user's OpenAI OAuth or API key)
+ *   2. User's own OpenRouter credential — BYOK default catch-all
+ *   3. Global OpenRouter key from AppSettings / env — team fallback
  */
 export async function getModelForUser(
   userId: string,
@@ -32,70 +36,74 @@ export async function getModelForUser(
 ): Promise<RouteResult> {
   const { providerId, modelName } = parseModelId(modelId);
 
-  // Try direct credentials (from OpenClaw resolveAuthProfileOrder)
-  const credentials = await resolveProviderCredentialOrder(userId, providerId);
+  // Try direct credentials for the model's native provider first
+  // (explicit user intent: if they connected OpenAI OAuth, route OpenAI models there)
+  if (providerId !== 'openrouter') {
+    const credentials = await resolveProviderCredentialOrder(userId, providerId);
 
-  for (const credential of credentials) {
-    const decrypted = await getDecryptedCredential(credential.id);
-    if (!decrypted) continue;
+    for (const credential of credentials) {
+      const decrypted = await getDecryptedCredential(credential.id);
+      if (!decrypted) continue;
 
-    const provider = getProvider(providerId);
-    if (!provider) continue;
+      const provider = getProvider(providerId);
+      if (!provider) continue;
 
-    // Parse custom baseUrl from metadata if present
-    let customBaseUrl: string | undefined;
-    if (credential.metadata) {
+      // Parse custom baseUrl from metadata if present
+      let customBaseUrl: string | undefined;
+      if (credential.metadata) {
+        try {
+          const meta = JSON.parse(credential.metadata);
+          if (meta.baseUrl) customBaseUrl = meta.baseUrl;
+        } catch { /* ignore */ }
+      }
+
+      const baseUrl = customBaseUrl || provider.baseUrl;
+
       try {
-        const meta = JSON.parse(credential.metadata);
-        if (meta.baseUrl) customBaseUrl = meta.baseUrl;
-      } catch { /* ignore */ }
-    }
+        let model: AnyLanguageModel;
 
-    const baseUrl = customBaseUrl || provider.baseUrl;
+        // OpenAI special case: OAuth tokens (JWT) go to chatgpt.com, API keys go to api.openai.com
+        // From OpenClaw: openai-codex-provider.ts uses chatgpt.com/backend-api for OAuth
+        let effectiveBaseUrl = baseUrl;
+        if (providerId === 'openai' && credential.authType === 'api_key' && !customBaseUrl) {
+          effectiveBaseUrl = 'https://api.openai.com/v1';
+        }
 
-    try {
-      let model: AnyLanguageModel;
+        switch (provider.apiType) {
+          case 'openai-completions':
+          case 'openai-responses':
+            model = createOpenAI({ apiKey: decrypted.apiKey, baseURL: effectiveBaseUrl })(modelName);
+            break;
+          case 'anthropic-messages':
+            // Don't pass baseURL — the SDK handles the correct endpoint internally
+            model = createAnthropic({ apiKey: decrypted.apiKey })(modelName);
+            break;
+          case 'google-generative-ai':
+            model = createGoogleGenerativeAI({ apiKey: decrypted.apiKey })(modelName);
+            break;
+          default:
+            continue;
+        }
 
-      // OpenAI special case: OAuth tokens (JWT) go to chatgpt.com, API keys go to api.openai.com
-      // From OpenClaw: openai-codex-provider.ts uses chatgpt.com/backend-api for OAuth
-      let effectiveBaseUrl = baseUrl;
-      if (providerId === 'openai' && credential.authType === 'api_key' && !customBaseUrl) {
-        effectiveBaseUrl = 'https://api.openai.com/v1';
+        return {
+          model,
+          isDirect: true,
+          provider: providerId,
+          credentialId: credential.id,
+        };
+      } catch (err) {
+        console.error(`[provider-routing] Direct ${providerId} credential failed:`, err);
+        continue;
       }
-
-      switch (provider.apiType) {
-        case 'openai-completions':
-        case 'openai-responses':
-          model = createOpenAI({ apiKey: decrypted.apiKey, baseURL: effectiveBaseUrl })(modelName);
-          break;
-        case 'anthropic-messages':
-          model = createAnthropic({ apiKey: decrypted.apiKey, baseURL: effectiveBaseUrl })(modelName);
-          break;
-        case 'google-generative-ai':
-          model = createGoogleGenerativeAI({ apiKey: decrypted.apiKey })(modelName);
-          break;
-        default:
-          continue;
-      }
-
-      return {
-        model,
-        isDirect: true,
-        provider: providerId,
-        credentialId: credential.id,
-      };
-    } catch (err) {
-      console.error(`[provider-routing] Direct ${providerId} credential failed:`, err);
-      continue;
     }
   }
 
-  // Fallback: OpenRouter
-  return await getOpenRouterModel(modelId);
+  // Fallback chain: user's OpenRouter BYOK → global OpenRouter → env
+  return await getOpenRouterModel(userId, modelId);
 }
 
-async function getOpenRouterModel(modelId: string): Promise<RouteResult> {
-  const apiKey = await getOpenRouterApiKey();
+async function getOpenRouterModel(userId: string | null | undefined, modelId: string): Promise<RouteResult> {
+  const apiKey = await getOpenRouterApiKeyForUser(userId);
   const openrouter = createOpenRouter({
     apiKey: apiKey || process.env.OPENROUTER_API_KEY,
   });
@@ -105,5 +113,3 @@ async function getOpenRouterModel(modelId: string): Promise<RouteResult> {
   };
 }
 
-// Re-export streamWithRetry for convenience
-export { streamWithRetry } from './providers/streaming';

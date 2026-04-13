@@ -6,7 +6,7 @@ import { getContactActivity, syncContactToEntities } from '@/lib/contact-sync';
 
 /**
  * GET /api/contacts/[id] — Get single contact with children
- * Follows Odoo view_partner_form — includes child_ids
+ * Contact detail endpoint including child contacts.
  */
 export async function GET(
   _req: NextRequest,
@@ -124,7 +124,7 @@ export async function PATCH(
 }
 
 /**
- * DELETE /api/contacts/[id] — Archive a contact (soft delete, Odoo style)
+ * DELETE /api/contacts/[id] — Archive a contact.
  */
 export async function DELETE(
   _req: NextRequest,
@@ -143,7 +143,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Contact niet gevonden' }, { status: 404 });
     }
 
-    // Soft delete — set active to false (Odoo archive pattern)
+    // Soft delete by marking the record inactive.
     await prisma.contact.update({
       where: { id },
       data: { active: false },

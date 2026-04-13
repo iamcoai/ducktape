@@ -23,7 +23,7 @@ export async function GET(
       return NextResponse.json({ error: 'Campagne niet gevonden' }, { status: 404 });
     }
 
-    // Count traces by status (matching Odoo mailing_trace statuses)
+    // Count traces by status.
     const [sent, opened, clicked, bounced, error] = await Promise.all([
       prisma.emailTrace.count({ where: { campaignId: id, status: 'sent' } }),
       prisma.emailTrace.count({ where: { campaignId: id, status: 'opened' } }),
@@ -44,7 +44,7 @@ export async function GET(
       bounced,
       error,
       delivered,
-      // Percentages (like Odoo's mailing_trace_report)
+      // Percentages for campaign performance.
       openRate: total > 0 ? Math.round(((opened + clicked) / total) * 100) : 0,
       clickRate: total > 0 ? Math.round((clicked / total) * 100) : 0,
       bounceRate: total > 0 ? Math.round((bounced / total) * 100) : 0,

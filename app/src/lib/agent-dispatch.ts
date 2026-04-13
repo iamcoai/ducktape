@@ -1,10 +1,12 @@
 import { prisma } from '@/lib/prisma';
-import { streamText } from 'ai';
 import { getModelForUser } from '@/lib/provider-routing';
 import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
 import { createTask, startTask, completeTask, failTask } from '@/lib/task-tracker';
 import { snapshotMemory } from '@/lib/agent-memory';
 import { logAudit } from '@/lib/session-audit';
+import { parseAgentToolsMetaJson } from '@/lib/agent-tools-meta';
+import { runAutonomousTask } from '@/lib/chat/tool-loop';
+import { getAllowedTools } from '@/lib/tools/policy';
 
 /**
  * Agent dispatch system for chat → agent delegation.
@@ -88,13 +90,13 @@ export async function executeDelegatedAgent(params: {
   instruction: string;
   userId: string;
   chatSessionId: string;
-}): Promise<string> {
+}): Promise<{ output: string; taskId: string | null; agentId: string | null }> {
   const agent = await prisma.agent.findFirst({
     where: { id: params.agentId, userId: params.userId },
   });
 
   if (!agent) {
-    return `[Agent ${params.agentId} niet gevonden]`;
+    return { output: `[Agent ${params.agentId} niet gevonden]`, taskId: null, agentId: null };
   }
 
   // Concurrent execution limit — Paperclip pattern: availableSlots = max(0, maxConcurrentRuns - runningCount)
@@ -102,7 +104,11 @@ export async function executeDelegatedAgent(params: {
     where: { requesterId: params.userId, status: 'RUNNING' },
   });
   if (runningCount >= MAX_CONCURRENT_AGENTS) {
-    return `[${agent.name}: te veel taken tegelijk (max ${MAX_CONCURRENT_AGENTS}). Probeer later opnieuw.]`;
+    return {
+      output: `[${agent.name}: te veel taken tegelijk (max ${MAX_CONCURRENT_AGENTS}). Probeer later opnieuw.]`,
+      taskId: null,
+      agentId: agent.id,
+    };
   }
 
   // Create task record
@@ -119,10 +125,9 @@ export async function executeDelegatedAgent(params: {
 
   try {
     // Build system prompt with knowledge context
-    const agentTools = agent.tools ? JSON.parse(agent.tools) : {};
+    const agentTools = parseAgentToolsMetaJson(agent.tools);
     const hasKnowledge =
       agentTools.knowledgeIds?.length > 0 ||
-      agentTools.knowledgeCategories?.length > 0 ||
       agentTools.knowledgeMode === 'auto';
 
     let systemPrompt = agent.systemPrompt;
@@ -152,24 +157,19 @@ export async function executeDelegatedAgent(params: {
       }
     }
 
-    // Execute agent
+    // Execute agent with unified tool engine
     const { model: aiModel } = await getModelForUser(params.userId, agent.model);
+    const allowedTools = getAllowedTools(agent.tools, 'full');
 
-    // Timeout via AbortSignal — same pattern as lib/providers/streaming.ts
-    const result = await streamText({
+    const result = await runAutonomousTask({
       model: aiModel,
       system: systemPrompt,
-      prompt: params.instruction,
-      temperature: agent.temperature,
-      maxTokens: agent.maxTokens,
-      abortSignal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
+      task: params.instruction,
+      allowedTools,
+      agentTaskId: taskId,
     });
 
-    // Collect full response
-    let output = '';
-    for await (const chunk of result.textStream) {
-      output += chunk;
-    }
+    const output = result.text;
 
     await completeTask(taskId, output);
 
@@ -195,7 +195,7 @@ export async function executeDelegatedAgent(params: {
       data: { status: 'IDLE' },
     });
 
-    return output;
+    return { output, taskId, agentId: agent.id };
   } catch (err) {
     const isTimeout = err instanceof Error && err.name === 'AbortError';
     const errorMsg = isTimeout
@@ -208,6 +208,6 @@ export async function executeDelegatedAgent(params: {
       data: { status: 'ERROR' },
     });
 
-    return `[Agent ${agent.name} fout: ${errorMsg}]`;
+    return { output: `[Agent ${agent.name} fout: ${errorMsg}]`, taskId, agentId: agent.id };
   }
 }

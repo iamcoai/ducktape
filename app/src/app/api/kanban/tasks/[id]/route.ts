@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { workspaceUserSelect } from '@/lib/workspace-actor';
 
 export async function GET(
   _req: NextRequest,
@@ -10,21 +11,37 @@ export async function GET(
   const task = await prisma.kanbanTask.findUnique({
     where: { id },
     include: {
-      assignee: { select: { id: true, name: true, avatar: true } },
+      assignee: { select: workspaceUserSelect },
+      milestone: { select: { id: true, name: true, deadline: true, isReached: true } },
       subtasks: { orderBy: { order: 'asc' } },
       checklist: { orderBy: { order: 'asc' } },
       comments: {
-        include: { author: { select: { id: true, name: true } } },
+        include: { author: { select: workspaceUserSelect } },
         orderBy: { createdAt: 'desc' },
       },
       activities: {
-        include: { user: { select: { id: true, name: true } } },
+        include: { user: { select: workspaceUserSelect } },
         orderBy: { createdAt: 'desc' },
         take: 20,
       },
       column: {
         include: {
-          board: { include: { project: { select: { id: true, name: true, prefix: true } } } },
+          board: {
+            include: {
+              project: {
+                include: {
+                  milestones: {
+                    select: { id: true, name: true, deadline: true, isReached: true },
+                    orderBy: [{ isReached: 'asc' }, { deadline: 'asc' }],
+                  },
+                  members: {
+                    include: { user: { select: workspaceUserSelect } },
+                    orderBy: { createdAt: 'asc' },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },

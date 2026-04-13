@@ -32,6 +32,10 @@ export async function hasAccess(
 /**
  * Get all resource IDs of a given type that a user can access.
  * Returns empty array for admins (meaning "no filter needed").
+ *
+ * For `resourceType='knowledgeFile'` we also union in any KnowledgeShare
+ * with `type='user'` targeted at this user — this is the cycle 1 surface
+ * from the myDrive integration where files can be shared 1:1 with a colleague.
  */
 export async function getAccessibleResourceIds(
   userId: string,
@@ -53,8 +57,24 @@ export async function getAccessibleResourceIds(
     },
     select: { resourceId: true },
   });
+  const ids = new Set<string>(grants.map((g) => g.resourceId));
 
-  return grants.map(g => g.resourceId);
+  if (resourceType === 'knowledgeFile' && permission === 'read') {
+    const shares = await prisma.knowledgeShare.findMany({
+      where: {
+        type: 'user',
+        sharedWithUserId: userId,
+        OR: [
+          { expiresAt: null },
+          { expiresAt: { gt: new Date() } },
+        ],
+      },
+      select: { fileId: true },
+    });
+    for (const s of shares) ids.add(s.fileId);
+  }
+
+  return [...ids];
 }
 
 /**

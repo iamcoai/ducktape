@@ -38,6 +38,23 @@ export async function createTask(params: {
   label?: string;
   input?: string;
 }): Promise<string> {
+  // R2: Task queue coalescing — prevent duplicate pending tasks for same (agent, kanbanTask)
+  // Pattern: Multica server/pkg/db/queries/agent.sql HasPendingTaskForIssue
+  if (params.kanbanTaskId) {
+    const existing = await prisma.agentTask.findFirst({
+      where: {
+        agentId: params.agentId,
+        kanbanTaskId: params.kanbanTaskId,
+        status: { in: ['QUEUED', 'RUNNING'] },
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      console.log(`[task-tracker] Coalesced: pending task already exists for agent=${params.agentId} kanban=${params.kanbanTaskId}`);
+      return existing.id;
+    }
+  }
+
   // Auto-create a KanbanTask on the AI Agenten board so the user can see
   // agent work appear on the Kanban board in real-time.
   let kanbanTaskId = params.kanbanTaskId || null;
@@ -57,6 +74,9 @@ export async function createTask(params: {
     data: {
       task: params.task,
       label: params.label || null,
+      description: params.input?.slice(0, 2000) || null,
+      issueStatus: 'todo',
+      assigneeAgentId: params.agentId,
       agentId: params.agentId,
       requesterId: params.requesterId,
       chatSessionId: params.chatSessionId || null,
@@ -99,6 +119,9 @@ export async function updateProgress(
   });
 }
 
+// R4: Max output length — prevent unbounded growth
+const MAX_TASK_OUTPUT = 8192;
+
 export async function completeTask(
   taskId: string,
   output: string
@@ -107,7 +130,7 @@ export async function completeTask(
     where: { id: taskId },
     data: {
       status: 'SUCCEEDED',
-      output,
+      output: output.slice(0, MAX_TASK_OUTPUT),
       progress: 100,
       completedAt: new Date(),
     },
@@ -201,7 +224,19 @@ export async function logKnowledgeQuery(params: {
 export async function getTask(taskId: string) {
   return prisma.agentTask.findUnique({
     where: { id: taskId },
-    include: { agent: { select: { name: true } } },
+    include: {
+      agent: { select: { id: true, name: true } },
+      goal: { select: { id: true, title: true, status: true, level: true } },
+      checkoutRun: {
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          startedAt: true,
+          finishedAt: true,
+        },
+      },
+    },
   });
 }
 

@@ -20,6 +20,8 @@ const buttonVariants = cva(
         sm: 'h-[2.25rem] rounded-[var(--radius)] px-[0.75rem]',
         lg: 'h-[2.75rem] rounded-[var(--radius)] px-[2rem]',
         icon: 'h-[2.5rem] w-[2.5rem]',
+        'icon-sm': 'h-[2rem] w-[2rem]',
+        'icon-xs': 'h-[1.75rem] w-[1.75rem]',
       },
     },
     defaultVariants: {

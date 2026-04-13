@@ -26,6 +26,11 @@ export interface GenerationResult {
   agentsCreated: number;
 }
 
+export interface OnboardingAgentSelection {
+  templateName: string;
+  enabled: boolean;
+}
+
 export interface BusinessProfile {
   naam: string;
   branche: Branch | string;
@@ -82,6 +87,7 @@ interface OnboardingState {
   generationProgress: number;
   generationSteps: GenerationStep[];
   generationResult: GenerationResult | null;
+  selectedOnboardingAgents: OnboardingAgentSelection[];
 
   // Creation (Step 8)
   creationStatus: 'idle' | 'creating' | 'done' | 'error';
@@ -116,6 +122,8 @@ interface OnboardingState {
   setGenerationStep: (id: string, status: GenerationStep['status'], detail?: string) => void;
   initGenerationSteps: (steps: GenerationStep[]) => void;
   setGenerationResult: (result: GenerationResult) => void;
+  setSelectedOnboardingAgents: (agents: OnboardingAgentSelection[]) => void;
+  toggleOnboardingAgent: (templateName: string, enabled: boolean) => void;
 
   // Review actions
   updateBranding: (partial: Partial<BrandingData>) => void;
@@ -153,6 +161,7 @@ const initialState = {
   generationProgress: 0,
   generationSteps: [] as GenerationStep[],
   generationResult: null as GenerationResult | null,
+  selectedOnboardingAgents: [] as OnboardingAgentSelection[],
   creationStatus: 'idle' as const,
   creationResult: null as { foldersCreated: number; filesCreated: number } | null,
 };
@@ -268,6 +277,13 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
     })),
   initGenerationSteps: (steps) => set({ generationSteps: steps, generationProgress: 0, generationResult: null }),
   setGenerationResult: (result) => set({ generationResult: result }),
+  setSelectedOnboardingAgents: (agents) => set({ selectedOnboardingAgents: agents }),
+  toggleOnboardingAgent: (templateName, enabled) =>
+    set((s) => ({
+      selectedOnboardingAgents: s.selectedOnboardingAgents.map((agent) =>
+        agent.templateName === templateName ? { ...agent, enabled } : agent
+      ),
+    })),
 
   updateBranding: (partial) =>
     set((s) => ({

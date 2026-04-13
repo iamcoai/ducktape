@@ -1,7 +1,7 @@
 /**
  * SOLARIF Sandbox Enforcer
  *
- * Odoo-inspired per-client sandbox enforcement.
+ * Per-client sandbox enforcement.
  * Every resource-creating API call checks the client's ClientSandboxConfig limits
  * before allowing the operation to proceed.
  *

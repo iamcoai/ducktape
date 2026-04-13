@@ -278,7 +278,7 @@ export default function ManufacturingPage() {
 
   return (
     <div className="space-y-[1.5rem]">
-      {/* Header — Odoo style: title left, action buttons right */}
+      {/* Header: title left, action buttons right */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-[0.75rem]">
           <Factory className="h-[1.75rem] w-[1.75rem] text-primary" />
@@ -311,7 +311,7 @@ export default function ManufacturingPage() {
           )}
         </div>
 
-        {/* ORDERS TAB — Kanban by status (Odoo mrp_production kanban) */}
+        {/* ORDERS TAB — Kanban by status */}
         <TabsContent value="orders" className="mt-[1rem]">
           {ordersLoading ? (
             <div className="flex items-center justify-center py-[4rem]">
@@ -369,7 +369,7 @@ export default function ManufacturingPage() {
           )}
         </TabsContent>
 
-        {/* BOM TAB — List view (Odoo mrp_bom list) */}
+        {/* BOM TAB — List view */}
         <TabsContent value="bom" className="mt-[1rem]">
           {bomsLoading ? (
             <div className="flex items-center justify-center py-[4rem]">

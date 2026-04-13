@@ -37,7 +37,9 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowLeft, Plus, Loader2, Bot } from 'lucide-react';
+import { ArrowLeft, Plus, Loader2, Bot, Clock3, LayoutPanelTop, Target, Users } from 'lucide-react';
+import Image from 'next/image';
+import { getCharacterById } from '@/lib/chat/character-routing';
 import { TaskDetailPanel } from '@/components/tasks/task-detail-panel';
 
 interface Column {
@@ -53,13 +55,39 @@ interface Task {
   description: string | null;
   priority: string;
   labels: string;
+  dependencies: string;
+  milestoneId: string | null;
+  milestone?: {
+    id: string;
+    name: string;
+    deadline: string | null;
+    isReached: boolean;
+  } | null;
   order: number;
   taskNumber: string | null;
   assigneeId: string | null;
+  assignee?: {
+    id: string;
+    name: string | null;
+    email?: string;
+    employee?: {
+      id: string;
+      name: string;
+      jobTitle: string | null;
+      status: string;
+    } | null;
+  } | null;
   dueDate: string | null;
   agentId: string | null;
+  agent?: { id: string; name: string; status: string; title: string | null } | null;
   agentTaskId: string | null;
   agentTaskStatus: string | null;
+  agentTaskAgentName: string | null;
+  agentTaskStartedAt: string | null;
+}
+
+function assigneeLabel(task: Task) {
+  return task.assignee?.employee?.name || task.assignee?.name || task.assignee?.email || '';
 }
 
 interface ProjectData {
@@ -68,6 +96,19 @@ interface ProjectData {
   prefix: string;
   color: string;
   department: { name: string };
+  manager?: {
+    id: string;
+    name: string | null;
+    email: string;
+    employee?: {
+      id: string;
+      name: string;
+      jobTitle: string | null;
+      status: string;
+    } | null;
+  } | null;
+  contact?: { name: string } | null;
+  members?: Array<{ id: string }>;
   boards: Array<{
     id: string;
     name: string;
@@ -76,6 +117,10 @@ interface ProjectData {
   progress: number;
   totalTasks: number;
   doneTasks: number;
+}
+
+function userLabel(user?: ProjectData['manager']) {
+  return user?.employee?.name || user?.name || user?.email || 'Niet toegewezen';
 }
 
 const priorityColors: Record<string, string> = {
@@ -141,6 +186,13 @@ function BoardColumn({
   );
 }
 
+/* ── Resolve character from agent name ── */
+function resolveCharacter(task: Task) {
+  const name = task.agentTaskAgentName || task.agent?.name;
+  if (!name) return null;
+  return getCharacterById(name.toLowerCase()) ?? null;
+}
+
 /* ── Draggable Task Card ── */
 function TaskCard({
   task,
@@ -165,16 +217,23 @@ function TaskCard({
     transition,
   };
 
+  const character = resolveCharacter(task);
+  const isAgentActive = task.agentTaskStatus === 'RUNNING' || task.agentTaskStatus === 'QUEUED';
+  const agentColor = character?.color.dominant;
+
   return (
     <div
       ref={setNodeRef}
-      style={style}
+      style={{
+        ...style,
+        ...(isAgentActive && agentColor ? { borderColor: `${agentColor}50` } : {}),
+      }}
       {...attributes}
       {...listeners}
       className={`rounded-[var(--radius)] border bg-card p-[0.75rem] cursor-grab active:cursor-grabbing transition-shadow select-none ${
         isDragging && !isOverlay ? 'opacity-30' : ''
       } ${isOverlay ? 'shadow-lg ring-1 ring-primary/20' : 'hover:shadow-sm'} ${
-        task.agentTaskStatus === 'RUNNING' ? 'ring-1 ring-blue-400/60' : ''
+        isAgentActive ? 'ring-1' : ''
       }`}
       onClick={() => {
         if (!isDragging && onClick) onClick();
@@ -191,16 +250,63 @@ function TaskCard({
             priorityColors[task.priority] || 'bg-gray-400'
           }`}
         />
-        {task.agentId && (
-          <div className="ml-auto flex items-center gap-[0.25rem]">
-            {task.agentTaskStatus === 'RUNNING' && (
-              <span className="h-[0.375rem] w-[0.375rem] rounded-full bg-blue-500 animate-pulse" />
+        {/* Character avatar or Bot icon for agent-assigned tasks */}
+        {(task.agentId || character) && (
+          <div className="ml-auto flex items-center gap-[0.375rem]">
+            {isAgentActive && (
+              <span
+                className="h-[0.375rem] w-[0.375rem] rounded-full animate-pulse"
+                style={{ backgroundColor: agentColor || '#3B82F6' }}
+              />
             )}
-            <Bot className="h-[0.75rem] w-[0.75rem] text-muted-foreground/60" />
+            {character ? (
+              <div
+                className="relative w-[1.25rem] h-[1.25rem] rounded-[0.3125rem] overflow-hidden shrink-0"
+                style={{
+                  border: `1.5px solid ${agentColor || '#94A3B8'}40`,
+                  boxShadow: isAgentActive ? `0 0 0.375rem ${agentColor}25` : 'none',
+                }}
+                title={`${character.name} · ${character.role}`}
+              >
+                <Image
+                  src={character.image}
+                  alt={character.name}
+                  fill
+                  className="object-cover object-[center_15%]"
+                />
+              </div>
+            ) : (
+              <Bot className="h-[0.75rem] w-[0.75rem] text-muted-foreground/60" />
+            )}
           </div>
         )}
       </div>
       <p className="text-[0.8125rem] font-medium leading-tight">{task.title}</p>
+      {/* Show character name OR human assignee */}
+      {character ? (
+        <p className="mt-[0.25rem] text-[0.6875rem] truncate" style={{ color: agentColor || '#64748B' }}>
+          {character.name} · {character.title}
+        </p>
+      ) : assigneeLabel(task) ? (
+        <p className="mt-[0.25rem] text-[0.6875rem] text-muted-foreground truncate">
+          {assigneeLabel(task)}
+          {task.assignee?.employee?.jobTitle ? ` · ${task.assignee.employee.jobTitle}` : ''}
+        </p>
+      ) : null}
+      {(task.milestone || task.dependencies) && (
+        <div className="mt-[0.375rem] flex flex-wrap gap-[0.25rem]">
+          {task.milestone && (
+            <Badge variant="secondary" className="text-[0.5625rem] px-[0.25rem] py-0">
+              {task.milestone.name}
+            </Badge>
+          )}
+          {task.dependencies && (
+            <Badge variant="outline" className="text-[0.5625rem] px-[0.25rem] py-0">
+              Depends
+            </Badge>
+          )}
+        </div>
+      )}
       {task.labels && (
         <div className="flex flex-wrap gap-[0.25rem] mt-[0.375rem]">
           {task.labels
@@ -399,22 +505,50 @@ export default function ProjectBoardPage() {
   return (
     <div className="flex flex-col h-full">
       {/* Project Header */}
-      <div className="flex items-center gap-[0.75rem] p-[1rem] border-b">
-        <Button variant="ghost" size="icon" asChild className="h-[2rem] w-[2rem]">
-          <Link href="/projects">
-            <ArrowLeft className="h-[1rem] w-[1rem]" />
-          </Link>
-        </Button>
-        <div
-          className="h-[0.625rem] w-[0.625rem] rounded-full"
-          style={{ backgroundColor: project.color }}
-        />
-        <div>
-          <h1 className="text-[1.125rem] font-bold">{project.name}</h1>
-          <p className="text-[0.75rem] text-muted-foreground">
-            {project.department.name} · {project.prefix} · {project.progress}%
-            voltooid ({project.doneTasks}/{project.totalTasks})
-          </p>
+      <div className="border-b p-[1rem]">
+        <div className="flex items-center gap-[0.75rem]">
+          <Button variant="ghost" size="icon" asChild className="h-[2rem] w-[2rem]">
+            <Link href={`/projects/${project.id}`}>
+              <ArrowLeft className="h-[1rem] w-[1rem]" />
+            </Link>
+          </Button>
+          <div
+            className="h-[0.625rem] w-[0.625rem] rounded-full"
+            style={{ backgroundColor: project.color }}
+          />
+          <div>
+            <h1 className="text-[1.125rem] font-bold">{project.name}</h1>
+            <p className="text-[0.75rem] text-muted-foreground">
+              {project.department.name} · {project.prefix} · {project.progress}%
+              voltooid ({project.doneTasks}/{project.totalTasks})
+            </p>
+          </div>
+          <div className="ml-auto flex gap-[0.5rem]">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/projects/${project.id}`}>Dashboard</Link>
+            </Button>
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/projects/${project.id}/list`}>Lijst</Link>
+            </Button>
+          </div>
+        </div>
+        <div className="mt-[0.9rem] grid gap-[0.75rem] lg:grid-cols-4">
+          <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+            <div className="flex items-center gap-[0.35rem] text-[0.75rem] text-muted-foreground"><Users className="h-[0.8rem] w-[0.8rem]" />Projectmanager</div>
+            <div className="mt-[0.25rem] text-[0.875rem] font-medium">{userLabel(project.manager)}</div>
+          </div>
+          <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+            <div className="flex items-center gap-[0.35rem] text-[0.75rem] text-muted-foreground"><Target className="h-[0.8rem] w-[0.8rem]" />Klant</div>
+            <div className="mt-[0.25rem] text-[0.875rem] font-medium">{project.contact?.name || 'Nog niet gekoppeld'}</div>
+          </div>
+          <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+            <div className="flex items-center gap-[0.35rem] text-[0.75rem] text-muted-foreground"><Clock3 className="h-[0.8rem] w-[0.8rem]" />Open werk</div>
+            <div className="mt-[0.25rem] text-[0.875rem] font-medium">{project.totalTasks - project.doneTasks} actieve taken</div>
+          </div>
+          <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+            <div className="flex items-center gap-[0.35rem] text-[0.75rem] text-muted-foreground"><LayoutPanelTop className="h-[0.8rem] w-[0.8rem]" />Team</div>
+            <div className="mt-[0.25rem] text-[0.875rem] font-medium">{project.members?.length || 0} projectleden</div>
+          </div>
         </div>
       </div>
 

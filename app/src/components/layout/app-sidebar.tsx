@@ -24,6 +24,7 @@ import {
   CalendarDays,
   Users,
   Handshake,
+  Inbox,
   ShoppingCart,
   Package,
   Globe,
@@ -33,11 +34,16 @@ import {
   Car,
   FolderKanban,
   type LucideIcon,
+  Activity,
+  List,
+  Coins,
+  GitBranch,
+  Terminal,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
-import { Separator } from '@/components/ui/separator';
+// Separator removed — glass sidebar uses border-white/40 instead
 import { useSidebarStore } from '@/lib/stores/sidebar-store';
 
 /* ------------------------------------------------------------------ */
@@ -64,8 +70,14 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Car,
   Blocks,
   BarChart3,
+  Inbox,
   Shield,
   Settings,
+  Activity,
+  List,
+  Coins,
+  GitBranch,
+  Terminal,
 };
 
 interface AppToggle {
@@ -116,38 +128,40 @@ export function AppSidebar() {
 
   // Build dynamic nav items from app toggles
   // Show core apps (dashboard, chat) + enabled toggleable apps
+  // Sort by sortOrder so Overzicht (0) is always first
   const navItems = appToggles
     .filter((app) => {
       if (app.category === 'core') {
-        // Core bottom items (admin, settings) are handled in bottomItems
-        return app.appId === 'dashboard' || app.appId === 'chat';
+        return app.appId === 'dashboard' || app.appId === 'chat' || app.appId === 'inbox';
       }
       return app.enabled;
     })
+    .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((app) => ({
       label: app.name,
       href: app.href,
       icon: ICON_MAP[app.icon] || LayoutDashboard,
+      appId: app.appId,
     }));
 
   return (
     <TooltipProvider delayDuration={0}>
       <aside
         className={cn(
-          'hidden md:flex fixed left-0 top-0 z-40 h-full flex-col border-r bg-sidebar text-sidebar-foreground transition-all duration-300',
+          'hidden md:flex fixed left-0 top-0 z-40 h-full flex-col sf-sidebar transition-all duration-300',
           isOpen ? 'w-[16rem]' : 'w-[4rem]'
         )}
       >
         {/* Logo */}
-        <div className="flex h-[3.5rem] items-center gap-[0.5rem] border-b px-[1rem]">
-          <Zap className="h-[1.5rem] w-[1.5rem] text-primary shrink-0" />
+        <div className="flex h-[3.5rem] items-center gap-[0.5rem] px-[1rem]">
+          <Zap className="h-[1.5rem] w-[1.5rem] sf-sidebar-zap shrink-0" />
           {isOpen && (
-            <span className="text-[1.125rem] font-bold tracking-tight">{companyName || 'Mijn Werkruimte'}</span>
+            <span className="sf-sidebar-logo">{companyName || 'SOLARIF'}</span>
           )}
           <Button
             variant="ghost"
             size="icon"
-            className={cn('ml-auto h-[2rem] w-[2rem]', !isOpen && 'ml-0')}
+            className={cn('ml-auto h-[2rem] w-[2rem] text-[#94A3B8] hover:text-[#3BA7E0] hover:bg-transparent', !isOpen && 'ml-0')}
             onClick={toggle}
           >
             {isOpen ? (
@@ -158,22 +172,23 @@ export function AppSidebar() {
           </Button>
         </div>
 
+        {/* Gradient divider */}
+        <div className="sf-sidebar-divider" />
+
         {/* Main Nav */}
-        <nav className="flex-1 overflow-y-auto py-[0.5rem]">
-          <ul className="flex flex-col gap-[0.25rem] px-[0.5rem]">
+        <nav className="flex-1 overflow-y-auto py-[0.375rem]">
+          <ul className="flex flex-col gap-[0.125rem] px-[0.375rem]">
             {navItems.map((item) => {
-              // Handle tab-based routing (Website vs Webshop share /website path)
               const hrefPath = item.href.split('?')[0];
               const hrefTab = new URLSearchParams(item.href.split('?')[1] || '').get('tab');
               const currentTab = searchParams.get('tab');
               let isActive: boolean;
               if (hrefTab) {
-                // "Webshop" — active when on /website with products/categories/orders tab
                 isActive = pathname === hrefPath && !!currentTab && currentTab !== 'pages';
               } else if (hrefPath === '/') {
                 isActive = pathname === '/';
               } else if (pathname.startsWith(hrefPath) && item.href.includes('?')) {
-                isActive = false; // Skip generic startsWith for items with query params
+                isActive = false;
               } else {
                 isActive = pathname === hrefPath || (hrefPath !== '/' && pathname.startsWith(hrefPath) && (!currentTab || currentTab === 'pages'));
               }
@@ -184,14 +199,10 @@ export function AppSidebar() {
                     <TooltipTrigger asChild>
                       <Link
                         href={item.href}
-                        className={cn(
-                          'flex items-center gap-[0.75rem] rounded-[var(--radius)] px-[0.75rem] py-[0.5rem] text-[0.875rem] font-medium transition-colors',
-                          isActive
-                            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                            : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-                        )}
+                        className={cn('sf-nav-item', isActive && 'sf-nav-active')}
+                        data-app={item.appId || item.href.split('/')[1] || 'dashboard'}
                       >
-                        <item.icon className="h-[1.25rem] w-[1.25rem] shrink-0" />
+                        <span className="sf-nav-icon-wrap"><item.icon className="sf-nav-icon" /></span>
                         {isOpen && <span>{item.label}</span>}
                       </Link>
                     </TooltipTrigger>
@@ -205,10 +216,12 @@ export function AppSidebar() {
           </ul>
         </nav>
 
+        {/* Gradient divider */}
+        <div className="sf-sidebar-divider" />
+
         {/* Bottom Nav */}
-        <div className="border-t py-[0.5rem]">
-          <Separator className="mb-[0.5rem]" />
-          <ul className="flex flex-col gap-[0.25rem] px-[0.5rem]">
+        <div className="py-[0.375rem]">
+          <ul className="flex flex-col gap-[0.125rem] px-[0.375rem]">
             {bottomItems.filter((item) => !item.adminOnly || isAdmin).map((item) => {
               const isActive = pathname.startsWith(item.href);
 
@@ -218,14 +231,10 @@ export function AppSidebar() {
                     <TooltipTrigger asChild>
                       <Link
                         href={item.href}
-                        className={cn(
-                          'flex items-center gap-[0.75rem] rounded-[var(--radius)] px-[0.75rem] py-[0.5rem] text-[0.875rem] font-medium transition-colors',
-                          isActive
-                            ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                            : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-                        )}
+                        className={cn('sf-nav-item', isActive && 'sf-nav-active')}
+                        data-app={item.href.split('/')[1] || 'settings'}
                       >
-                        <item.icon className="h-[1.25rem] w-[1.25rem] shrink-0" />
+                        <span className="sf-nav-icon-wrap"><item.icon className="sf-nav-icon" /></span>
                         {isOpen && <span>{item.label}</span>}
                       </Link>
                     </TooltipTrigger>

@@ -1,5 +1,5 @@
 /**
- * Central contact resolution — Odoo res.partner pattern.
+ * Central contact resolution for shared business records.
  *
  * When creating a CRM lead, invoice, or order with a name/email,
  * auto-find or create the matching Contact record.

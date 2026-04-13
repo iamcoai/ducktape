@@ -29,7 +29,7 @@ export const useChatStore = create<ChatStore>()(
     (set) => ({
       sessions: [],
       activeSessionId: null,
-      selectedModel: 'openai/gpt-4o',
+      selectedModel: 'anthropic/claude-sonnet-4-20250514',
       setSessions: (sessions) => set({ sessions }),
       setActiveSession: (id) => set({ activeSessionId: id }),
       setSelectedModel: (model) => set({ selectedModel: model }),

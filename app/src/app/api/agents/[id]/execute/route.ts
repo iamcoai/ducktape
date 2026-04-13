@@ -25,6 +25,10 @@ export async function POST(
       return new Response('Agent not found', { status: 404 });
     }
 
+    if (!agent.heartbeatEnabled) {
+      return new Response('Agent is uitgeschakeld', { status: 409 });
+    }
+
     // Allow owner or any user with explicit execute grant (admins always allowed)
     const isOwner = agent.userId === session.user.id;
     if (!isOwner) {
@@ -80,9 +84,10 @@ export async function POST(
       system: systemPrompt,
       prompt,
       temperature: agent.temperature,
-      maxTokens: agent.maxTokens,
+      maxOutputTokens: agent.maxTokens,
       onFinish: async ({ usage }) => {
         const latencyMs = Date.now() - startTime;
+        const totalTokens = (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0);
         /* Mark agent as idle and log usage */
         await prisma.$transaction([
           prisma.agent.update({
@@ -93,10 +98,10 @@ export async function POST(
             data: {
               userId: session.user!.id!,
               model: agent.model,
-              tokens: (usage?.totalTokens) ?? 0,
-              promptTokens: usage?.promptTokens ?? 0,
-              completionTokens: usage?.completionTokens ?? 0,
-              cost: estimateAgentCost(agent.model, usage?.totalTokens ?? 0),
+              tokens: totalTokens,
+              promptTokens: usage?.inputTokens ?? 0,
+              completionTokens: usage?.outputTokens ?? 0,
+              cost: estimateAgentCost(agent.model, totalTokens),
               endpoint: `/api/agents/${id}/execute`,
               agentId: id,
               latencyMs,
@@ -106,7 +111,7 @@ export async function POST(
       },
     });
 
-    return result.toDataStreamResponse();
+    return result.toUIMessageStreamResponse();
   } catch (error) {
     console.error('[AGENT_EXECUTE]', error);
 

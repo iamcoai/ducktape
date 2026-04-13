@@ -116,9 +116,9 @@ export default function AnalyticsPage() {
     <div className="flex flex-col gap-[1.5rem] p-[1.5rem] md:p-[2rem]">
       {/* Header */}
       <div>
-        <h1 className="text-[1.75rem] font-bold tracking-tight">Usage Analytics</h1>
+        <h1 className="text-[1.75rem] font-bold tracking-tight">Gebruik & Statistieken</h1>
         <p className="text-[0.875rem] text-muted-foreground">
-          Monitor token consumption, costs, and agent performance.
+          Monitor verbruik, kosten en assistent prestaties.
         </p>
       </div>
 
@@ -126,7 +126,7 @@ export default function AnalyticsPage() {
       <div className="grid gap-[1rem] sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Total Spend</CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Totale Kosten</CardTitle>
             <DollarSign className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -137,18 +137,18 @@ export default function AnalyticsPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Total Tokens</CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Totaal Verbruik</CardTitle>
             <Coins className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-[1.75rem] font-bold">{formatTokens(totalTokens)}</div>
-            <p className="text-[0.75rem] text-muted-foreground">Alle models en agents</p>
+            <p className="text-[0.75rem] text-muted-foreground">Alle modellen en assistenten</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Active Users</CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Actieve Gebruikers</CardTitle>
             <Users className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -159,13 +159,13 @@ export default function AnalyticsPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-[0.5rem]">
-            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Most Active Agent</CardTitle>
+            <CardTitle className="text-[0.875rem] font-medium text-muted-foreground">Meest Actieve Assistent</CardTitle>
             <Bot className="h-[1rem] w-[1rem] text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-[1.75rem] font-bold truncate">{topAgentName}</div>
             <p className="text-[0.75rem] text-muted-foreground">
-              {topAgent ? `${topAgent._count.id} executions` : 'Nog geen data'}
+              {topAgent ? `${topAgent._count.id} uitvoeringen` : 'Nog geen data'}
             </p>
           </CardContent>
         </Card>
@@ -174,12 +174,12 @@ export default function AnalyticsPage() {
       {/* Usage by Model */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-[1.125rem]">Usage per Model</CardTitle>
+          <CardTitle className="text-[1.125rem]">Gebruik per Model</CardTitle>
         </CardHeader>
         <CardContent>
           {byModel.length === 0 ? (
             <p className="text-[0.875rem] text-muted-foreground py-[2rem] text-center">
-              Nog geen usage data. Start een chat of voer een agent uit om data te genereren.
+              Nog geen gebruiksdata. Start een chat of voer een assistent uit om data te genereren.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -187,9 +187,9 @@ export default function AnalyticsPage() {
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="pb-[0.75rem] font-medium">Model</th>
-                    <th className="pb-[0.75rem] font-medium text-right">Calls</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Aanroepen</th>
                     <th className="pb-[0.75rem] font-medium text-right">Tokens</th>
-                    <th className="pb-[0.75rem] font-medium text-right">Cost</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Kosten</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -211,23 +211,23 @@ export default function AnalyticsPage() {
       {/* Agent Performance */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-[1.125rem]">Agent Performance</CardTitle>
+          <CardTitle className="text-[1.125rem]">Assistent Prestaties</CardTitle>
         </CardHeader>
         <CardContent>
           {byAgent.length === 0 ? (
             <p className="text-[0.875rem] text-muted-foreground py-[2rem] text-center">
-              Nog geen agent executions. Run een agent om performance data te zien.
+              Nog geen assistent uitvoeringen. Voer een assistent uit om prestatiedata te zien.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-[0.875rem]">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
-                    <th className="pb-[0.75rem] font-medium">Agent</th>
-                    <th className="pb-[0.75rem] font-medium text-right">Executions</th>
-                    <th className="pb-[0.75rem] font-medium text-right">Avg Latency</th>
+                    <th className="pb-[0.75rem] font-medium">Assistent</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Uitvoeringen</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Gem. Latentie</th>
                     <th className="pb-[0.75rem] font-medium text-right">Tokens</th>
-                    <th className="pb-[0.75rem] font-medium text-right">Cost</th>
+                    <th className="pb-[0.75rem] font-medium text-right">Kosten</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +24,9 @@ import {
   Loader2,
   AlertCircle,
   Bot,
+  MessageSquare,
+  RefreshCcw,
+  Wallet,
 } from 'lucide-react';
 
 /* ---------- Types ---------- */
@@ -32,10 +36,93 @@ interface PaperclipApproval {
   type: 'hire_agent' | 'approve_ceo_strategy' | 'budget_override_required';
   requestedByAgentId: string | null;
   requestedByUserId: string | null;
+  requestedByUser?: {
+    id: string;
+    name: string | null;
+    email: string;
+    employee?: {
+      id: string;
+      name: string;
+      jobTitle: string | null;
+      status: string;
+    } | null;
+  } | null;
+  requestedByAgent?: {
+    id: string;
+    name: string;
+    user?: {
+      id: string;
+      name: string | null;
+      email: string;
+      employee?: {
+        id: string;
+        name: string;
+        jobTitle: string | null;
+        status: string;
+      } | null;
+    } | null;
+  } | null;
   status: 'pending' | 'revision_requested' | 'approved' | 'rejected' | 'cancelled';
   payload: Record<string, unknown> | null;
   decisionNote: string | null;
   decidedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface PaperclipApprovalComment {
+  id: string;
+  approvalId: string;
+  authorAgentId: string | null;
+  authorUserId: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  authorUser?: {
+    id: string;
+    name: string | null;
+    email: string;
+    employee?: {
+      id: string;
+      name: string;
+      jobTitle: string | null;
+      status: string;
+    } | null;
+  } | null;
+  authorAgent?: {
+    id: string;
+    name: string;
+    user?: {
+      id: string;
+      name: string | null;
+      email: string;
+      employee?: {
+        id: string;
+        name: string;
+        jobTitle: string | null;
+        status: string;
+      } | null;
+    } | null;
+  } | null;
+}
+
+interface BudgetIncident {
+  id: string;
+  policyId: string;
+  scopeType: string;
+  scopeId: string;
+  scopeName: string;
+  metric: string;
+  windowKind: string;
+  windowStart: string;
+  windowEnd: string;
+  thresholdType: string;
+  amountLimit: number;
+  amountObserved: number;
+  status: string;
+  approvalId: string | null;
+  approvalStatus: string | null;
+  resolvedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -104,16 +191,44 @@ function payloadSummary(approval: PaperclipApproval): string {
   return '';
 }
 
+function requesterLabel(approval: PaperclipApproval): string {
+  if (approval.requestedByUser?.employee?.name) return approval.requestedByUser.employee.name;
+  if (approval.requestedByUser?.name) return approval.requestedByUser.name;
+  if (approval.requestedByUser?.email) return approval.requestedByUser.email;
+  if (approval.requestedByAgent?.user?.employee?.name) return approval.requestedByAgent.user.employee.name;
+  if (approval.requestedByAgent?.user?.name) return approval.requestedByAgent.user.name;
+  if (approval.requestedByAgent?.name) return approval.requestedByAgent.name;
+  if (approval.requestedByAgentId) return approval.requestedByAgentId;
+  if (approval.requestedByUserId) return approval.requestedByUserId;
+  return 'Onbekende actor';
+}
+
+function commentAuthorLabel(comment: PaperclipApprovalComment): string {
+  if (comment.authorUser?.employee?.name) return comment.authorUser.employee.name;
+  if (comment.authorUser?.name) return comment.authorUser.name;
+  if (comment.authorUser?.email) return comment.authorUser.email;
+  if (comment.authorAgent?.user?.employee?.name) return comment.authorAgent.user.employee.name;
+  if (comment.authorAgent?.user?.name) return comment.authorAgent.user.name;
+  if (comment.authorAgent?.name) return comment.authorAgent.name;
+  return 'Onbekende actor';
+}
+
 /* ---------- ApprovalCard ---------- */
 
 function ApprovalCard({
   approval,
   onApprove,
   onReject,
+  onRevision,
+  onDiscuss,
+  onResubmit,
 }: {
   approval: PaperclipApproval;
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
+  onRevision: (id: string) => void;
+  onDiscuss: (id: string) => void;
+  onResubmit: (id: string) => void;
 }) {
   const cfg = STATUS_CONFIG[approval.status];
   const isPending =
@@ -154,32 +269,72 @@ function ApprovalCard({
           </p>
         )}
 
+        <div className="text-[0.75rem] text-muted-foreground">
+          Aangevraagd door: {requesterLabel(approval)}
+          {approval.requestedByUser?.employee?.jobTitle
+            ? ` · ${approval.requestedByUser.employee.jobTitle}`
+            : approval.requestedByAgent?.user?.employee?.jobTitle
+              ? ` · ${approval.requestedByAgent.user.employee.jobTitle}`
+              : ''}
+        </div>
+
         {/* Meta + actions */}
         <div className="flex items-center justify-between">
           <span className="text-[0.75rem] text-muted-foreground">
             {timeAgo(approval.createdAt)}
           </span>
-          {canAct && (
-            <div className="flex gap-[0.5rem]">
+          <div className="flex flex-wrap justify-end gap-[0.5rem]">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-[1.75rem] text-[0.75rem]"
+              onClick={() => onDiscuss(approval.id)}
+            >
+              <MessageSquare className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+              Discussie
+            </Button>
+            {approval.status === 'revision_requested' && (
               <Button
                 size="sm"
-                className="h-[1.75rem] text-[0.75rem] bg-green-700 hover:bg-green-600 text-white"
-                onClick={() => onApprove(approval.id)}
-              >
-                <CheckCircle2 className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
-                Goedkeuren
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
+                variant="secondary"
                 className="h-[1.75rem] text-[0.75rem]"
-                onClick={() => onReject(approval.id)}
+                onClick={() => onResubmit(approval.id)}
               >
-                <XCircle className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
-                Afwijzen
+                <RefreshCcw className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+                Opnieuw indienen
               </Button>
-            </div>
-          )}
+            )}
+            {canAct && (
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-[1.75rem] text-[0.75rem]"
+                  onClick={() => onRevision(approval.id)}
+                >
+                  <RefreshCcw className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+                  Revisie
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-[1.75rem] text-[0.75rem] bg-green-700 hover:bg-green-600 text-white"
+                  onClick={() => onApprove(approval.id)}
+                >
+                  <CheckCircle2 className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+                  Goedkeuren
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="h-[1.75rem] text-[0.75rem]"
+                  onClick={() => onReject(approval.id)}
+                >
+                  <XCircle className="h-[0.75rem] w-[0.75rem] mr-[0.25rem]" />
+                  Afwijzen
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -190,11 +345,22 @@ function ApprovalCard({
 
 export default function ApprovalsPage() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<'pending' | 'all'>('pending');
+  const pathname = usePathname();
+  const pathSegment = pathname?.split('/').pop();
+  const [activeTab, setActiveTab] = useState<'pending' | 'all' | 'budget'>('pending');
+
+  useEffect(() => {
+    if (pathSegment === 'all') setActiveTab('all');
+    if (pathSegment === 'budget') setActiveTab('budget');
+    if (pathSegment === 'pending') setActiveTab('pending');
+  }, [pathSegment]);
   const [actionId, setActionId] = useState<string | null>(null);
-  const [actionType, setActionType] = useState<'approve' | 'reject' | null>(null);
+  const [actionType, setActionType] = useState<'approve' | 'reject' | 'revision' | null>(null);
   const [note, setNote] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [discussionId, setDiscussionId] = useState<string | null>(null);
+  const [commentBody, setCommentBody] = useState('');
+  const [commentError, setCommentError] = useState<string | null>(null);
 
   const { data, isLoading, error } = useQuery<PaperclipApproval[]>({
     queryKey: ['paperclip-approvals'],
@@ -241,6 +407,91 @@ export default function ApprovalsPage() {
     onError: (err: unknown) => setActionError(err instanceof Error ? err.message : 'Er ging iets mis'),
   });
 
+  const revisionMutation = useMutation({
+    mutationFn: async ({ id, decisionNote }: { id: string; decisionNote: string }) => {
+      const res = await fetch(`/api/paperclip/approvals/${id}/revision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decisionNote: decisionNote || undefined }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? 'Revisie aanvragen mislukt');
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['paperclip-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['paperclip-budget-incidents'] });
+      closeDialog();
+    },
+    onError: (err: unknown) => setActionError(err instanceof Error ? err.message : 'Er ging iets mis'),
+  });
+
+  const resubmitMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/paperclip/approvals/${id}/resubmit`, {
+        method: 'POST',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? 'Opnieuw indienen mislukt');
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['paperclip-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['paperclip-budget-incidents'] });
+    },
+  });
+
+  const { data: incidents = [], isLoading: incidentsLoading } = useQuery<BudgetIncident[]>({
+    queryKey: ['paperclip-budget-incidents'],
+    queryFn: async () => {
+      const res = await fetch('/api/paperclip/budget-incidents');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? 'Budget incidenten laden mislukt');
+      }
+      return res.json();
+    },
+    refetchInterval: 30_000,
+  });
+
+  const { data: comments = [], isLoading: commentsLoading } = useQuery<PaperclipApprovalComment[]>({
+    queryKey: ['paperclip-approval-comments', discussionId],
+    queryFn: async () => {
+      if (!discussionId) return [];
+      const res = await fetch(`/api/paperclip/approvals/${discussionId}/comments`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? 'Comments laden mislukt');
+      }
+      return res.json();
+    },
+    enabled: Boolean(discussionId),
+  });
+
+  const commentMutation = useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: string }) => {
+      const res = await fetch(`/api/paperclip/approvals/${id}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? 'Comment opslaan mislukt');
+      }
+    },
+    onSuccess: () => {
+      if (discussionId) {
+        queryClient.invalidateQueries({ queryKey: ['paperclip-approval-comments', discussionId] });
+      }
+      setCommentBody('');
+      setCommentError(null);
+    },
+    onError: (err: unknown) => setCommentError(err instanceof Error ? err.message : 'Er ging iets mis'),
+  });
+
   function openApprove(id: string) {
     setActionId(id);
     setActionType('approve');
@@ -255,6 +506,19 @@ export default function ApprovalsPage() {
     setActionError(null);
   }
 
+  function openRevision(id: string) {
+    setActionId(id);
+    setActionType('revision');
+    setNote('');
+    setActionError(null);
+  }
+
+  function openDiscussion(id: string) {
+    setDiscussionId(id);
+    setCommentBody('');
+    setCommentError(null);
+  }
+
   function closeDialog() {
     setActionId(null);
     setActionType(null);
@@ -266,9 +530,16 @@ export default function ApprovalsPage() {
     if (!actionId || !actionType) return;
     if (actionType === 'approve') {
       approveMutation.mutate({ id: actionId, decisionNote: note });
-    } else {
+    } else if (actionType === 'reject') {
       rejectMutation.mutate({ id: actionId, decisionNote: note });
+    } else {
+      revisionMutation.mutate({ id: actionId, decisionNote: note });
     }
+  }
+
+  function submitComment() {
+    if (!discussionId || !commentBody.trim()) return;
+    commentMutation.mutate({ id: discussionId, body: commentBody.trim() });
   }
 
   const allApprovals = data ?? [];
@@ -276,7 +547,9 @@ export default function ApprovalsPage() {
     (a) => a.status === 'pending' || a.status === 'revision_requested',
   );
   const displayed = activeTab === 'pending' ? pendingApprovals : allApprovals;
-  const isPending = approveMutation.isPending || rejectMutation.isPending;
+  const openIncidents = incidents.filter((incident) => incident.status === 'open');
+  const selectedApproval = allApprovals.find((approval) => approval.id === discussionId) ?? null;
+  const isPending = approveMutation.isPending || rejectMutation.isPending || revisionMutation.isPending;
 
   return (
     <div className="flex flex-col h-full">
@@ -291,16 +564,23 @@ export default function ApprovalsPage() {
             Beheer AI-agent verzoeken die jouw goedkeuring vereisen
           </p>
         </div>
-        {pendingApprovals.length > 0 && (
-          <Badge variant="destructive" className="text-[0.875rem] px-[0.75rem] py-[0.25rem]">
-            {pendingApprovals.length} wacht op jou
-          </Badge>
-        )}
+        <div className="flex items-center gap-[0.5rem]">
+          {openIncidents.length > 0 && (
+            <Badge variant="secondary" className="text-[0.875rem] px-[0.75rem] py-[0.25rem]">
+              {openIncidents.length} budget incidenten
+            </Badge>
+          )}
+          {pendingApprovals.length > 0 && (
+            <Badge variant="destructive" className="text-[0.875rem] px-[0.75rem] py-[0.25rem]">
+              {pendingApprovals.length} wacht op jou
+            </Badge>
+          )}
+        </div>
       </div>
 
       {/* Content */}
       <div className="flex-1 overflow-auto p-[1rem]">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'pending' | 'all')}>
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'pending' | 'all' | 'budget')}>
           <TabsList className="mb-[1rem]">
             <TabsTrigger value="pending">
               In afwachting
@@ -311,6 +591,14 @@ export default function ApprovalsPage() {
               )}
             </TabsTrigger>
             <TabsTrigger value="all">Alle</TabsTrigger>
+            <TabsTrigger value="budget">
+              Budget
+              {openIncidents.length > 0 && (
+                <span className="ml-[0.5rem] bg-secondary text-secondary-foreground text-[0.6875rem] rounded-full px-[0.375rem] py-[0.0625rem] font-bold">
+                  {openIncidents.length}
+                </span>
+              )}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="pending" className="space-y-[0.75rem]">
@@ -339,6 +627,9 @@ export default function ApprovalsPage() {
                 approval={a}
                 onApprove={openApprove}
                 onReject={openReject}
+                onRevision={openRevision}
+                onDiscuss={openDiscussion}
+                onResubmit={(id) => resubmitMutation.mutate(id)}
               />
             ))}
           </TabsContent>
@@ -369,7 +660,68 @@ export default function ApprovalsPage() {
                 approval={a}
                 onApprove={openApprove}
                 onReject={openReject}
+                onRevision={openRevision}
+                onDiscuss={openDiscussion}
+                onResubmit={(id) => resubmitMutation.mutate(id)}
               />
+            ))}
+          </TabsContent>
+
+          <TabsContent value="budget" className="space-y-[0.75rem]">
+            {incidentsLoading && (
+              <div className="flex items-center justify-center py-[4rem]">
+                <Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" />
+              </div>
+            )}
+            {!incidentsLoading && incidents.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-[6rem] text-muted-foreground gap-[1rem]">
+                <Wallet className="h-[3rem] w-[3rem] opacity-30" />
+                <p className="text-[0.875rem]">Nog geen budget incidenten geregistreerd.</p>
+              </div>
+            )}
+            {incidents.map((incident) => (
+              <Card key={incident.id} className="transition-shadow hover:shadow-sm">
+                <CardContent className="p-[1rem] space-y-[0.75rem]">
+                  <div className="flex items-start justify-between gap-[0.75rem]">
+                    <div className="min-w-0">
+                      <p className="text-[0.875rem] font-medium truncate">{incident.scopeName}</p>
+                      <p className="text-[0.75rem] text-muted-foreground truncate">
+                        {incident.thresholdType === 'hard' ? 'Hard stop' : 'Waarschuwing'} · {incident.metric}
+                      </p>
+                    </div>
+                    <Badge variant={incident.status === 'open' ? 'destructive' : 'outline'}>
+                      {incident.status === 'open' ? 'Open' : 'Resolved'}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-[0.75rem] text-[0.75rem]">
+                    <div className="rounded-[var(--radius)] border p-[0.75rem]">
+                      <p className="text-muted-foreground">Limiet</p>
+                      <p className="font-medium">€{(incident.amountLimit / 100).toFixed(2)}</p>
+                    </div>
+                    <div className="rounded-[var(--radius)] border p-[0.75rem]">
+                      <p className="text-muted-foreground">Verbruik</p>
+                      <p className="font-medium">€{(incident.amountObserved / 100).toFixed(2)}</p>
+                    </div>
+                    <div className="rounded-[var(--radius)] border p-[0.75rem]">
+                      <p className="text-muted-foreground">Approval</p>
+                      <p className="font-medium">{incident.approvalStatus ?? 'geen'}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[0.75rem] text-muted-foreground">
+                    <span>{timeAgo(incident.createdAt)}</span>
+                    {incident.approvalId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-[1.75rem] text-[0.75rem]"
+                        onClick={() => openDiscussion(incident.approvalId!)}
+                      >
+                        Open approval
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             ))}
           </TabsContent>
         </Tabs>
@@ -380,12 +732,18 @@ export default function ApprovalsPage() {
         <DialogContent className="max-w-[28rem]">
           <DialogHeader>
             <DialogTitle>
-              {actionType === 'approve' ? 'Verzoek goedkeuren' : 'Verzoek afwijzen'}
+              {actionType === 'approve'
+                ? 'Verzoek goedkeuren'
+                : actionType === 'reject'
+                  ? 'Verzoek afwijzen'
+                  : 'Revisie aanvragen'}
             </DialogTitle>
             <DialogDescription>
               {actionType === 'approve'
                 ? 'Je staat op het punt dit verzoek goed te keuren. Voeg optioneel een opmerking toe.'
-                : 'Je staat op het punt dit verzoek af te wijzen. Leg uit waarom zodat de agent het begrijpt.'}
+                : actionType === 'reject'
+                  ? 'Je staat op het punt dit verzoek af te wijzen. Leg uit waarom zodat de agent het begrijpt.'
+                  : 'Vraag revisie aan en geef precies aan wat er aangepast moet worden.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -394,7 +752,9 @@ export default function ApprovalsPage() {
               placeholder={
                 actionType === 'approve'
                   ? 'Optionele opmerking...'
-                  : 'Reden voor afwijzing (aanbevolen)...'
+                  : actionType === 'reject'
+                    ? 'Reden voor afwijzing (aanbevolen)...'
+                    : 'Welke aanpassing verwacht je?'
               }
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -413,13 +773,75 @@ export default function ApprovalsPage() {
               Annuleren
             </Button>
             <Button
-              variant={actionType === 'approve' ? 'default' : 'destructive'}
+              variant={actionType === 'approve' ? 'default' : actionType === 'reject' ? 'destructive' : 'secondary'}
               onClick={submitAction}
               disabled={isPending}
               className={actionType === 'approve' ? 'bg-green-700 hover:bg-green-600' : ''}
             >
               {isPending && <Loader2 className="h-[1rem] w-[1rem] mr-[0.375rem] animate-spin" />}
-              {actionType === 'approve' ? 'Goedkeuren' : 'Afwijzen'}
+              {actionType === 'approve'
+                ? 'Goedkeuren'
+                : actionType === 'reject'
+                  ? 'Afwijzen'
+                  : 'Revisie vragen'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!discussionId} onOpenChange={(open) => !open && setDiscussionId(null)}>
+        <DialogContent className="max-w-[36rem]">
+          <DialogHeader>
+            <DialogTitle>Approval discussie</DialogTitle>
+            <DialogDescription>
+              {selectedApproval ? `${TYPE_LABELS[selectedApproval.type]} · ${requesterLabel(selectedApproval)}` : 'Interne comment thread'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-[0.75rem] max-h-[28rem] overflow-auto pr-[0.25rem]">
+            {commentsLoading && (
+              <div className="flex items-center justify-center py-[2rem]">
+                <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />
+              </div>
+            )}
+            {!commentsLoading && comments.length === 0 && (
+              <div className="rounded-[var(--radius)] border border-dashed p-[1rem] text-[0.875rem] text-muted-foreground">
+                Nog geen comments op deze approval.
+              </div>
+            )}
+            {comments.map((comment) => (
+              <div key={comment.id} className="rounded-[var(--radius)] border p-[0.75rem] space-y-[0.375rem]">
+                <div className="flex items-center justify-between gap-[0.75rem] text-[0.75rem] text-muted-foreground">
+                  <span>{commentAuthorLabel(comment)}</span>
+                  <span>{timeAgo(comment.createdAt)}</span>
+                </div>
+                <p className="text-[0.875rem] whitespace-pre-wrap">{comment.body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-[0.75rem]">
+            <Textarea
+              placeholder="Voeg context of besluitvorming toe..."
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+              className="min-h-[5rem]"
+            />
+            {commentError && (
+              <p className="text-[0.875rem] text-destructive flex items-center gap-[0.375rem]">
+                <AlertCircle className="h-[0.875rem] w-[0.875rem]" />
+                {commentError}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDiscussionId(null)}>
+              Sluiten
+            </Button>
+            <Button onClick={submitComment} disabled={commentMutation.isPending || !commentBody.trim()}>
+              {commentMutation.isPending && <Loader2 className="h-[1rem] w-[1rem] mr-[0.375rem] animate-spin" />}
+              Comment plaatsen
             </Button>
           </DialogFooter>
         </DialogContent>

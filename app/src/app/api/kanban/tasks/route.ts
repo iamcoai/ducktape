@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, KanbanTaskCreateSchema } from '@/lib/validate';
+import { workspaceUserSelect } from '@/lib/workspace-actor';
 
 /* ------------------------------------------------------------------ */
 /*  GET  /api/kanban/tasks                                             */
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
           orderBy: { order: 'asc' },
           include: {
             assignee: {
-              select: { id: true, name: true, avatar: true },
+              select: workspaceUserSelect,
             },
           },
         },
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
 
     const parsed = parseBody(KanbanTaskCreateSchema, await req.json());
     if (!parsed.success) return parsed.response;
-    const { title, description, priority, labels, columnId, assigneeId, agentId, dueDate, startDate, estimatedHours } = parsed.data;
+    const { title, description, priority, labels, columnId, assigneeId, agentId, milestoneId, dependencies, dueDate, startDate, estimatedHours } = parsed.data;
     const parentTaskId: string | null = null;
 
     const maxOrder = await prisma.kanbanTask.aggregate({
@@ -156,8 +157,12 @@ export async function POST(req: NextRequest) {
         columnId,
         assigneeId: assigneeId ?? null,
         agentId: agentId ?? null,
+        milestoneId: milestoneId ?? null,
+        dependencies: dependencies ?? '',
         order: nextOrder,
         taskNumber: finalTaskNumber,
+        dateAssign: assigneeId ? new Date() : null,
+        dateLastStageUpdate: new Date(),
         startDate: startDate ? new Date(startDate) : null,
         estimatedHours: estimatedHours ?? null,
         parentTaskId: parentTaskId ?? null,
@@ -165,7 +170,7 @@ export async function POST(req: NextRequest) {
       },
       include: {
         assignee: {
-          select: { id: true, name: true, avatar: true },
+          select: workspaceUserSelect,
         },
       },
     });
@@ -193,7 +198,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { id, columnId, order, title, description, priority, labels, assigneeId, agentId, dueDate, startDate, estimatedHours } = body;
+    const { id, columnId, order, title, description, priority, labels, assigneeId, agentId, milestoneId, dependencies, dueDate, startDate, estimatedHours } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -266,13 +271,17 @@ export async function PATCH(req: NextRequest) {
         ...(labels !== undefined && { labels }),
         ...(assigneeId !== undefined && { assigneeId }),
         ...(agentId !== undefined && { agentId }),
+        ...(milestoneId !== undefined && { milestoneId: milestoneId || null }),
+        ...(dependencies !== undefined && { dependencies: dependencies || '' }),
         ...(dueDate !== undefined && { dueDate: dueDate ? new Date(dueDate) : null }),
         ...(startDate !== undefined && { startDate: startDate ? new Date(startDate) : null }),
         ...(estimatedHours !== undefined && { estimatedHours }),
+        ...((assigneeId !== undefined && assigneeId !== existing.assigneeId) && { dateAssign: assigneeId ? new Date() : null }),
+        ...((columnId !== undefined && columnId !== existing.columnId) && { dateLastStageUpdate: new Date() }),
       },
       include: {
         assignee: {
-          select: { id: true, name: true, avatar: true },
+          select: workspaceUserSelect,
         },
       },
     });
@@ -287,6 +296,10 @@ export async function PATCH(req: NextRequest) {
         changes.push({ action: 'MOVED', field: 'columnId', oldValue: existing.columnId, newValue: columnId });
       if (assigneeId !== undefined && assigneeId !== existing.assigneeId)
         changes.push({ action: 'ASSIGNED', field: 'assigneeId', oldValue: existing.assigneeId || '', newValue: assigneeId || '' });
+      if (milestoneId !== undefined && milestoneId !== existing.milestoneId)
+        changes.push({ action: 'MILESTONE_CHANGED', field: 'milestoneId', oldValue: existing.milestoneId || '', newValue: milestoneId || '' });
+      if (dependencies !== undefined && dependencies !== existing.dependencies)
+        changes.push({ action: 'DEPENDENCIES_CHANGED', field: 'dependencies', oldValue: existing.dependencies || '', newValue: dependencies || '' });
 
       for (const change of changes) {
         await prisma.taskActivity.create({

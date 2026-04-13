@@ -5,7 +5,7 @@ import { parseBody, SaleOrderUpdateSchema } from '@/lib/validate';
 
 /* ------------------------------------------------------------------ */
 /*  GET  /api/sales/[id] — get single sale order with lines           */
-/*  Mirrors Odoo sale.order form view                                 */
+/*  Sale order detail endpoint                                        */
 /* ------------------------------------------------------------------ */
 export async function GET(
   _req: NextRequest,
@@ -44,7 +44,7 @@ export async function GET(
 
 /* ------------------------------------------------------------------ */
 /*  PATCH  /api/sales/[id] — update sale order                       */
-/*  Mirrors Odoo sale.order.write() with state machine                */
+/*  Sale order update endpoint with state machine                     */
 /* ------------------------------------------------------------------ */
 export async function PATCH(
   req: NextRequest,
@@ -71,7 +71,7 @@ export async function PATCH(
 
     const { lines, validityDate, status: newStatus, ...rest } = parsed.data;
 
-    // Lines can only be edited in draft/sent status (Odoo: readonly when sale/cancel)
+    // Lines can only be edited in draft/sent status.
     if (lines && !['draft', 'sent'].includes(existing.status)) {
       return NextResponse.json(
         { error: 'Orderregels kunnen alleen in concept of verstuurd status worden gewijzigd' },
@@ -79,7 +79,7 @@ export async function PATCH(
       );
     }
 
-    // Odoo state machine: draft->sent, draft->cancelled, sent->confirmed, sent->cancelled,
+    // Allowed state machine transitions:
     //                      confirmed->done, confirmed->cancelled, cancelled->draft
     if (newStatus && newStatus !== existing.status) {
       const allowed: Record<string, string[]> = {
@@ -163,7 +163,7 @@ export async function PATCH(
 
 /* ------------------------------------------------------------------ */
 /*  DELETE  /api/sales/[id] — delete sale order (only draft/cancelled)*/
-/*  Mirrors Odoo sale.order.unlink()                                  */
+/*  Sale order archive endpoint                                       */
 /* ------------------------------------------------------------------ */
 export async function DELETE(
   _req: NextRequest,

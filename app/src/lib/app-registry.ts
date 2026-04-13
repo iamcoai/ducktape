@@ -18,8 +18,9 @@ const APP_DEFINITIONS: AppDefinition[] = [
   // Core (always visible, not toggleable)
   { appId: 'dashboard', name: 'Overzicht', icon: 'LayoutDashboard', href: '/', category: 'core', enabled: true, sortOrder: 0 },
   { appId: 'chat', name: 'AI Chat', icon: 'MessageSquare', href: '/chat', category: 'core', enabled: true, sortOrder: 1 },
-  { appId: 'admin', name: 'Beheer', icon: 'Shield', href: '/admin', category: 'core', enabled: true, sortOrder: 2 },
-  { appId: 'settings', name: 'Instellingen', icon: 'Settings', href: '/settings', category: 'core', enabled: true, sortOrder: 3 },
+  { appId: 'inbox', name: 'Inbox', icon: 'Inbox', href: '/inbox', category: 'core', enabled: true, sortOrder: 2 },
+  { appId: 'admin', name: 'Beheer', icon: 'Shield', href: '/admin', category: 'core', enabled: true, sortOrder: 3 },
+  { appId: 'settings', name: 'Instellingen', icon: 'Settings', href: '/settings', category: 'core', enabled: true, sortOrder: 4 },
 
   // Toggleable apps (disabled by default)
   { appId: 'agents', name: 'AI Assistenten', icon: 'Bot', href: '/agents', category: 'apps', enabled: false, sortOrder: 10 },
@@ -40,6 +41,13 @@ const APP_DEFINITIONS: AppDefinition[] = [
   { appId: 'fleet', name: 'Wagenpark', icon: 'Car', href: '/fleet', category: 'apps', enabled: false, sortOrder: 25 },
   { appId: 'modules', name: 'Modules', icon: 'Blocks', href: '/modules', category: 'apps', enabled: false, sortOrder: 26 },
   { appId: 'analytics', name: 'Analytics', icon: 'BarChart3', href: '/analytics', category: 'apps', enabled: false, sortOrder: 27 },
+  { appId: 'issues', name: 'Issues', icon: 'List', href: '/issues', category: 'apps', enabled: false, sortOrder: 28 },
+  { appId: 'activity', name: 'Activity', icon: 'Activity', href: '/activity', category: 'apps', enabled: false, sortOrder: 29 },
+  { appId: 'costs', name: 'Costs', icon: 'Coins', href: '/costs', category: 'apps', enabled: false, sortOrder: 30 },
+  { appId: 'org', name: 'Org Chart', icon: 'GitBranch', href: '/org', category: 'apps', enabled: false, sortOrder: 31 },
+  { appId: 'skills', name: 'Skills', icon: 'BookOpen', href: '/skills', category: 'apps', enabled: false, sortOrder: 32 },
+  { appId: 'execution-workspaces', name: 'Workspaces', icon: 'Terminal', href: '/execution-workspaces', category: 'apps', enabled: false, sortOrder: 33 },
+  { appId: 'torus', name: 'Torus', icon: 'Sparkles', href: '/torus', category: 'apps', enabled: false, sortOrder: 34 },
 ];
 
 /**

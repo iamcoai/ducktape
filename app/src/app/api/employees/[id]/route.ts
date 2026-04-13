@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, EmployeeUpdateSchema } from '@/lib/validate';
+import { syncUserForEmployee } from '@/lib/actor-sync';
 
 export async function GET(
   _req: NextRequest,
@@ -18,6 +19,7 @@ export async function GET(
     const employee = await prisma.employee.findUnique({
       where: { id },
       include: {
+        user: { select: { id: true, name: true, email: true, role: true, aiEnabled: true } },
         department: true,
         manager: { select: { id: true, name: true, avatar: true } },
         directReports: { select: { id: true, name: true, jobTitle: true, avatar: true } },
@@ -82,11 +84,21 @@ export async function PATCH(
       where: { id },
       data: updateData,
       include: {
+        user: { select: { id: true, name: true, email: true, role: true, aiEnabled: true } },
         department: true,
         manager: { select: { id: true, name: true } },
         jobPosition: { select: { id: true, title: true } },
         skills: true,
       },
+    });
+
+    await syncUserForEmployee(prisma, {
+      employeeId: employee.id,
+      userId: employee.userId,
+      name: employee.name,
+      email: employee.email,
+      avatar: employee.avatar,
+      status: employee.status as 'active' | 'archived',
     });
 
     // Handle skills update if provided (replace all)
@@ -121,6 +133,7 @@ export async function PATCH(
     const updated = await prisma.employee.findUnique({
       where: { id },
       include: {
+        user: { select: { id: true, name: true, email: true, role: true, aiEnabled: true } },
         department: true,
         manager: { select: { id: true, name: true } },
         jobPosition: { select: { id: true, title: true } },

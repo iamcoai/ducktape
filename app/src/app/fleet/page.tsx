@@ -281,7 +281,7 @@ export default function FleetPage() {
           </div>
         </div>
 
-        {/* Stat cards (Odoo button_box pattern) */}
+        {/* Stat cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-[0.75rem]">
           <Card>
             <CardContent className="p-[0.75rem] text-center">
@@ -337,7 +337,7 @@ export default function FleetPage() {
             )}
           </div>
 
-          {/* Info tab (Odoo fleet form: Driver group + Vehicle group) */}
+          {/* Info tab */}
           <TabsContent value="info" className="mt-[1rem]">
             <Card>
               <CardContent className="p-[1rem]">
@@ -585,7 +585,7 @@ export default function FleetPage() {
         </Button>
       </div>
 
-      {/* Stats (Odoo fleet dashboard cards) */}
+      {/* Stats */}
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-[0.75rem]">
           <Card>
@@ -616,7 +616,7 @@ export default function FleetPage() {
         </div>
       )}
 
-      {/* Vehicle cards (Odoo fleet kanban) */}
+      {/* Vehicle cards */}
       {vehiclesLoading ? (
         <div className="flex items-center justify-center py-[4rem]">
           <Loader2 className="h-[1.5rem] w-[1.5rem] animate-spin text-muted-foreground" />

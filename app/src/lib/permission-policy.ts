@@ -219,7 +219,12 @@ export function policyForAgent(allowedToolsJson: string | null | undefined): Per
   let allowedTools: string[] = [];
   if (allowedToolsJson) {
     try {
-      allowedTools = JSON.parse(allowedToolsJson);
+      const parsed = JSON.parse(allowedToolsJson);
+      if (Array.isArray(parsed)) {
+        allowedTools = parsed;
+      } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.allowedTools)) {
+        allowedTools = parsed.allowedTools;
+      }
     } catch {
       // ongeldig JSON → geen extra rechten
     }

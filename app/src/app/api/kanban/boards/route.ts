@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { workspaceUserSelect } from '@/lib/workspace-actor';
 
 export async function GET() {
   try {
@@ -12,7 +13,7 @@ export async function GET() {
               orderBy: { order: 'asc' },
               include: {
                 assignee: {
-                  select: { id: true, name: true, email: true, avatar: true },
+                  select: workspaceUserSelect,
                 },
               },
             },

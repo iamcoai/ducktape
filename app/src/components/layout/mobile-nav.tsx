@@ -12,11 +12,11 @@ import {
 import { cn } from '@/lib/utils';
 
 const mobileNavItems = [
-  { label: 'Home', href: '/', icon: LayoutDashboard },
-  { label: 'Chat', href: '/chat', icon: MessageSquare },
+  { label: 'Overzicht', href: '/', icon: LayoutDashboard },
+  { label: 'AI Chat', href: '/chat', icon: MessageSquare },
   { label: 'Projecten', href: '/projects', icon: Kanban },
   { label: 'Documenten', href: '/knowledge', icon: BookOpen },
-  { label: 'Agents', href: '/agents', icon: Bot },
+  { label: 'Assistenten', href: '/agents', icon: Bot },
 ];
 
 export function MobileNav() {
@@ -24,7 +24,7 @@ export function MobileNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#E5E7EB] bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 md:hidden pb-[env(safe-area-inset-bottom)]"
       aria-label="Mobiele navigatie"
     >
       <div className="grid h-[4rem] grid-cols-5 px-[0.25rem]">
@@ -39,11 +39,11 @@ export function MobileNav() {
               className={cn(
                 'relative flex min-w-0 flex-col items-center justify-center gap-[0.25rem] rounded-[var(--radius)] text-[0.625rem] font-medium transition-colors',
                 isActive
-                  ? 'text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
+                  ? 'text-[#3BA7E0]'
+                  : 'text-[#94A3B8] hover:text-[#334155]'
               )}
             >
-              <item.icon className={cn('h-[1.25rem] w-[1.25rem]', isActive && 'stroke-[2.3]')} />
+              <item.icon className={cn('h-[1.25rem] w-[1.25rem]', isActive && 'stroke-[2.3] text-[#3BA7E0]')} />
               <span className="truncate">{item.label}</span>
             </Link>
           );

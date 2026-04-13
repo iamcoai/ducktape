@@ -6,14 +6,20 @@ import { cn } from '@/lib/utils';
 
 const Tabs = TabsPrimitive.Root;
 
+type TabsListProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> & {
+  variant?: 'default' | 'line';
+};
+
 const TabsList = React.forwardRef<
   React.ComponentRef<typeof TabsPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
+  TabsListProps
+>(({ className, variant = 'default', ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-[2.25rem] items-center justify-center rounded-[var(--radius)] bg-muted p-[0.25rem] text-muted-foreground',
+      variant === 'line'
+        ? 'inline-flex items-center justify-center gap-1 border-b border-border bg-transparent p-0 text-muted-foreground'
+        : 'inline-flex h-[2.25rem] items-center justify-center rounded-[var(--radius)] bg-muted p-[0.25rem] text-muted-foreground',
       className
     )}
     {...props}

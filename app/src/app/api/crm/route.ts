@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, CrmLeadCreateSchema } from '@/lib/validate';
-import { resolveContact } from '@/lib/contact-sync';
+import {
+  deriveCrmWonStatus,
+  maybeResolveCrmContact,
+  normalizeCrmEmail,
+} from '@/lib/crm';
 
 /**
  * GET /api/crm — List CRM leads with filters
@@ -40,18 +44,33 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [leads, total] = await Promise.all([
+    const [leads, total, users] = await Promise.all([
       prisma.crmLead.findMany({
         where,
-        include: { stage: true, lostReason: true, _count: { select: { activities: true } } },
+        include: {
+          stage: true,
+          lostReason: true,
+          _count: { select: { activities: true } },
+        },
         orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
         take: limit,
         skip: offset,
       }),
       prisma.crmLead.count({ where }),
+      prisma.user.findMany({
+        select: { id: true, name: true, email: true, role: true },
+      }),
     ]);
 
-    return NextResponse.json({ leads, total });
+    const userMap = new Map(users.map((user) => [user.id, user]));
+
+    return NextResponse.json({
+      leads: leads.map((lead) => ({
+        ...lead,
+        owner: userMap.get(lead.userId) ?? null,
+      })),
+      total,
+    });
   } catch (error) {
     console.error('[CRM_GET]', error);
     return NextResponse.json({ error: 'Fout bij ophalen leads' }, { status: 500 });
@@ -79,24 +98,42 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Fase niet gevonden' }, { status: 404 });
     }
 
-    // Auto-set probability to 100 if stage is won
     const probability = stage.isWon ? 100 : (data.probability ?? 10);
+    const automatedProbability = probability;
+    const active = true;
+    const wonStatus = deriveCrmWonStatus({
+      active,
+      probability,
+      isWonStage: stage.isWon,
+    });
+    const now = new Date();
 
-    // Auto-resolve contact (Odoo res.partner pattern)
-    let contactId: string | undefined;
-    const contactName = data.contactName ?? data.partnerName;
-    if (contactName) {
-      try {
-        contactId = await resolveContact({
-          name: contactName,
-          email: data.email,
-          phone: data.phone,
-          userId: session.user.id,
-          isCustomer: true,
-        });
-      } catch (e) {
-        console.warn('[CRM_POST] resolveContact failed, continuing without link:', e);
+    // Many2one takes precedence: if the user explicitly picked a partner via
+    // the selector, use that. Otherwise auto-resolve from the text fields.
+    let contactId: string | null = data.contactId ?? null;
+    if (contactId) {
+      const partner = await prisma.contact.findUnique({ where: { id: contactId } });
+      if (!partner) {
+        return NextResponse.json({ error: 'Contact niet gevonden' }, { status: 404 });
       }
+      // Backfill denormalized names from the picked contact where the caller
+      // didn't specify them
+      if (!data.contactName && !partner.isCompany) {
+        data.contactName = partner.name;
+      }
+      if (!data.partnerName && partner.isCompany) {
+        data.partnerName = partner.name;
+      }
+      if (!data.email && partner.email) data.email = partner.email;
+      if (!data.phone && partner.phone) data.phone = partner.phone;
+    } else {
+      contactId = await maybeResolveCrmContact({
+        userId: session.user.id,
+        contactName: data.contactName,
+        partnerName: data.partnerName,
+        email: data.email,
+        phone: data.phone,
+      });
     }
 
     const lead = await prisma.crmLead.create({
@@ -108,12 +145,14 @@ export async function POST(req: NextRequest) {
         tags: data.tags ?? '',
         expectedRevenue: data.expectedRevenue ?? 0,
         probability,
+        automatedProbability,
         recurringRevenue: data.recurringRevenue ?? 0,
         recurringPlanMonths: data.recurringPlanMonths ?? 0,
         contactId: contactId ?? null,
         contactName: data.contactName ?? null,
         partnerName: data.partnerName ?? null,
         email: data.email ?? null,
+        emailNormalized: normalizeCrmEmail(data.email),
         phone: data.phone ?? null,
         mobile: data.mobile ?? null,
         website: data.website ?? null,
@@ -130,8 +169,12 @@ export async function POST(req: NextRequest) {
         dateDeadline: data.dateDeadline ? new Date(data.dateDeadline) : null,
         description: data.description ?? null,
         referred: data.referred ?? null,
+        active,
+        wonStatus,
         userId: session.user.id,
-        dateOpen: new Date(),
+        dateOpen: now,
+        dateLastActivity: now,
+        dateLastStageUpdate: now,
       },
       include: { stage: true },
     });

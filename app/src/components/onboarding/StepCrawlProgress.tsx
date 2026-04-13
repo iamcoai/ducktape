@@ -85,6 +85,10 @@ export function StepCrawlProgress() {
         setStatusText(`Voltooid: ${event.pages.length} pagina's gevonden`);
         setCrawlComplete(event.pages, event.branding);
         break;
+      case 'error':
+        setStatusText(`Fout: ${event.message}`);
+        setCrawlError();
+        break;
     }
   }, [setDiscoveryProgress, addPageStart, addPageDone, addPageError, setAnalysisProgress, setStructuringProgress, setCrawlComplete]);
 
@@ -95,59 +99,65 @@ export function StepCrawlProgress() {
     startCrawl();
     setStatusText(`Crawling ${url}...`);
 
-    // Use XMLHttpRequest instead of fetch — XHR streams properly in Next.js dev mode
-    // fetch() + ReadableStream gets buffered by the Next.js dev proxy
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/admin/crawl', true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
+    const abortController = new AbortController();
+    abortRef.current = abortController;
 
-    let lastIndex = 0;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let cursor = 0;
 
-    xhr.onprogress = () => {
-      const text = xhr.responseText.substring(lastIndex);
-      lastIndex = xhr.responseText.length;
+    // Start crawl via POST, then poll for events via GET
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/crawl', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+          signal: abortController.signal,
+        });
 
-      const lines = text.split('\n');
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          try {
-            const event = JSON.parse(line.slice(6)) as CrawlEvent;
-            handleEvent(event);
-          } catch {
-            // Skip malformed lines
-          }
+        if (!res.ok) {
+          console.error('[crawl] POST failed:', res.status);
+          setCrawlError();
+          return;
         }
-      }
-    };
 
-    xhr.onload = () => {
-      // Process any remaining data
-      const text = xhr.responseText.substring(lastIndex);
-      const lines = text.split('\n');
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
+        const { crawlId } = await res.json();
+        setStatusText(`Crawl gestart, events ophalen...`);
+
+        // Poll every 1s for new events
+        pollTimer = setInterval(async () => {
           try {
-            const event = JSON.parse(line.slice(6)) as CrawlEvent;
-            handleEvent(event);
-          } catch {
-            // Skip
+            const pollRes = await fetch(`/api/admin/crawl?id=${crawlId}&after=${cursor}`, {
+              signal: abortController.signal,
+            });
+            if (!pollRes.ok) return;
+
+            const { events, done, total } = await pollRes.json();
+
+            for (const event of events as CrawlEvent[]) {
+              handleEvent(event);
+            }
+            cursor = total;
+
+            if (done && pollTimer) {
+              clearInterval(pollTimer);
+              pollTimer = null;
+            }
+          } catch (err) {
+            if ((err as Error).name === 'AbortError') return;
+            // Network glitch — keep polling, don't crash
           }
-        }
+        }, 1000);
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') return;
+        console.error('[crawl] Start failed:', err);
+        setCrawlError();
       }
-    };
-
-    xhr.onerror = () => {
-      console.error('[crawl] XHR error');
-      setCrawlError();
-    };
-
-    xhr.send(JSON.stringify({ url }));
-
-    // Store abort ref
-    abortRef.current = { abort: () => xhr.abort() } as AbortController;
+    })();
 
     return () => {
-      xhr.abort();
+      abortController.abort();
+      if (pollTimer) clearInterval(pollTimer);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

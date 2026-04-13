@@ -51,7 +51,26 @@ interface TaskDetail {
   dueDate: string | null;
   startDate: string | null;
   estimatedHours: number | null;
-  assignee: { id: string; name: string | null } | null;
+  dependencies: string;
+  dateAssign: string | null;
+  dateLastStageUpdate: string | null;
+  assignee: {
+    id: string;
+    name: string | null;
+    email: string;
+    employee?: {
+      id: string;
+      name: string;
+      jobTitle: string | null;
+      status: string;
+    } | null;
+  } | null;
+  milestone: {
+    id: string;
+    name: string;
+    deadline: string | null;
+    isReached: boolean;
+  } | null;
   subtasks: Array<{ id: string; title: string; order: number }>;
   checklist: Array<{
     id: string;
@@ -62,7 +81,17 @@ interface TaskDetail {
   comments: Array<{
     id: string;
     content: string;
-    author: { id: string; name: string | null };
+    author: {
+      id: string;
+      name: string | null;
+      email: string;
+      employee?: {
+        id: string;
+        name: string;
+        jobTitle: string | null;
+        status: string;
+      } | null;
+    };
     createdAt: string;
   }>;
   activities: Array<{
@@ -71,13 +100,43 @@ interface TaskDetail {
     field: string | null;
     oldValue: string | null;
     newValue: string | null;
-    user: { id: string; name: string | null } | null;
+    user: {
+      id: string;
+      name: string | null;
+      email: string;
+      employee?: {
+        id: string;
+        name: string;
+        jobTitle: string | null;
+        status: string;
+      } | null;
+    } | null;
     createdAt: string;
   }>;
   column: {
     name: string;
     board: {
-      project: { id: string; name: string; prefix: string } | null;
+      project: {
+        id: string;
+        name: string;
+        prefix: string;
+        milestones: Array<{ id: string; name: string; deadline: string | null; isReached: boolean }>;
+        members: Array<{
+          id: string;
+          role: string;
+          user: {
+            id: string;
+            name: string | null;
+            email: string;
+            employee?: {
+              id: string;
+              name: string;
+              jobTitle: string | null;
+              status: string;
+            } | null;
+          };
+        }>;
+      } | null;
     } | null;
   };
   agentTask: {
@@ -103,6 +162,15 @@ const PRIORITY_COLORS: Record<string, string> = {
   MEDIUM: 'text-yellow-500',
   LOW: 'text-blue-500',
 };
+
+function actorLabel(actor?: {
+  name: string | null;
+  email: string;
+  employee?: { name: string; jobTitle: string | null } | null;
+} | null) {
+  if (!actor) return 'Onbekend';
+  return actor.employee?.name || actor.name || actor.email;
+}
 
 export function TaskDetailPanel({
   taskId,
@@ -473,11 +541,75 @@ export function TaskDetailPanel({
 
                     {/* Meta fields */}
                     <div className="flex flex-col gap-[0.5rem]">
+                      {(task.column.board?.project?.members?.length ?? 0) > 0 && (
+                        <div>
+                          <p className="text-[0.6875rem] font-medium text-muted-foreground mb-[0.25rem] uppercase tracking-wide">
+                            Toegewezen aan
+                          </p>
+                          <Select
+                            value={task.assignee?.id || '__none__'}
+                            onValueChange={(value) => handleUpdateField({ assigneeId: value === '__none__' ? null : value })}
+                          >
+                            <SelectTrigger className="h-[2rem] text-[0.8125rem]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__">Niet toegewezen</SelectItem>
+                              {(task.column.board?.project?.members ?? []).map((member) => (
+                                <SelectItem key={member.user.id} value={member.user.id}>
+                                  {actorLabel(member.user)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+
+                      {(task.column.board?.project?.milestones?.length ?? 0) > 0 && (
+                        <div>
+                          <p className="text-[0.6875rem] font-medium text-muted-foreground mb-[0.25rem] uppercase tracking-wide">
+                            Milestone
+                          </p>
+                          <Select
+                            value={task.milestone?.id || '__none__'}
+                            onValueChange={(value) => handleUpdateField({ milestoneId: value === '__none__' ? null : value })}
+                          >
+                            <SelectTrigger className="h-[2rem] text-[0.8125rem]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__">Geen milestone</SelectItem>
+                              {(task.column.board?.project?.milestones ?? []).map((milestone) => (
+                                <SelectItem key={milestone.id} value={milestone.id}>
+                                  {milestone.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+
+                      <div>
+                        <p className="text-[0.6875rem] font-medium text-muted-foreground mb-[0.25rem] uppercase tracking-wide">
+                          Afhankelijkheden
+                        </p>
+                        <Input
+                          value={task.dependencies || ''}
+                          onChange={(e) => setTask((current) => current ? { ...current, dependencies: e.target.value } : current)}
+                          onBlur={(e) => handleUpdateField({ dependencies: e.target.value })}
+                          placeholder="Bijv. PRJ-12, PRJ-15"
+                          className="h-[2rem] text-[0.8125rem]"
+                        />
+                      </div>
+
                       {task.assignee && (
                         <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
                           <User className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
                           <span className="text-muted-foreground">Toegewezen aan:</span>
-                          <span>{task.assignee.name ?? 'Onbekend'}</span>
+                          <span>{actorLabel(task.assignee)}</span>
+                          {task.assignee.employee?.jobTitle && (
+                            <span className="text-muted-foreground">· {task.assignee.employee.jobTitle}</span>
+                          )}
                         </div>
                       )}
                       {task.dueDate && (
@@ -493,11 +625,32 @@ export function TaskDetailPanel({
                           </span>
                         </div>
                       )}
+                      {task.milestone && (
+                        <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
+                          <Circle className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">Milestone:</span>
+                          <span>{task.milestone.name}</span>
+                        </div>
+                      )}
                       {task.estimatedHours && (
                         <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
                           <Clock className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
                           <span className="text-muted-foreground">Geschatte tijd:</span>
                           <span>{task.estimatedHours} uur</span>
+                        </div>
+                      )}
+                      {task.dependencies && (
+                        <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
+                          <ArrowRight className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">Afhankelijk van:</span>
+                          <span>{task.dependencies}</span>
+                        </div>
+                      )}
+                      {task.dateAssign && (
+                        <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
+                          <Clock className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                          <span className="text-muted-foreground">Toegewezen op:</span>
+                          <span>{new Date(task.dateAssign).toLocaleDateString('nl-NL')}</span>
                         </div>
                       )}
                       <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
@@ -563,8 +716,13 @@ export function TaskDetailPanel({
                       >
                         <div className="flex items-center gap-[0.5rem] mb-[0.25rem]">
                           <span className="text-[0.8125rem] font-medium">
-                            {comment.author.name || 'Gebruiker'}
+                            {actorLabel(comment.author)}
                           </span>
+                          {comment.author.employee?.jobTitle && (
+                            <span className="text-[0.6875rem] text-muted-foreground">
+                              {comment.author.employee.jobTitle}
+                            </span>
+                          )}
                           <span className="text-[0.6875rem] text-muted-foreground">
                             {new Date(comment.createdAt).toLocaleString('nl-NL', {
                               day: 'numeric',
@@ -597,8 +755,13 @@ export function TaskDetailPanel({
                         <div className="h-[0.375rem] w-[0.375rem] rounded-full bg-muted-foreground mt-[0.375rem] shrink-0" />
                         <div>
                           <span className="font-medium">
-                            {activity.user?.name || 'Systeem'}
+                            {activity.user ? actorLabel(activity.user) : 'Systeem'}
                           </span>{' '}
+                          {activity.user?.employee?.jobTitle && (
+                            <span className="text-muted-foreground">
+                              ({activity.user.employee.jobTitle}){' '}
+                            </span>
+                          )}
                           <span className="text-muted-foreground">
                             {activity.action === 'PRIORITY_CHANGED' ? 'prioriteit gewijzigd'
                               : activity.action === 'MOVED' ? 'taak verplaatst'

@@ -61,13 +61,13 @@ export async function POST(request: NextRequest) {
 
     const openrouter = createOpenRouter({ apiKey });
     const result = streamText({
-      model: openrouter(SUPPORT_MODEL),
+      model: openrouter(SUPPORT_MODEL) as any,
       system: systemPrompt,
       prompt: question,
-      maxTokens: 1024,
-    });
+      maxOutputTokens: 1024,
+    } as any);
 
-    return result.toDataStreamResponse();
+    return result.toUIMessageStreamResponse();
   } catch (error) {
     console.error('[support/chat]', error);
     return new Response(

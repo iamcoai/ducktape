@@ -3,6 +3,8 @@
 import * as React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Search } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { cn } from '@/lib/utils';
 
 const Command = React.forwardRef<
@@ -104,8 +106,22 @@ const CommandItem = React.forwardRef<
 ));
 CommandItem.displayName = CommandPrimitive.Item.displayName;
 
+function CommandDialog({ children, ...props }: React.ComponentPropsWithoutRef<typeof Dialog>) {
+  return (
+    <Dialog {...props}>
+      <DialogContent className="overflow-hidden p-0 shadow-lg [&>button]:hidden">
+        <VisuallyHidden><DialogTitle>Zoeken</DialogTitle></VisuallyHidden>
+        <Command className="[&_[cmdk-group-heading]]:px-[0.5rem] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-[1.25rem] [&_[cmdk-input-wrapper]_svg]:w-[1.25rem] [&_[cmdk-input]]:h-[3rem] [&_[cmdk-item]]:px-[0.5rem] [&_[cmdk-item]]:py-[0.75rem]">
+          {children}
+        </Command>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export {
   Command,
+  CommandDialog,
   CommandInput,
   CommandList,
   CommandEmpty,

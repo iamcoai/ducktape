@@ -28,6 +28,7 @@ export async function POST(req: Request) {
             favicon: data.favicon ?? existing.favicon,
             toneOfVoice: data.toneOfVoice ?? existing.toneOfVoice,
             scrapedData: data.scrapedData ?? existing.scrapedData,
+            selectedCoFounder: data.selectedCoFounder ?? existing.selectedCoFounder,
           },
         })
       : await prisma.brandConfig.create({
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
             favicon: data.favicon,
             toneOfVoice: data.toneOfVoice,
             scrapedData: data.scrapedData,
+            selectedCoFounder: data.selectedCoFounder || 'alex',
           },
         });
 

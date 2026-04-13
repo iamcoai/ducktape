@@ -23,10 +23,10 @@ export async function GET(req: Request) {
     const query = searchParams.get('q') || '';
 
     if (!query.trim()) {
-      // Return recent files when no query
+      // Return recent files when no query (excluding trashed)
       const files = await prisma.knowledgeFile.findMany({
-        where: { type: 'FILE' },
-        select: { id: true, name: true, path: true, tags: true },
+        where: { type: 'FILE', deletedAt: null },
+        select: { id: true, name: true, path: true, tags: true, mimeType: true },
         orderBy: { updatedAt: 'desc' },
         take: 10,
       });
@@ -36,12 +36,13 @@ export async function GET(req: Request) {
     const files = await prisma.knowledgeFile.findMany({
       where: {
         type: 'FILE',
+        deletedAt: null,
         OR: [
           { name: { contains: query } },
           { tags: { contains: query } },
         ],
       },
-      select: { id: true, name: true, path: true, tags: true },
+      select: { id: true, name: true, path: true, tags: true, mimeType: true },
       orderBy: { updatedAt: 'desc' },
       take: 10,
     });

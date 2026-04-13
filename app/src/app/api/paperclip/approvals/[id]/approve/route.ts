@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { paperclipPost } from '@/lib/paperclip';
+import { approveNativeApproval } from '@/lib/paperclip-native';
 
 export async function POST(
   req: NextRequest,
@@ -13,9 +13,14 @@ export async function POST(
   const { id } = await params;
   try {
     const body = await req.json().catch(() => ({}));
-    const result = await paperclipPost(`/approvals/${id}/approve`, body);
+    const result = await approveNativeApproval(id, {
+      decisionNote: typeof body?.decisionNote === 'string' ? body.decisionNote : null,
+      decidedByUserId: session.user?.id ?? null,
+    });
+    if (!result) return NextResponse.json({ error: 'Goedkeuring niet gevonden' }, { status: 404 });
     return NextResponse.json(result);
-  } catch {
-    return NextResponse.json({ error: 'Paperclip niet beschikbaar' }, { status: 503 });
+  } catch (error) {
+    console.error('[PAPERCLIP_APPROVAL_NATIVE_APPROVE]', error);
+    return NextResponse.json({ error: 'Goedkeuren mislukt' }, { status: 500 });
   }
 }

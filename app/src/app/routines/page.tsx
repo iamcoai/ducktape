@@ -165,10 +165,10 @@ export default function RoutinesPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Clock className="w-6 h-6 text-primary" />
-            Routines
+            Automatische Taken
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Automatische terugkerende taken voor jouw AI agents
+            Automatische terugkerende taken voor jouw AI assistenten
           </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
@@ -184,7 +184,7 @@ export default function RoutinesPage() {
             <Clock className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-40" />
             <h3 className="font-semibold mb-1">Nog geen routines</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Maak een routine aan om een agent automatisch taken te laten uitvoeren.
+              Maak een routine aan om een assistent automatisch taken te laten uitvoeren.
             </p>
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="w-4 h-4 mr-2" />
@@ -424,7 +424,7 @@ function CreateRoutineDialog({
   const handleSubmit = () => {
     setError('');
     if (!form.title.trim()) { setError('Naam is verplicht'); return; }
-    if (!form.assigneeAgentId) { setError('Selecteer een agent'); return; }
+    if (!form.assigneeAgentId) { setError('Selecteer een assistent'); return; }
     if (!cronExpression.trim()) { setError('Stel een tijdschema in'); return; }
 
     create.mutate({
@@ -460,7 +460,7 @@ function CreateRoutineDialog({
           <div className="space-y-1.5">
             <label className="text-sm font-medium">Omschrijving <span className="text-muted-foreground">(optioneel)</span></label>
             <Textarea
-              placeholder="Wat moet de agent doen bij elke uitvoering?"
+              placeholder="Wat moet de assistent doen bij elke uitvoering?"
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
               rows={3}
@@ -468,10 +468,10 @@ function CreateRoutineDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">Agent</label>
+            <label className="text-sm font-medium">Assistent</label>
             <Select value={form.assigneeAgentId} onValueChange={(v) => setForm((f) => ({ ...f, assigneeAgentId: v }))}>
               <SelectTrigger>
-                <SelectValue placeholder="Kies een agent" />
+                <SelectValue placeholder="Kies een assistent" />
               </SelectTrigger>
               <SelectContent>
                 {agents.map((a) => (

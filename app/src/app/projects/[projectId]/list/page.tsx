@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Loader2, Plus, ArrowUpDown, ArrowUp, ArrowDown, Search } from 'lucide-react';
+import { Loader2, Plus, ArrowUpDown, ArrowUp, ArrowDown, Search, ArrowLeft, Clock3, FolderKanban, Users } from 'lucide-react';
 import { TaskDetailPanel } from '@/components/tasks/task-detail-panel';
 
 interface Task {
@@ -28,9 +29,27 @@ interface Task {
   taskNumber: string | null;
   priority: string;
   labels: string;
+  dependencies: string;
+  milestoneId: string | null;
+  milestone?: {
+    id: string;
+    name: string;
+    deadline: string | null;
+    isReached: boolean;
+  } | null;
   dueDate: string | null;
   order: number;
-  assignee: { id: string; name: string | null } | null;
+  assignee: {
+    id: string;
+    name: string | null;
+    email?: string;
+    employee?: {
+      id: string;
+      name: string;
+      jobTitle: string | null;
+      status: string;
+    } | null;
+  } | null;
   columnName: string;
   columnId: string;
 }
@@ -47,12 +66,45 @@ interface RawTask {
   taskNumber: string | null;
   priority: string;
   labels: string;
+  dependencies: string;
+  milestoneId: string | null;
+  milestone?: {
+    id: string;
+    name: string;
+    deadline: string | null;
+    isReached: boolean;
+  } | null;
   dueDate: string | null;
   order: number;
-  assignee: { id: string; name: string | null } | null;
+  assignee: {
+    id: string;
+    name: string | null;
+    email?: string;
+    employee?: {
+      id: string;
+      name: string;
+      jobTitle: string | null;
+      status: string;
+    } | null;
+  } | null;
+}
+
+function assigneeLabel(assignee: Task['assignee']) {
+  if (!assignee) return '';
+  return assignee.employee?.name || assignee.name || assignee.email || '';
 }
 
 interface ProjectData {
+  id: string;
+  name?: string;
+  prefix?: string;
+  department?: { name: string };
+  totalTasks?: number;
+  doneTasks?: number;
+  openTasks?: number;
+  overdueTasks?: number;
+  members?: Array<{ id: string }>;
+  contact?: { name: string } | null;
   boards: Array<{ columns: Column[] }>;
 }
 
@@ -154,7 +206,7 @@ export default function ListViewPage() {
         (t) =>
           t.title.toLowerCase().includes(q) ||
           (t.taskNumber && t.taskNumber.toLowerCase().includes(q)) ||
-          (t.assignee?.name && t.assignee.name.toLowerCase().includes(q)),
+          assigneeLabel(t.assignee).toLowerCase().includes(q),
       );
     }
 
@@ -182,7 +234,7 @@ export default function ListViewPage() {
           cmp = (PRIORITY_ORDER[a.priority] ?? 99) - (PRIORITY_ORDER[b.priority] ?? 99);
           break;
         case 'assignee':
-          cmp = (a.assignee?.name || '').localeCompare(b.assignee?.name || '', 'nl');
+          cmp = assigneeLabel(a.assignee).localeCompare(assigneeLabel(b.assignee), 'nl');
           break;
         case 'dueDate':
           cmp = (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
@@ -237,6 +289,45 @@ export default function ListViewPage() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex items-center gap-[0.75rem] px-[1rem] py-[0.75rem] border-b shrink-0">
+        <Button variant="ghost" size="icon" asChild className="h-[2rem] w-[2rem]">
+          <Link href={`/projects/${projectId}`}>
+            <ArrowLeft className="h-[1rem] w-[1rem]" />
+          </Link>
+        </Button>
+        <div>
+          <h1 className="text-[1rem] font-semibold">{project?.name || 'Project taken'}</h1>
+          <p className="text-[0.75rem] text-muted-foreground">
+            {project?.department?.name ? `${project.department.name} · ` : ''}{project?.prefix || ''}
+          </p>
+        </div>
+        <div className="ml-auto flex gap-[0.5rem]">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/projects/${projectId}`}>Dashboard</Link>
+          </Button>
+          <Button asChild variant="secondary" size="sm">
+            <Link href={`/projects/${projectId}/board`}>Board</Link>
+          </Button>
+        </div>
+      </div>
+      <div className="grid gap-[0.75rem] border-b px-[1rem] py-[0.85rem] md:grid-cols-4 shrink-0">
+        <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+          <div className="text-[0.75rem] text-muted-foreground">Taken</div>
+          <div className="mt-[0.2rem] text-[1.05rem] font-semibold">{project?.totalTasks ?? allTasks.length}</div>
+        </div>
+        <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+          <div className="flex items-center gap-[0.35rem] text-[0.75rem] text-muted-foreground"><Clock3 className="h-[0.8rem] w-[0.8rem]" />Open</div>
+          <div className="mt-[0.2rem] text-[1.05rem] font-semibold">{project?.openTasks ?? visibleTasks.length}</div>
+        </div>
+        <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+          <div className="flex items-center gap-[0.35rem] text-[0.75rem] text-muted-foreground"><Users className="h-[0.8rem] w-[0.8rem]" />Team</div>
+          <div className="mt-[0.2rem] text-[1.05rem] font-semibold">{project?.members?.length ?? 0}</div>
+        </div>
+        <div className="rounded-[var(--radius)] border bg-muted/20 p-[0.75rem]">
+          <div className="flex items-center gap-[0.35rem] text-[0.75rem] text-muted-foreground"><FolderKanban className="h-[0.8rem] w-[0.8rem]" />Klant</div>
+          <div className="mt-[0.2rem] truncate text-[1.05rem] font-semibold">{project?.contact?.name || 'Nog niet gekoppeld'}</div>
+        </div>
+      </div>
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-[0.5rem] px-[1rem] py-[0.75rem] border-b shrink-0">
         {/* Search */}
@@ -334,6 +425,8 @@ export default function ListViewPage() {
                   Deadline<SortIcon col="dueDate" sortKey={sortKey} sortDir={sortDir} />
                 </span>
               </th>
+              <th className="pb-[0.5rem] font-medium text-left w-[9rem]">Milestone</th>
+              <th className="pb-[0.5rem] font-medium text-left w-[6rem]">Deps</th>
               <th className="pb-[0.5rem] font-medium text-left w-[10rem]">Tags</th>
             </tr>
           </thead>
@@ -362,7 +455,7 @@ export default function ListViewPage() {
                   </Badge>
                 </td>
                 <td className="py-[0.5rem] text-muted-foreground">
-                  {task.assignee?.name || '—'}
+                  {assigneeLabel(task.assignee) || '—'}
                 </td>
                 <td className="py-[0.5rem] text-muted-foreground">
                   {task.dueDate
@@ -371,6 +464,18 @@ export default function ListViewPage() {
                         month: 'short',
                       })
                     : '—'}
+                </td>
+                <td className="py-[0.5rem]">
+                  {task.milestone ? (
+                    <Badge variant="secondary" className="text-[0.6875rem]">
+                      {task.milestone.name}
+                    </Badge>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td className="py-[0.5rem] text-muted-foreground">
+                  {task.dependencies ? task.dependencies.split(',').filter(Boolean).length : '—'}
                 </td>
                 <td className="py-[0.5rem]">
                   {task.labels ? (
@@ -397,7 +502,7 @@ export default function ListViewPage() {
 
             {visibleTasks.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-[3rem] text-center text-muted-foreground">
+                <td colSpan={9} className="py-[3rem] text-center text-muted-foreground">
                   {allTasks.length === 0
                     ? 'Nog geen taken. Klik op "Nieuwe taak" om er een aan te maken.'
                     : 'Geen taken gevonden voor deze filters.'}

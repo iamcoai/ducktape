@@ -43,6 +43,15 @@ export const AgentCreateSchema = z.object({
   temperature: z.number().min(0).max(2).optional(),
   maxTokens: z.number().int().min(1).max(128000).optional(),
   tools: optionalString.or(z.null()).optional(),
+  role: optionalString.or(z.null()).optional(),
+  title: optionalString.or(z.null()).optional(),
+  icon: optionalString.or(z.null()).optional(),
+  capabilities: optionalString.or(z.null()).optional(),
+  reportsTo: optionalString.or(z.null()).optional(),
+  adapterType: optionalString.or(z.null()).optional(),
+  adapterConfig: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
+  heartbeatEnabled: z.boolean().optional(),
+  pauseReason: optionalString.or(z.null()).optional(),
 });
 
 export const AgentUpdateSchema = z.object({
@@ -54,6 +63,15 @@ export const AgentUpdateSchema = z.object({
   maxTokens: z.number().int().min(1).max(128000).optional(),
   tools: optionalString.or(z.null()).optional(),
   status: z.enum(['IDLE', 'RUNNING', 'ERROR']).optional(),
+  role: optionalString.or(z.null()).optional(),
+  title: optionalString.or(z.null()).optional(),
+  icon: optionalString.or(z.null()).optional(),
+  capabilities: optionalString.or(z.null()).optional(),
+  reportsTo: optionalString.or(z.null()).optional(),
+  adapterType: optionalString.or(z.null()).optional(),
+  adapterConfig: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
+  heartbeatEnabled: z.boolean().optional(),
+  pauseReason: optionalString.or(z.null()).optional(),
 }).refine(data => Object.keys(data).length > 0, 'Geen velden om te updaten');
 
 /* ---------- Kanban schemas ---------- */
@@ -65,6 +83,8 @@ export const KanbanTaskCreateSchema = z.object({
   labels: optionalString.optional(),
   assigneeId: optionalString.or(z.null()).optional(),
   agentId: optionalString.or(z.null()).optional(),
+  milestoneId: optionalString.or(z.null()).optional(),
+  dependencies: optionalString.or(z.null()).optional(),
   dueDate: z.string().datetime({ offset: true }).optional().or(z.null()),
   startDate: z.string().datetime({ offset: true }).optional().or(z.null()),
   estimatedHours: z.number().min(0).optional().or(z.null()),
@@ -80,6 +100,8 @@ export const KanbanTaskUpdateSchema = z.object({
   labels: optionalString.optional(),
   assigneeId: optionalString.or(z.null()).optional(),
   agentId: optionalString.or(z.null()).optional(),
+  milestoneId: optionalString.or(z.null()).optional(),
+  dependencies: optionalString.or(z.null()).optional(),
   dueDate: z.string().datetime({ offset: true }).optional().or(z.null()),
   startDate: z.string().datetime({ offset: true }).optional().or(z.null()),
   estimatedHours: z.number().min(0).optional().or(z.null()),
@@ -136,6 +158,8 @@ export const InvoiceCreateSchema = z.object({
   dueDate: z.string().optional().or(z.null()),
   currency: z.string().max(3).optional(),
   notes: optionalString.or(z.null()).optional(),
+  contactId: optionalString.or(z.null()).optional(),
+  projectId: optionalString.or(z.null()).optional(),
   lines: z.array(InvoiceLineSchema).min(1, 'Minimaal 1 factuurregel vereist'),
 });
 
@@ -146,6 +170,8 @@ export const InvoiceUpdateSchema = z.object({
   dueDate: z.string().optional().or(z.null()),
   currency: z.string().max(3).optional(),
   notes: optionalString.or(z.null()).optional(),
+  contactId: optionalString.or(z.null()).optional(),
+  projectId: optionalString.or(z.null()).optional(),
   status: z.enum(['draft', 'posted', 'paid', 'cancelled']).optional(),
   lines: z.array(InvoiceLineSchema).min(1).optional(),
 });
@@ -177,6 +203,8 @@ export const SaleOrderCreateSchema = z.object({
   currency: z.string().max(3).optional(),
   notes: optionalString.or(z.null()).optional(),
   clientOrderRef: optionalString.or(z.null()).optional(),
+  contactId: optionalString.or(z.null()).optional(),
+  projectId: optionalString.or(z.null()).optional(),
   lines: z.array(SaleOrderLineSchema).min(1, 'Minimaal 1 orderregel vereist'),
 });
 
@@ -189,6 +217,8 @@ export const SaleOrderUpdateSchema = z.object({
   currency: z.string().max(3).optional(),
   notes: optionalString.or(z.null()).optional(),
   clientOrderRef: optionalString.or(z.null()).optional(),
+  contactId: optionalString.or(z.null()).optional(),
+  projectId: optionalString.or(z.null()).optional(),
   status: z.enum(['draft', 'sent', 'confirmed', 'cancelled', 'done']).optional(),
   lines: z.array(SaleOrderLineSchema).min(1).optional(),
 });
@@ -284,7 +314,7 @@ export const JobPositionUpdateSchema = z.object({
   status: z.enum(['open', 'filled', 'closed']).optional(),
 }).refine(data => Object.keys(data).length > 0, 'Geen velden om te updaten');
 
-/* ---------- Calendar schemas (from Odoo calendar.event / calendar.attendee) ---------- */
+/* ---------- Calendar schemas ---------- */
 
 const CalendarAttendeeInputSchema = z.object({
   email: z.string().email('Ongeldig e-mailadres'),
@@ -325,7 +355,7 @@ export const CalendarRespondSchema = z.object({
   status: z.enum(['accepted', 'declined', 'tentative']),
 });
 
-/* ---------- CRM schemas (from Odoo crm.lead / crm.stage) ---------- */
+/* ---------- CRM schemas ---------- */
 export const CrmLeadCreateSchema = z.object({
   name: nonEmptyString.max(255),
   type: z.enum(['lead', 'opportunity']).optional(),
@@ -355,6 +385,9 @@ export const CrmLeadCreateSchema = z.object({
   dateDeadline: z.string().datetime({ offset: true }).optional().or(z.null()),
   description: optionalString.or(z.null()).optional(),
   referred: optionalString.or(z.null()).optional(),
+  // Many2one link to an existing Contact. When set, skips the auto-resolve
+  // and wins over contactName/partnerName.
+  contactId: optionalString.or(z.null()).optional(),
 });
 
 export const CrmLeadUpdateSchema = z.object({
@@ -389,6 +422,9 @@ export const CrmLeadUpdateSchema = z.object({
   wonStatus: z.enum(['won', 'lost', 'pending']).optional(),
   lostReasonId: optionalString.or(z.null()).optional(),
   active: z.boolean().optional(),
+  // Many2one link to an existing Contact (res.partner in Odoo-speak).
+  // When set explicitly, skips the auto-resolve from contactName/email.
+  contactId: optionalString.or(z.null()).optional(),
 }).refine(data => Object.keys(data).length > 0, 'Geen velden om te updaten');
 
 export const CrmStageCreateSchema = z.object({
@@ -401,7 +437,66 @@ export const CrmStageCreateSchema = z.object({
   requirements: optionalString.or(z.null()).optional(),
 });
 
-/* ---------- Contacts schemas (from Odoo res.partner) ---------- */
+export const CrmLeadConvertSchema = z.object({
+  partnerAction: z.enum(['create', 'exist', 'none']).optional(),
+  assigneeUserId: optionalString.or(z.null()).optional(),
+  teamId: optionalString.or(z.null()).optional(),
+  contactName: optionalString.or(z.null()).optional(),
+  partnerName: optionalString.or(z.null()).optional(),
+  email: optionalString.or(z.null()).optional(),
+  phone: optionalString.or(z.null()).optional(),
+});
+
+export const CrmLeadLostSchema = z.object({
+  lostReasonId: optionalString.or(z.null()).optional(),
+  feedback: optionalString.or(z.null()).optional(),
+});
+
+export const CrmLeadMergeSchema = z.object({
+  leadIds: z.array(nonEmptyString).min(2),
+});
+
+export const CrmLeadAssignSchema = z.object({
+  userId: optionalString.or(z.null()).optional(),
+  auto: z.boolean().optional(),
+}).refine(
+  data => Boolean(data.auto) || Boolean(data.userId),
+  'Geef een gebruiker op of zet auto assignment aan'
+);
+
+export const CrmLeadQuotationSchema = z.object({
+  customerName: optionalString.or(z.null()).optional(),
+  customerEmail: z.string().email().optional().or(z.literal('')).or(z.null()),
+  customerAddress: optionalString.or(z.null()).optional(),
+  paymentTerms: optionalString.or(z.null()).optional(),
+  notes: optionalString.or(z.null()).optional(),
+  validityDate: z.string().datetime({ offset: true }).optional().or(z.null()),
+  clientOrderRef: optionalString.or(z.null()).optional(),
+  lineDescription: optionalString.or(z.null()).optional(),
+  quantity: z.number().min(0.01).optional(),
+  unitPrice: z.number().min(0).optional(),
+  taxPercent: z.number().min(0).max(100).optional(),
+  discount: z.number().min(0).max(100).optional(),
+});
+
+export const CrmActivityCreateSchema = z.object({
+  type: z.enum(['call', 'email', 'meeting', 'todo']).optional(),
+  summary: nonEmptyString.max(255),
+  note: optionalString.or(z.null()).optional(),
+  dueDate: z.string().datetime({ offset: true }),
+  userId: optionalString.or(z.null()).optional(),
+});
+
+export const CrmActivityUpdateSchema = z.object({
+  type: z.enum(['call', 'email', 'meeting', 'todo']).optional(),
+  summary: nonEmptyString.max(255).optional(),
+  note: optionalString.or(z.null()).optional(),
+  dueDate: z.string().datetime({ offset: true }).optional(),
+  done: z.boolean().optional(),
+  userId: optionalString.or(z.null()).optional(),
+}).refine(data => Object.keys(data).length > 0, 'Geen velden om te updaten');
+
+/* ---------- Contacts schemas ---------- */
 export const ContactCreateSchema = z.object({
   name: nonEmptyString.max(255),
   type: z.enum(['person', 'company']).optional(),

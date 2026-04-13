@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth';
 
 /* ------------------------------------------------------------------ */
 /*  POST  /api/inventory/moves/[id]/confirm — confirm move + update   */
-/*  stock quantity (Odoo: button_validate → action_done)              */
+/*  Confirm an inventory move and update stock quantity.              */
 /* ------------------------------------------------------------------ */
 export async function POST(
   _req: NextRequest,
@@ -36,7 +36,7 @@ export async function POST(
     }
 
     // Calculate new quantity based on move type
-    // Odoo: stock.move._action_done → stock.quant._update_available_quantity
+    // Update available stock after confirming the move.
     let quantityDelta = 0;
     if (move.type === 'in') {
       quantityDelta = move.quantity; // Incoming: add stock

@@ -1,5 +1,19 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/auth';
+
+async function getSessionUserId(): Promise<string | null> {
+  const s = await auth();
+  if (s?.user?.id) {
+    const exists = await prisma.user.findUnique({ where: { id: s.user.id }, select: { id: true } });
+    if (exists) return exists.id;
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    const first = await prisma.user.findFirst({ select: { id: true } });
+    return first?.id ?? null;
+  }
+  return null;
+}
 
 export async function GET(
   _req: Request,
@@ -7,8 +21,13 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const session = await prisma.chatSession.findUnique({
-      where: { id },
+    const userId = await getSessionUserId();
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const session = await prisma.chatSession.findFirst({
+      where: { id, userId },
       include: {
         messages: {
           orderBy: { createdAt: 'asc' },

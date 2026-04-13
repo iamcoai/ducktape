@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     // Generate order number
     const orderNumber = await generateOrderNumber();
 
-    // Auto-resolve contact (Odoo res.partner pattern)
+    // Auto-resolve the matching contact.
     let contactId: string | undefined;
     try {
       contactId = await resolveContact({

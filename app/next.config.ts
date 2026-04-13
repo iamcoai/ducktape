@@ -19,24 +19,36 @@ const securityHeaders = [
     key: 'Permissions-Policy',
     value: 'camera=(), microphone=(), geolocation=()',
   },
-  // Content Security Policy
-  // - default-src: only self
-  // - script-src: self + unsafe-eval for Next.js dev HMR + unsafe-inline for inline scripts
-  // - connect-src: self + ws for Socket.IO + external AI APIs
-  // - img-src: self + data: + https for remote images
+  // S5: Content Security Policy — strict mode
+  // Pattern: Multica server/internal/middleware/csp.go
+  // Dev: unsafe-eval needed for Next.js HMR, unsafe-inline for style injection
+  // Prod: strict — no unsafe-eval, no unsafe-inline for scripts
   {
     key: 'Content-Security-Policy',
-    value: [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "font-src 'self'",
-      "connect-src 'self' ws: wss: https:",
-      "frame-ancestors 'self'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join('; '),
+    value: process.env.NODE_ENV === 'production'
+      ? [
+          "default-src 'self'",
+          "script-src 'self'",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob: https:",
+          "font-src 'self'",
+          "connect-src 'self' ws: wss: https:",
+          "frame-ancestors 'none'",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+        ].join('; ')
+      : [
+          "default-src 'self'",
+          "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob: https:",
+          "font-src 'self'",
+          "connect-src 'self' ws: wss: https:",
+          "frame-ancestors 'self'",
+          "base-uri 'self'",
+          "form-action 'self'",
+        ].join('; '),
   },
 ];
 

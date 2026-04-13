@@ -4,12 +4,13 @@ import { auth } from '@/lib/auth';
 import { processDocument } from '@/lib/knowledge-processor';
 import { getAccessibleResourceIds } from '@/lib/access-control';
 import { canCreateKnowledgeDoc, logSandboxViolation } from '@/lib/sandbox-enforcer';
+import { getStorageBackend } from '@/lib/storage';
 
 /* ------------------------------------------------------------------ */
 /*  GET  — Return the full file tree (recursive)                       */
 /* ------------------------------------------------------------------ */
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -19,9 +20,26 @@ export async function GET() {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const allFiles = await prisma.knowledgeFile.findMany({
+    // ?trash=1 returns trashed files only, otherwise filters them out.
+    const showTrash = req.nextUrl.searchParams.get('trash') === '1';
+    const rawFiles = await prisma.knowledgeFile.findMany({
+      where: showTrash
+        ? { deletedAt: { not: null } }
+        : { deletedAt: null },
       orderBy: [{ type: 'asc' }, { name: 'asc' }],
     });
+
+    // Defensive normalization: legacy rows may have lowercase 'folder' / 'document'
+    // (from older onboarding generator). Always return uppercase to the client.
+    // Also serialize BigInt sizeBytes to Number for JSON.
+    const allFiles = rawFiles.map((f) => ({
+      ...f,
+      type:
+        f.type === 'folder' || f.type === 'FOLDER'
+          ? 'FOLDER'
+          : 'FILE',
+      sizeBytes: f.sizeBytes ? Number(f.sizeBytes) : null,
+    }));
 
     // For non-admins, filter to explicitly granted files if any grants exist
     let files = allFiles;
@@ -45,6 +63,13 @@ export async function GET() {
       type: 'FOLDER' | 'FILE';
       parentId: string | null;
       tags: string;
+      mimeType: string | null;
+      sizeBytes: number | null;
+      storageBackend: string;
+      storageKey: string | null;
+      thumbnailKey: string | null;
+      uploadStatus: string;
+      deletedAt: Date | null;
       createdAt: Date;
       updatedAt: Date;
       children: TreeNode[];
@@ -95,7 +120,7 @@ export async function POST(req: NextRequest) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    if (session.user.role !== 'ADMIN') {
+    if (session.user.role !== 'ADMIN' && !session.user.canAccessKnowledge) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -179,7 +204,7 @@ export async function PATCH(req: NextRequest) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    if (session.user.role !== 'ADMIN') {
+    if (session.user.role !== 'ADMIN' && !session.user.canAccessKnowledge) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -249,7 +274,7 @@ export async function DELETE(req: NextRequest) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    if (session.user.role !== 'ADMIN') {
+    if (session.user.role !== 'ADMIN' && !session.user.canAccessKnowledge) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -279,6 +304,16 @@ export async function DELETE(req: NextRequest) {
       await deleteDescendants(id);
     }
 
+    // Remove storage object if there is one (myDrive pattern: cleanup chunks).
+    if (existing.storageKey) {
+      try {
+        const storage = getStorageBackend(existing.storageBackend);
+        await storage.remove({ key: existing.storageKey });
+      } catch (err) {
+        console.warn('[knowledge/files] storage cleanup failed:', err);
+      }
+    }
+
     await prisma.knowledgeFile.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
@@ -300,6 +335,14 @@ async function deleteDescendants(parentId: string) {
   for (const child of children) {
     if (child.type === 'FOLDER') {
       await deleteDescendants(child.id);
+    }
+    if (child.storageKey) {
+      try {
+        const storage = getStorageBackend(child.storageBackend);
+        await storage.remove({ key: child.storageKey });
+      } catch (err) {
+        console.warn('[knowledge/files] descendant storage cleanup failed:', err);
+      }
     }
     await prisma.knowledgeFile.delete({ where: { id: child.id } });
   }

@@ -28,7 +28,7 @@ function SaveButton({ status, onClick, label }: { status: SaveStatus; onClick: (
       {status === 'success' && <CheckCircle2 className="h-[0.875rem] w-[0.875rem] text-green-400" />}
       {status === 'error' && <XCircle className="h-[0.875rem] w-[0.875rem] text-red-400" />}
       {status === 'idle' && <Save className="h-[0.875rem] w-[0.875rem]" />}
-      {status === 'saving' ? 'Saving...' : status === 'success' ? 'Saved!' : status === 'error' ? 'Failed' : label}
+      {status === 'saving' ? 'Opslaan...' : status === 'success' ? 'Opgeslagen!' : status === 'error' ? 'Mislukt' : label}
     </Button>
   );
 }
@@ -153,9 +153,9 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-[1.5rem]">
       <div>
-        <h1 className="text-[1.75rem] font-bold tracking-tight">Settings</h1>
+        <h1 className="text-[1.75rem] font-bold tracking-tight">Instellingen</h1>
         <p className="text-[0.875rem] text-muted-foreground">
-          Manage your profile, API keys, and preferences.
+          Beheer je profiel, API sleutels en voorkeuren.
         </p>
       </div>
 
@@ -166,21 +166,21 @@ export default function SettingsPage() {
             <div className="flex items-center gap-[0.75rem]">
               <User className="h-[1.25rem] w-[1.25rem] text-muted-foreground" />
               <div>
-                <CardTitle className="text-[1.125rem]">Profile</CardTitle>
-                <CardDescription>Update your personal information.</CardDescription>
+                <CardTitle className="text-[1.125rem]">Profiel</CardTitle>
+                <CardDescription>Pas je persoonlijke gegevens aan.</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-[1rem]">
             <div>
-              <label className="mb-[0.375rem] block text-[0.875rem] font-medium">Name</label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+              <label className="mb-[0.375rem] block text-[0.875rem] font-medium">Naam</label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Je naam" />
             </div>
             <div>
-              <label className="mb-[0.375rem] block text-[0.875rem] font-medium">Email</label>
+              <label className="mb-[0.375rem] block text-[0.875rem] font-medium">E-mailadres</label>
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
             </div>
-            <SaveButton status={profileStatus} onClick={handleSaveProfile} label="Save Profile" />
+            <SaveButton status={profileStatus} onClick={handleSaveProfile} label="Profiel Opslaan" />
           </CardContent>
         </Card>
 
@@ -190,8 +190,8 @@ export default function SettingsPage() {
             <div className="flex items-center gap-[0.75rem]">
               <Key className="h-[1.25rem] w-[1.25rem] text-muted-foreground" />
               <div>
-                <CardTitle className="text-[1.125rem]">API Keys</CardTitle>
-                <CardDescription>API keys are encrypted before storage.</CardDescription>
+                <CardTitle className="text-[1.125rem]">API Sleutels</CardTitle>
+                <CardDescription>API sleutels worden versleuteld opgeslagen.</CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -201,7 +201,7 @@ export default function SettingsPage() {
                 OpenRouter API Key
                 {apiKeySet && (
                   <span className="ml-[0.5rem] text-[0.75rem] text-green-500 font-normal">
-                    (configured)
+                    (ingesteld)
                   </span>
                 )}
               </label>
@@ -219,7 +219,7 @@ export default function SettingsPage() {
                     type={showApiKey ? 'text' : 'password'}
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
-                    placeholder={apiKeySet ? 'Enter new key to replace...' : 'sk-or-v1-...'}
+                    placeholder={apiKeySet ? 'Voer nieuwe sleutel in om te vervangen...' : 'sk-or-v1-...'}
                     className="pr-[2.5rem] font-mono"
                   />
                   <button
@@ -232,14 +232,14 @@ export default function SettingsPage() {
                 </div>
               </div>
               <p className="mt-[0.375rem] text-[0.75rem] text-muted-foreground">
-                Get your API key from{' '}
+                Haal je API sleutel op via{' '}
                 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                   openrouter.ai/keys
                 </a>
-                . Keys are stored with AES-256-GCM encryption.
+                . Sleutels worden opgeslagen met AES-256-GCM versleuteling.
               </p>
             </div>
-            <SaveButton status={apiKeyStatus} onClick={handleSaveApiKey} label="Save API Key" />
+            <SaveButton status={apiKeyStatus} onClick={handleSaveApiKey} label="API Sleutel Opslaan" />
           </CardContent>
         </Card>
 
@@ -249,18 +249,18 @@ export default function SettingsPage() {
             <div className="flex items-center gap-[0.75rem]">
               <Palette className="h-[1.25rem] w-[1.25rem] text-muted-foreground" />
               <div>
-                <CardTitle className="text-[1.125rem]">Appearance</CardTitle>
-                <CardDescription>Customize the look and feel.</CardDescription>
+                <CardTitle className="text-[1.125rem]">Uiterlijk</CardTitle>
+                <CardDescription>Pas het uiterlijk van de app aan.</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            <label className="mb-[0.5rem] block text-[0.875rem] font-medium">Theme</label>
+            <label className="mb-[0.5rem] block text-[0.875rem] font-medium">Thema</label>
             <div className="flex gap-[0.5rem]">
               {([
-                { key: 'light', icon: Sun, label: 'Light' },
-                { key: 'dark', icon: Moon, label: 'Dark' },
-                { key: 'system', icon: Monitor, label: 'System' },
+                { key: 'light', icon: Sun, label: 'Licht' },
+                { key: 'dark', icon: Moon, label: 'Donker' },
+                { key: 'system', icon: Monitor, label: 'Systeem' },
               ] as const).map(({ key, icon: Icon, label }) => (
                 <Button
                   key={key}
@@ -282,19 +282,19 @@ export default function SettingsPage() {
             <div className="flex items-center gap-[0.75rem]">
               <AlertTriangle className="h-[1.25rem] w-[1.25rem] text-destructive" />
               <div>
-                <CardTitle className="text-[1.125rem] text-destructive">Danger Zone</CardTitle>
-                <CardDescription>Irreversible actions that affect your account.</CardDescription>
+                <CardTitle className="text-[1.125rem] text-destructive">Gevarenzone</CardTitle>
+                <CardDescription>Onomkeerbare acties die je account beinvloeden.</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between rounded-[var(--radius)] border border-destructive/30 p-[1rem]">
               <div>
-                <p className="text-[0.875rem] font-medium">Delete Account</p>
-                <p className="text-[0.75rem] text-muted-foreground">Permanently delete your account and all data.</p>
+                <p className="text-[0.875rem] font-medium">Account Verwijderen</p>
+                <p className="text-[0.75rem] text-muted-foreground">Verwijder je account en alle gegevens permanent.</p>
               </div>
               <Button variant="destructive" onClick={() => setDeleteDialogOpen(true)}>
-                <Trash2 className="mr-[0.5rem] h-[1rem] w-[1rem]" /> Delete
+                <Trash2 className="mr-[0.5rem] h-[1rem] w-[1rem]" /> Verwijderen
               </Button>
             </div>
           </CardContent>
@@ -305,14 +305,14 @@ export default function SettingsPage() {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-destructive">Delete Account</DialogTitle>
+            <DialogTitle className="text-destructive">Account Verwijderen</DialogTitle>
             <DialogDescription>
-              This action is permanent. All data will be permanently deleted.
+              Deze actie is permanent. Alle gegevens worden definitief verwijderd.
             </DialogDescription>
           </DialogHeader>
           <div>
             <label className="mb-[0.375rem] block text-[0.875rem] font-medium">
-              Type <span className="font-mono font-bold">DELETE</span> to confirm
+              Typ <span className="font-mono font-bold">DELETE</span> om te bevestigen
             </label>
             <Input
               value={deleteConfirmation}
@@ -322,9 +322,9 @@ export default function SettingsPage() {
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setDeleteDialogOpen(false); setDeleteConfirmation(''); }}>Cancel</Button>
+            <Button variant="outline" onClick={() => { setDeleteDialogOpen(false); setDeleteConfirmation(''); }}>Annuleren</Button>
             <Button variant="destructive" disabled={deleteConfirmation !== 'DELETE'} onClick={handleDeleteAccount}>
-              Permanently Delete
+              Definitief Verwijderen
             </Button>
           </DialogFooter>
         </DialogContent>

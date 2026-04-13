@@ -113,23 +113,26 @@ Gebruik branchekennis om velden aan te vullen die niet ingevuld zijn.`;
       prompt = `Analyseer de volgende website-inhoud en extraheer het bedrijfsprofiel:\n\n${contentSummary}`;
     }
 
-    const { model } = await getModelForUser(session.user.id, 'openai/gpt-4o');
+    const systemPrompt = [
+      'Je bent een expert business analyst. Analyseer bedrijfsinformatie en extraheer een nauwkeurig bedrijfsprofiel.',
+      'Antwoord altijd in het Nederlands.',
+      'Gebruik geen Engelse jargontermen in je antwoorden.',
+      '"Zakelijke klanten" in plaats van "B2B".',
+      '"Particulieren" in plaats van "B2C".',
+      '"Wat maakt het bedrijf uniek" in plaats van "USP".',
+      '"Hoe ze communiceren" in plaats van "tone of voice".',
+      'Als een veld niet te bepalen is, gebruik dan een lege array of sla het veld over (voor optionele velden).',
+    ].join('\n');
 
-    const { object } = await generateObject({
+    // Use Vercel AI SDK for structured generation
+    const { model } = await getModelForUser(session.user.id, 'openai/gpt-4o');
+    const result = await generateObject({
       model,
       schema: BusinessProfileSchema,
-      system: [
-        'Je bent een expert business analyst. Analyseer bedrijfsinformatie en extraheer een nauwkeurig bedrijfsprofiel.',
-        'Antwoord altijd in het Nederlands.',
-        'Gebruik geen Engelse jargontermen in je antwoorden.',
-        '"Zakelijke klanten" in plaats van "B2B".',
-        '"Particulieren" in plaats van "B2C".',
-        '"Wat maakt het bedrijf uniek" in plaats van "USP".',
-        '"Hoe ze communiceren" in plaats van "tone of voice".',
-        'Als een veld niet te bepalen is, gebruik dan een lege array of sla het veld over (voor optionele velden).',
-      ].join('\n'),
+      system: systemPrompt,
       prompt,
     });
+    const object = result.object;
 
     return NextResponse.json({ profile: object, inputType: isManual ? 'manual' : 'scraped' });
   } catch (error) {

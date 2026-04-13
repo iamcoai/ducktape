@@ -47,7 +47,13 @@ import {
   Eye,
   EyeOff,
   RefreshCw,
+  Plus,
+  ArrowLeft,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
+import { getAllProviders, getProvidersByGroup, validateApiKey } from '@/lib/providers/registry';
+import type { ProviderGroup } from '@/lib/providers/types';
 
 /* ------------------------------------------------------------------ */
 /*  Sub-tab types                                                      */
@@ -114,6 +120,7 @@ export function AIProviderTab() {
 interface ProviderConnectionData {
   id: string;
   provider: string;
+  authType: string;
   email: string | null;
   isActive: boolean;
   expiresAt: string | null;
@@ -127,10 +134,26 @@ const PROVIDER_LABELS: Record<string, string> = {
   google: 'Google (Gemini)',
 };
 
+const GROUP_LABELS: Record<string, string> = {
+  recommended: 'Aanbevolen',
+  popular: 'Populair',
+  gateway: 'Gateway',
+  more: 'Meer providers',
+  custom: 'Custom endpoint',
+};
+const GROUP_ORDER: ProviderGroup[] = ['recommended', 'popular', 'gateway', 'more', 'custom'];
+
 function DirectProvidersSection() {
   const [connections, setConnections] = useState<ProviderConnectionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  // Add provider state
+  const [showPicker, setShowPicker] = useState(false);
+  const [activeProvider, setActiveProvider] = useState<string | null>(null);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [testResult, setTestResult] = useState<'idle' | 'testing' | 'success' | 'fail'>('idle');
+  const [saveLoading, setSaveLoading] = useState(false);
 
   const loadConnections = useCallback(async () => {
     try {
@@ -173,31 +196,71 @@ function DirectProvidersSection() {
     }
   };
 
-  // connectedProviderIds and connectionsByProvider available for future health display
-  void connections.map((c) => c.provider);
+  const handleTestKey = async () => {
+    if (!activeProvider || !apiKeyInput.trim()) return;
+    setTestResult('testing');
+    try {
+      const res = await fetch('/api/auth/provider/apikey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: activeProvider, apiKey: apiKeyInput.trim(), testOnly: true }),
+      });
+      setTestResult(res.ok ? 'success' : 'fail');
+    } catch {
+      setTestResult('fail');
+    }
+  };
+
+  const handleSaveKey = async () => {
+    if (!activeProvider || !apiKeyInput.trim()) return;
+    setSaveLoading(true);
+    try {
+      const res = await fetch('/api/auth/provider/apikey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: activeProvider, apiKey: apiKeyInput.trim() }),
+      });
+      if (res.ok) {
+        setActiveProvider(null);
+        setApiKeyInput('');
+        setTestResult('idle');
+        setShowPicker(false);
+        await loadConnections();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Opslaan mislukt');
+      }
+    } finally {
+      setSaveLoading(false);
+    }
+  };
+
+  const connectedIds = new Set(connections.map((c) => c.provider));
+  const activeProviderDef = activeProvider
+    ? getAllProviders().find((p) => p.id === activeProvider)
+    : null;
 
   return (
     <div className="flex flex-col gap-[1rem]">
+      {/* Connected providers list */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-[1rem]">Direct Provider Connections</CardTitle>
+          <CardTitle className="text-[1rem]">Verbonden Providers</CardTitle>
           <CardDescription>
-            OAuth verbindingen voor directe API calls. Admin AI calls gaan via
-            deze verbindingen in plaats van OpenRouter.
+            Directe API verbindingen. AI calls gaan via deze providers in plaats van OpenRouter.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-[0.75rem]">
           {loading && (
             <div className="flex items-center gap-[0.5rem] text-muted-foreground">
               <Loader2 className="h-[1rem] w-[1rem] animate-spin" />
-              Loading...
+              Laden...
             </div>
           )}
 
           {!loading && connections.length === 0 && (
             <p className="text-[0.875rem] text-muted-foreground">
-              Geen providers verbonden. Verbind een provider om directe API
-              calls te maken.
+              Geen providers verbonden. Voeg een provider toe om directe API calls te maken.
             </p>
           )}
 
@@ -215,11 +278,10 @@ function DirectProvidersSection() {
                 <p className="font-medium text-[0.875rem]">
                   {PROVIDER_LABELS[conn.provider] || conn.provider}
                 </p>
-                {conn.email && (
-                  <p className="text-[0.75rem] text-muted-foreground">
-                    {conn.email}
-                  </p>
-                )}
+                <p className="text-[0.6875rem] text-muted-foreground">
+                  {conn.authType === 'oauth' ? 'OAuth' : 'API Key'}
+                  {conn.email ? ` · ${conn.email}` : ''}
+                </p>
                 {!conn.isActive && (
                   <p className="text-[0.75rem] text-red-500">
                     Verbinding verlopen — vernieuw of verbind opnieuw
@@ -227,25 +289,10 @@ function DirectProvidersSection() {
                 )}
               </div>
               <div className="flex gap-[0.5rem]">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRefresh(conn.id)}
-                  disabled={actionLoading === conn.id}
-                >
-                  {actionLoading === conn.id ? (
-                    <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-[0.875rem] w-[0.875rem]" />
-                  )}
+                <Button variant="outline" size="sm" onClick={() => handleRefresh(conn.id)} disabled={actionLoading === conn.id}>
+                  {actionLoading === conn.id ? <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin" /> : <RefreshCw className="h-[0.875rem] w-[0.875rem]" />}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleDisconnect(conn.id)}
-                  disabled={actionLoading === conn.id}
-                  className="text-red-500 hover:text-red-600"
-                >
+                <Button variant="outline" size="sm" onClick={() => handleDisconnect(conn.id)} disabled={actionLoading === conn.id} className="text-red-500 hover:text-red-600">
                   <X className="h-[0.875rem] w-[0.875rem]" />
                 </Button>
               </div>
@@ -253,18 +300,119 @@ function DirectProvidersSection() {
           ))}
 
           {!loading && (
-            <div className="flex flex-wrap gap-[0.5rem] mt-[0.5rem]">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => window.location.href = '/setup?step=provider'}
-              >
-                + Provider toevoegen (40+ beschikbaar)
-              </Button>
-            </div>
+            <Button variant="outline" size="sm" className="mt-[0.5rem] w-fit" onClick={() => { setShowPicker(true); setActiveProvider(null); setApiKeyInput(''); setTestResult('idle'); }}>
+              <Plus className="h-[0.875rem] w-[0.875rem] mr-[0.375rem]" />
+              Provider toevoegen
+            </Button>
           )}
         </CardContent>
       </Card>
+
+      {/* Inline provider picker + API key input */}
+      {showPicker && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-[1rem]">
+                {activeProvider ? (
+                  <button type="button" onClick={() => { setActiveProvider(null); setApiKeyInput(''); setTestResult('idle'); }} className="flex items-center gap-[0.375rem] text-muted-foreground hover:text-foreground transition">
+                    <ArrowLeft className="h-[0.875rem] w-[0.875rem]" />
+                    <span>Terug naar providers</span>
+                  </button>
+                ) : (
+                  'Kies een provider'
+                )}
+              </CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => setShowPicker(false)}>
+                <X className="h-[0.875rem] w-[0.875rem]" />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {!activeProvider ? (
+              /* Provider grid — same layout as setup page */
+              <div className="space-y-[1.25rem]">
+                {GROUP_ORDER.map((group) => {
+                  const providers = getProvidersByGroup(group).filter((p) => !connectedIds.has(p.id));
+                  if (providers.length === 0) return null;
+                  return (
+                    <div key={group}>
+                      <p className="text-[0.6875rem] uppercase tracking-[0.15em] text-muted-foreground mb-[0.5rem]">
+                        {GROUP_LABELS[group] || group}
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-[0.5rem]">
+                        {providers.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveProvider(p.id);
+                              setApiKeyInput('');
+                              setTestResult('idle');
+                            }}
+                            className="flex items-center gap-[0.5rem] rounded-[var(--radius)] border px-[0.75rem] py-[0.625rem] text-left text-[0.8125rem] transition hover:bg-accent hover:border-primary"
+                          >
+                            <Key className="h-[0.875rem] w-[0.875rem] text-muted-foreground shrink-0" />
+                            <span className="truncate">{p.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              /* API key input for selected provider */
+              <div className="space-y-[1rem] max-w-[28rem]">
+                <div>
+                  <p className="text-[0.9375rem] font-semibold">{activeProviderDef?.name || activeProvider}</p>
+                  <p className="text-[0.75rem] text-muted-foreground mt-[0.125rem]">
+                    Voer je API key in. Je key wordt versleuteld opgeslagen (AES-256-GCM).
+                  </p>
+                </div>
+
+                <div className="flex gap-[0.5rem]">
+                  <Input
+                    type="password"
+                    placeholder={activeProviderDef?.keyPrefix ? `${activeProviderDef.keyPrefix}...` : 'API key'}
+                    value={apiKeyInput}
+                    onChange={(e) => { setApiKeyInput(e.target.value); setTestResult('idle'); }}
+                    className="flex-1"
+                  />
+                  <Button variant="outline" size="sm" onClick={handleTestKey} disabled={!apiKeyInput.trim() || testResult === 'testing'}>
+                    {testResult === 'testing' ? <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin" /> :
+                     testResult === 'success' ? <CheckCircle2 className="h-[0.875rem] w-[0.875rem] text-green-500" /> :
+                     testResult === 'fail' ? <XCircle className="h-[0.875rem] w-[0.875rem] text-red-500" /> :
+                     <Zap className="h-[0.875rem] w-[0.875rem]" />}
+                    <span className="ml-[0.25rem]">Test</span>
+                  </Button>
+                </div>
+
+                {testResult === 'success' && (
+                  <p className="text-[0.75rem] text-green-500 flex items-center gap-[0.25rem]">
+                    <CheckCircle2 className="h-[0.75rem] w-[0.75rem]" /> Verbinding werkt
+                  </p>
+                )}
+                {testResult === 'fail' && (
+                  <p className="text-[0.75rem] text-red-500 flex items-center gap-[0.25rem]">
+                    <XCircle className="h-[0.75rem] w-[0.75rem]" /> Key is ongeldig of provider onbereikbaar
+                  </p>
+                )}
+
+                <div className="flex gap-[0.5rem]">
+                  <Button onClick={handleSaveKey} disabled={!apiKeyInput.trim() || saveLoading} className="flex-1">
+                    {saveLoading ? <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin mr-[0.375rem]" /> : <Key className="h-[0.875rem] w-[0.875rem] mr-[0.375rem]" />}
+                    Opslaan
+                  </Button>
+                  <Button variant="outline" onClick={() => { setActiveProvider(null); setApiKeyInput(''); setTestResult('idle'); }}>
+                    Annuleer
+                  </Button>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

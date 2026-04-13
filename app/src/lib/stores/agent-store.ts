@@ -4,7 +4,7 @@ interface Agent {
   id: string;
   name: string;
   description: string | null;
-  status: 'IDLE' | 'RUNNING' | 'ERROR';
+  status: 'IDLE' | 'RUNNING' | 'ERROR' | 'PAUSED';
   model: string;
   parentId: string | null;
   children?: Agent[];

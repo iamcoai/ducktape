@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
 
     const amountTotal = orderLines.reduce((sum: number, l: { subtotal: number }) => sum + l.subtotal, 0);
 
-    // Auto-resolve contact if customerName provided (Odoo res.partner pattern)
+    // Auto-resolve contact if customerName is provided.
     let contactId: string | undefined;
     if (customerName) {
       try {

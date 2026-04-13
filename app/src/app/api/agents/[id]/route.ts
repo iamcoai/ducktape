@@ -57,7 +57,34 @@ export async function PATCH(
 
     const parsed = parseBody(AgentUpdateSchema, await req.json());
     if (!parsed.success) return parsed.response;
-    const { name, description, systemPrompt, model, temperature, maxTokens, status } = parsed.data;
+    const {
+      name,
+      description,
+      systemPrompt,
+      model,
+      temperature,
+      maxTokens,
+      tools,
+      status,
+      role,
+      title,
+      icon,
+      capabilities,
+      reportsTo,
+      adapterType,
+      adapterConfig,
+      heartbeatEnabled,
+      pauseReason,
+    } = parsed.data;
+
+    if (reportsTo) {
+      const manager = await prisma.agent.findFirst({
+        where: { id: reportsTo, userId: session.user.id },
+      });
+      if (!manager) {
+        return NextResponse.json({ error: 'Rapporterende assistent niet gevonden' }, { status: 404 });
+      }
+    }
 
     const agent = await prisma.agent.update({
       where: { id },
@@ -68,9 +95,21 @@ export async function PATCH(
         ...(model !== undefined && { model }),
         ...(temperature !== undefined && { temperature }),
         ...(maxTokens !== undefined && { maxTokens }),
+        ...(tools !== undefined && { tools }),
         ...(status !== undefined && { status }),
+        ...(role !== undefined && { role: role || 'general' }),
+        ...(title !== undefined && { title }),
+        ...(icon !== undefined && { icon }),
+        ...(capabilities !== undefined && { capabilities }),
+        ...(reportsTo !== undefined && {
+          reportsToAgent: reportsTo ? { connect: { id: reportsTo } } : { disconnect: true },
+        }),
+        ...(adapterType !== undefined && { adapterType: adapterType || 'process' }),
+        ...(adapterConfig !== undefined && { adapterConfig: adapterConfig ? JSON.stringify(adapterConfig) : null }),
+        ...(heartbeatEnabled !== undefined && { heartbeatEnabled, pausedAt: heartbeatEnabled ? null : new Date() }),
+        ...(pauseReason !== undefined && { pauseReason }),
       },
-      include: { children: true },
+      include: { children: true, parent: true },
     });
 
     return NextResponse.json(agent);

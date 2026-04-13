@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { validateCron, nextCronTickFromExpression } from '@/lib/cron';
+import { resolveNativePaperclipCompany } from '@/lib/paperclip-native';
 
 // GET /api/routines/[id]/triggers
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -43,9 +44,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const nextRunAt = kind === 'cron' && cronExpression
     ? nextCronTickFromExpression(cronExpression, new Date())
     : null;
+  const company = await resolveNativePaperclipCompany();
 
   const trigger = await prisma.routineTrigger.create({
     data: {
+      companyId: company.id,
       routineId: id,
       kind,
       label: label ?? null,

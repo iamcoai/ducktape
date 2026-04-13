@@ -3,53 +3,11 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, SaleOrderCreateSchema } from '@/lib/validate';
 import { resolveContact } from '@/lib/contact-sync';
-
-/* ------------------------------------------------------------------ */
-/*  Helper: generate next sale order number (SO-2026-0001)            */
-/*  Pattern from Odoo ir.sequence: prefix + year + padded counter     */
-/* ------------------------------------------------------------------ */
-async function generateSaleOrderNumber(): Promise<string> {
-  const prefix = 'SO';
-  const year = new Date().getFullYear();
-
-  const seq = await prisma.saleOrderSequence.upsert({
-    where: { prefix_year: { prefix, year } },
-    create: { prefix, year, nextNumber: 2 },
-    update: { nextNumber: { increment: 1 } },
-  });
-
-  const num = seq.nextNumber - 1;
-  return `${prefix}-${year}-${String(num).padStart(4, '0')}`;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Helper: calculate order totals from lines                         */
-/*  Mirrors Odoo sale.order._compute_amounts                          */
-/* ------------------------------------------------------------------ */
-function calculateTotals(
-  lines: Array<{ quantity: number; unitPrice: number; taxPercent?: number; discount?: number }>
-) {
-  let amountUntaxed = 0;
-  let amountTax = 0;
-
-  for (const line of lines) {
-    const disc = line.discount ?? 0;
-    const subtotal = line.quantity * line.unitPrice * (1 - disc / 100);
-    const tax = subtotal * ((line.taxPercent ?? 21) / 100);
-    amountUntaxed += subtotal;
-    amountTax += tax;
-  }
-
-  return {
-    amountUntaxed: Math.round(amountUntaxed * 100) / 100,
-    amountTax: Math.round(amountTax * 100) / 100,
-    amountTotal: Math.round((amountUntaxed + amountTax) * 100) / 100,
-  };
-}
+import { calculateSaleOrderTotals, generateSaleOrderNumber } from '@/lib/sales';
 
 /* ------------------------------------------------------------------ */
 /*  GET  /api/sales — list all sale orders                            */
-/*  Mirrors Odoo sale.order list view with search/filter              */
+/*  Sale order list with search and filters                           */
 /* ------------------------------------------------------------------ */
 export async function GET(req: NextRequest) {
   try {
@@ -64,7 +22,7 @@ export async function GET(req: NextRequest) {
 
     const where: Record<string, unknown> = {};
 
-    // Non-admins only see their own orders (Odoo ir.rule pattern)
+    // Non-admins only see their own orders.
     if (session.user.role !== 'ADMIN') {
       where.userId = session.user.id;
     }
@@ -96,7 +54,7 @@ export async function GET(req: NextRequest) {
 
 /* ------------------------------------------------------------------ */
 /*  POST  /api/sales — create a new sale order with lines             */
-/*  Mirrors Odoo sale.order.create() + sale.order.line.create()       */
+/*  Create a sale order and its line items                            */
 /* ------------------------------------------------------------------ */
 export async function POST(req: NextRequest) {
   try {
@@ -109,20 +67,28 @@ export async function POST(req: NextRequest) {
     const parsed = parseBody(SaleOrderCreateSchema, body);
     if (!parsed.success) return parsed.response;
 
-    const { lines, dateOrder, validityDate, ...rest } = parsed.data;
-    const totals = calculateTotals(lines);
+    const { lines, dateOrder, validityDate, contactId: explicitContactId, projectId, ...rest } = parsed.data;
+    const totals = calculateSaleOrderTotals(lines);
     const number = await generateSaleOrderNumber();
 
-    // Auto-resolve contact (Odoo res.partner pattern)
-    let contactId: string | undefined;
-    if (rest.customerName) {
+    // Many2one wins. Otherwise auto-resolve from the customer name.
+    let contactId: string | null = explicitContactId ?? null;
+    if (contactId) {
+      const partner = await prisma.contact.findUnique({ where: { id: contactId } });
+      if (!partner) {
+        return NextResponse.json({ error: 'Contact niet gevonden' }, { status: 404 });
+      }
+      // Backfill display fields
+      if (!rest.customerName) rest.customerName = partner.name;
+      if (!rest.customerEmail && partner.email) rest.customerEmail = partner.email;
+    } else if (rest.customerName) {
       try {
-        contactId = await resolveContact({
+        contactId = (await resolveContact({
           name: rest.customerName,
           email: rest.customerEmail,
           userId: session.user.id,
           isCustomer: true,
-        });
+        })) ?? null;
       } catch (e) {
         console.warn('[SALES_POST] resolveContact failed:', e);
       }
@@ -132,7 +98,8 @@ export async function POST(req: NextRequest) {
       data: {
         number,
         ...rest,
-        contactId: contactId ?? null,
+        contactId,
+        projectId: projectId ?? null,
         customerEmail: rest.customerEmail || null,
         customerAddress: rest.customerAddress || null,
         paymentTerms: rest.paymentTerms || null,

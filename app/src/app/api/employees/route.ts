@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, EmployeeCreateSchema } from '@/lib/validate';
+import { syncUserForEmployee } from '@/lib/actor-sync';
 
 export async function GET(req: NextRequest) {
   try {
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
     const employees = await prisma.employee.findMany({
       where,
       include: {
+        user: { select: { id: true, name: true, email: true, role: true, aiEnabled: true } },
         department: true,
         manager: { select: { id: true, name: true, avatar: true } },
         jobPosition: { select: { id: true, title: true } },
@@ -75,7 +77,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const employee = await prisma.employee.create({
+    const createdEmployee = await prisma.employee.create({
       data: {
         name: data.name,
         email: data.email || null,
@@ -93,12 +95,15 @@ export async function POST(req: NextRequest) {
         status: data.status || 'active',
         avatar: data.avatar || null,
       },
-      include: {
-        department: true,
-        manager: { select: { id: true, name: true } },
-        jobPosition: { select: { id: true, title: true } },
-        skills: true,
-      },
+    });
+
+    await syncUserForEmployee(prisma, {
+      employeeId: createdEmployee.id,
+      userId: createdEmployee.userId,
+      name: createdEmployee.name,
+      email: createdEmployee.email,
+      avatar: createdEmployee.avatar,
+      status: createdEmployee.status as 'active' | 'archived',
     });
 
     // Update job position employee count
@@ -109,6 +114,17 @@ export async function POST(req: NextRequest) {
         data: { employeeCount: count },
       });
     }
+
+    const employee = await prisma.employee.findUnique({
+      where: { id: createdEmployee.id },
+      include: {
+        user: { select: { id: true, name: true, email: true, role: true, aiEnabled: true } },
+        department: true,
+        manager: { select: { id: true, name: true } },
+        jobPosition: { select: { id: true, title: true } },
+        skills: true,
+      },
+    });
 
     return NextResponse.json(employee, { status: 201 });
   } catch (error) {

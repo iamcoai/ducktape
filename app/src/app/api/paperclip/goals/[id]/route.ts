@@ -1,15 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { paperclipFetch, paperclipGet, PAPERCLIP_COMPANY_ID } from '@/lib/paperclip';
-
-type GoalItem = {
-  id: string;
-  title: string;
-  level: string;
-  status: string;
-  parentId: string | null;
-  [key: string]: unknown;
-};
+import { deleteNativeGoal, getNativeGoal, updateNativeGoal } from '@/lib/paperclip-native';
 
 export async function GET(
   _req: NextRequest,
@@ -20,27 +11,12 @@ export async function GET(
 
   const { id } = await params;
   try {
-    // Fetch the goal and all company goals in parallel to build ancestry
-    const [goal, allGoals] = await Promise.all([
-      paperclipGet<GoalItem>(`/goals/${id}`),
-      PAPERCLIP_COMPANY_ID
-        ? paperclipGet<GoalItem[]>(`/companies/${PAPERCLIP_COMPANY_ID}/goals`)
-        : Promise.resolve([] as GoalItem[]),
-    ]);
-
-    // Build full ancestry chain by traversing parentId
-    // Reference: Paperclip goalService — ancestry traversal pattern
-    const goalMap = new Map(allGoals.map((g) => [g.id, g]));
-    const ancestors: GoalItem[] = [];
-    let cursor = goal.parentId ? goalMap.get(goal.parentId) : undefined;
-    while (cursor) {
-      ancestors.unshift(cursor); // prepend so chain is root → parent order
-      cursor = cursor.parentId ? goalMap.get(cursor.parentId) : undefined;
-    }
-
-    return NextResponse.json({ ...goal, ancestors });
-  } catch {
-    return NextResponse.json({ error: 'Paperclip niet beschikbaar' }, { status: 503 });
+    const goal = await getNativeGoal(id);
+    if (!goal) return NextResponse.json({ error: 'Doel niet gevonden' }, { status: 404 });
+    return NextResponse.json(goal);
+  } catch (error) {
+    console.error('[PAPERCLIP_GOAL_NATIVE_GET]', error);
+    return NextResponse.json({ error: 'Doel niet beschikbaar' }, { status: 500 });
   }
 }
 
@@ -55,14 +31,12 @@ export async function PATCH(
   const { id } = await params;
   try {
     const body = await req.json();
-    const res = await paperclipFetch(`/goals/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(`${res.status}`);
-    return NextResponse.json(await res.json());
-  } catch {
-    return NextResponse.json({ error: 'Paperclip niet beschikbaar' }, { status: 503 });
+    const result = await updateNativeGoal(id, body);
+    if (!result) return NextResponse.json({ error: 'Doel niet gevonden' }, { status: 404 });
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error('[PAPERCLIP_GOAL_NATIVE_PATCH]', error);
+    return NextResponse.json({ error: 'Doel bijwerken mislukt' }, { status: 500 });
   }
 }
 
@@ -76,10 +50,10 @@ export async function DELETE(
 
   const { id } = await params;
   try {
-    const res = await paperclipFetch(`/goals/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(`${res.status}`);
+    await deleteNativeGoal(id);
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: 'Paperclip niet beschikbaar' }, { status: 503 });
+  } catch (error) {
+    console.error('[PAPERCLIP_GOAL_NATIVE_DELETE]', error);
+    return NextResponse.json({ error: 'Doel verwijderen mislukt' }, { status: 500 });
   }
 }

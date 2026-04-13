@@ -21,7 +21,7 @@ async function generateInvoiceNumber(): Promise<string> {
 
 /* ------------------------------------------------------------------ */
 /*  POST  /api/sales/[id]/confirm — confirm order + create invoice    */
-/*  Mirrors Odoo sale.order.action_confirm() →                        */
+/*  Confirm a sale order and create the linked invoice when needed.   */
 /*    sale.order._create_invoices()                                   */
 /* ------------------------------------------------------------------ */
 export async function POST(
@@ -48,7 +48,7 @@ export async function POST(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    // Only draft or sent orders can be confirmed (Odoo: button invisible when state != draft/sent)
+    // Only draft or sent orders can be confirmed.
     if (!['draft', 'sent'].includes(order.status)) {
       return NextResponse.json(
         { error: `Order in status "${order.status}" kan niet worden bevestigd` },
@@ -66,7 +66,7 @@ export async function POST(
     // Generate invoice number
     const invoiceNumber = await generateInvoiceNumber();
 
-    // Create linked invoice from order lines (Odoo _create_invoices pattern)
+    // Create the linked invoice from order lines.
     const invoice = await prisma.invoice.create({
       data: {
         number: invoiceNumber,

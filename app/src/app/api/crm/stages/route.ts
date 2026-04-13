@@ -20,7 +20,7 @@ export async function GET() {
       },
     });
 
-    // If no stages exist, seed default stages (from Odoo crm_stage_data.xml)
+    // If no stages exist, seed the default CRM stages.
     if (stages.length === 0) {
       const defaultStages = [
         { name: 'Nieuw', sequence: 1, color: '#6366F1', isWon: false },

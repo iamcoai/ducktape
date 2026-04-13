@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
 import { parseBody, AgentCreateSchema } from '@/lib/validate';
 import { canCreateAgent, logSandboxViolation } from '@/lib/sandbox-enforcer';
+import { workspaceUserSelect } from '@/lib/workspace-actor';
+import { resolveNativePaperclipCompany } from '@/lib/paperclip-native';
 
 export async function GET() {
   try {
@@ -13,7 +15,13 @@ export async function GET() {
 
     const agents = await prisma.agent.findMany({
       where: { userId: session.user.id },
-      include: { children: true },
+      include: {
+        children: true,
+        parent: true,
+        user: {
+          select: workspaceUserSelect,
+        },
+      },
       orderBy: { createdAt: 'asc' },
     });
 
@@ -43,7 +51,25 @@ export async function POST(req: NextRequest) {
 
     const parsed = parseBody(AgentCreateSchema, await req.json());
     if (!parsed.success) return parsed.response;
-    const { name, description, systemPrompt, model, parentId, temperature, maxTokens } = parsed.data;
+    const {
+      name,
+      description,
+      systemPrompt,
+      model,
+      parentId,
+      temperature,
+      maxTokens,
+      tools,
+      role,
+      title,
+      icon,
+      capabilities,
+      reportsTo,
+      adapterType,
+      adapterConfig,
+      heartbeatEnabled,
+      pauseReason,
+    } = parsed.data;
 
     /* Validate parent belongs to same user if specified */
     if (parentId) {
@@ -58,6 +84,20 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (reportsTo) {
+      const manager = await prisma.agent.findFirst({
+        where: { id: reportsTo, userId: session.user.id },
+      });
+      if (!manager) {
+        return NextResponse.json(
+          { error: 'Rapporterende assistent niet gevonden' },
+          { status: 404 }
+        );
+      }
+    }
+
+    const company = await resolveNativePaperclipCompany();
+
     const agent = await prisma.agent.create({
       data: {
         name,
@@ -67,9 +107,27 @@ export async function POST(req: NextRequest) {
         parentId: parentId ?? null,
         temperature: temperature ?? 0.7,
         maxTokens: maxTokens ?? 4096,
+        tools: tools ?? null,
+        role: role || 'general',
+        title: title ?? null,
+        icon: icon ?? null,
+        capabilities: capabilities ?? null,
+        reportsTo: reportsTo ?? null,
+        adapterType: adapterType || 'process',
+        adapterConfig: adapterConfig ? JSON.stringify(adapterConfig) : null,
+        heartbeatEnabled: heartbeatEnabled ?? true,
+        pauseReason: pauseReason ?? null,
+        pausedAt: heartbeatEnabled === false ? new Date() : null,
+        companyId: company.id,
         userId: session.user.id,
       },
-      include: { children: true },
+      include: {
+        children: true,
+        parent: true,
+        user: {
+          select: workspaceUserSelect,
+        },
+      },
     });
 
     return NextResponse.json(agent, { status: 201 });

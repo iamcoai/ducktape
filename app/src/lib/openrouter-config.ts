@@ -1,8 +1,11 @@
 import { prisma } from '@/lib/prisma';
 import { decrypt } from '@/lib/encryption';
+import { resolveProviderCredentialOrder, getDecryptedCredential } from '@/lib/providers/auth-profiles';
 
 /**
- * Get the active OpenRouter API key (from DB or env).
+ * Get the global OpenRouter API key (from AppSettings or env).
+ * This is the team/admin fallback — for per-user BYOK use
+ * getOpenRouterApiKeyForUser(userId) instead.
  */
 export async function getOpenRouterApiKey(): Promise<string> {
   const stored = await prisma.appSettings.findUnique({
@@ -18,6 +21,25 @@ export async function getOpenRouterApiKey(): Promise<string> {
   }
 
   return process.env.OPENROUTER_API_KEY || '';
+}
+
+/**
+ * Get the OpenRouter API key for a specific user (BYOK first, then fallback).
+ * Resolution order:
+ *   1. User's own ProviderConnection (provider='openrouter') — BYOK default
+ *   2. Global AppSettings `openrouter_api_key` — admin/team fallback
+ *   3. process.env.OPENROUTER_API_KEY — server-level fallback
+ * Returns an empty string if none are configured.
+ */
+export async function getOpenRouterApiKeyForUser(userId: string | null | undefined): Promise<string> {
+  if (userId) {
+    const credentials = await resolveProviderCredentialOrder(userId, 'openrouter');
+    for (const credential of credentials) {
+      const decrypted = await getDecryptedCredential(credential.id);
+      if (decrypted?.apiKey) return decrypted.apiKey;
+    }
+  }
+  return getOpenRouterApiKey();
 }
 
 /**

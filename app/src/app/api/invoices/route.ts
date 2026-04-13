@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     const parsed = parseBody(InvoiceCreateSchema, body);
     if (!parsed.success) return parsed.response;
 
-    const { lines, date, dueDate, ...rest } = parsed.data;
+    const { lines, date, dueDate, contactId: explicitContactId, projectId, ...rest } = parsed.data;
     const type = rest.type || 'invoice';
 
     // Calculate totals
@@ -120,17 +120,24 @@ export async function POST(req: NextRequest) {
     // Generate invoice number
     const number = await generateInvoiceNumber(type);
 
-    // Auto-resolve contact (Odoo res.partner pattern)
-    let contactId: string | undefined;
-    if (rest.customerName) {
+    // Many2one wins. Otherwise auto-resolve from the customer name.
+    let contactId: string | null = explicitContactId ?? null;
+    if (contactId) {
+      const partner = await prisma.contact.findUnique({ where: { id: contactId } });
+      if (!partner) {
+        return NextResponse.json({ error: 'Contact niet gevonden' }, { status: 404 });
+      }
+      if (!rest.customerName) rest.customerName = partner.name;
+      if (!rest.customerEmail && partner.email) rest.customerEmail = partner.email;
+    } else if (rest.customerName) {
       try {
-        contactId = await resolveContact({
+        contactId = (await resolveContact({
           name: rest.customerName,
           email: rest.customerEmail,
           userId: session.user.id,
           isCustomer: type === 'invoice' || type === 'credit_note',
           isSupplier: type === 'bill',
-        });
+        })) ?? null;
       } catch (e) {
         console.warn('[INVOICE_POST] resolveContact failed:', e);
       }
@@ -141,7 +148,8 @@ export async function POST(req: NextRequest) {
         number,
         type,
         ...rest,
-        contactId: contactId ?? null,
+        contactId,
+        projectId: projectId ?? null,
         customerEmail: rest.customerEmail || null,
         customerAddress: rest.customerAddress || null,
         notes: rest.notes || null,

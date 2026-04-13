@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { Bell, Search, Moon, Sun, User, Check } from 'lucide-react';
+import { CoCeoHeaderIcon } from '@/components/co-ceo/CoCeoHeaderIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -90,7 +91,7 @@ export function AppHeader() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-30 flex h-[3.5rem] items-center gap-[1rem] border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-[1.5rem] transition-all duration-300',
+        'sticky top-0 z-30 flex h-[3.5rem] items-center gap-[1rem] sf-header-glass px-[1.5rem] transition-all duration-300',
         isOpen ? 'md:ml-[16rem]' : 'md:ml-[4rem]'
       )}
     >
@@ -99,11 +100,14 @@ export function AppHeader() {
         <Search className="absolute left-[0.75rem] top-1/2 -translate-y-1/2 h-[1rem] w-[1rem] text-muted-foreground" />
         <Input
           placeholder="Zoeken..."
-          className="pl-[2.25rem] h-[2.25rem] bg-muted/50"
+          className="pl-[2.25rem] h-[2.25rem] bg-[#F8FAFC] border-[#E5E7EB] text-[#334155] placeholder:text-[#94A3B8]"
         />
       </div>
 
       <div className="flex items-center gap-[0.5rem] ml-auto">
+        {/* Co-CEO Alex */}
+        <CoCeoHeaderIcon />
+
         {/* Theme Toggle */}
         <Button
           variant="ghost"

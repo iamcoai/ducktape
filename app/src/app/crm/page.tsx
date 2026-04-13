@@ -1,33 +1,41 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+/**
+ * CRM — pipeline + grid Drive‑style rebuild.
+ *
+ * Layout: secondary white sidebar with NIEUW + view filters (Pipeline /
+ * Lijst / Klanten / Gewonnen / Verloren), top bar with search + view
+ * toggle. Main area is a horizontal Kanban pipeline of CrmStage columns
+ * by default; list view shows the same data as a flat tabel.
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  useDroppable,
-  type DragStartEvent,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+  Plus,
+  Search,
+  X,
+  LayoutGrid,
+  List as ListIcon,
+  Trophy,
+  Frown,
+  Pin,
+  Users as UsersIcon,
+  TrendingUp,
+  Building2,
+  User as UserIcon,
+} from 'lucide-react';
+import { CompaniesSpreadsheetView } from '@/components/crm/CompaniesSpreadsheetView';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -35,33 +43,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
-import {
-  Plus,
-  Search,
-  Star,
-  Phone,
-  Mail,
-  Building2,
-  Euro,
-  TrendingUp,
-  Trophy,
-  XCircle,
-  Loader2,
-  GripVertical,
-  Calendar,
-  User,
-  Target,
-} from 'lucide-react';
-
-/* ---------- Types ---------- */
+import { Many2One, type Many2OneOption } from '@/components/ui/many2one';
+import { cn } from '@/lib/utils';
+import { formatRelativeTime } from '@/lib/knowledge/file-utils';
 
 interface CrmStage {
   id: string;
@@ -69,763 +53,738 @@ interface CrmStage {
   sequence: number;
   isWon: boolean;
   color: string;
-  fold: boolean;
-  _count: { leads: number };
 }
 
 interface CrmLead {
   id: string;
   name: string;
-  type: string;
+  type: 'lead' | 'opportunity';
   priority: string;
-  tags: string;
+  stageId: string;
+  stage?: { id: string; name: string; isWon: boolean };
   expectedRevenue: number;
+  recurringRevenue: number;
   probability: number;
   contactName: string | null;
   partnerName: string | null;
   email: string | null;
   phone: string | null;
-  mobile: string | null;
-  website: string | null;
-  function: string | null;
-  street: string | null;
   city: string | null;
-  zip: string | null;
-  country: string | null;
-  source: string | null;
-  medium: string | null;
-  campaign: string | null;
-  description: string | null;
-  stageId: string;
-  userId: string;
-  wonStatus: string;
-  dateDeadline: string | null;
-  dateClosed: string | null;
-  dateOpen: string | null;
-  stage: { id: string; name: string; color: string; isWon: boolean };
-  lostReason: { id: string; name: string } | null;
-  _count: { activities: number };
+  owner: { id: string; name: string | null; email: string } | null;
+  contact: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
 }
 
-interface PipelineStats {
-  totalLeads: number;
-  activeLeads: number;
-  wonLeads: number;
-  lostLeads: number;
-  winRate: number;
-  pipelineRevenue: number;
-  wonRevenue: number;
-  stageStats: Array<{
-    id: string;
-    name: string;
-    color: string;
-    count: number;
-  }>;
-}
-
-/* ---------- Priority helpers ---------- */
-
-const PRIORITY_LABELS: Record<string, string> = {
-  '0': 'Laag',
-  '1': 'Normaal',
-  '2': 'Hoog',
-  '3': 'Urgent',
-};
-
-const PRIORITY_COLORS: Record<string, string> = {
-  '0': 'text-muted-foreground',
-  '1': 'text-yellow-500',
-  '2': 'text-orange-500',
-  '3': 'text-red-500',
-};
-
-function PriorityStars({ priority }: { priority: string }) {
-  const count = parseInt(priority) + 1;
-  return (
-    <div className="flex gap-[0.125rem]">
-      {[1, 2, 3, 4].map(i => (
-        <Star
-          key={i}
-          className={`h-[0.75rem] w-[0.75rem] ${i <= count ? PRIORITY_COLORS[priority] + ' fill-current' : 'text-muted-foreground/30'}`}
-        />
-      ))}
-    </div>
-  );
-}
-
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('nl-NL', {
-    style: 'currency',
-    currency: 'EUR',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-/* ---------- Droppable Column ---------- */
-
-function StageColumn({
-  stage,
-  leads,
-  onClickLead,
-  columnRevenue,
-}: {
-  stage: CrmStage;
-  leads: CrmLead[];
-  onClickLead: (lead: CrmLead) => void;
-  columnRevenue: number;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: stage.id });
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`flex min-w-[18rem] max-w-[18rem] flex-col rounded-[var(--radius)] border bg-muted/30 transition-colors ${
-        isOver ? 'border-primary/50 bg-primary/5' : ''
-      }`}
-    >
-      {/* Column header */}
-      <div className="flex items-center gap-[0.5rem] border-b px-[0.75rem] py-[0.5rem]">
-        <div
-          className="h-[0.75rem] w-[0.75rem] rounded-full shrink-0"
-          style={{ backgroundColor: stage.color }}
-        />
-        <span className="text-[0.875rem] font-semibold truncate">{stage.name}</span>
-        <Badge variant="secondary" className="ml-auto text-[0.75rem]">
-          {leads.length}
-        </Badge>
-      </div>
-
-      {/* Revenue subtotal */}
-      {columnRevenue > 0 && (
-        <div className="px-[0.75rem] py-[0.25rem] text-[0.75rem] text-muted-foreground">
-          {formatCurrency(columnRevenue)}
-        </div>
-      )}
-
-      {/* Lead cards */}
-      <ScrollArea className="flex-1 p-[0.5rem]" style={{ maxHeight: 'calc(100vh - 16rem)' }}>
-        <div className="flex flex-col gap-[0.5rem]">
-          <SortableContext
-            items={leads.map(l => l.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            {leads.map(lead => (
-              <LeadCard key={lead.id} lead={lead} onClick={() => onClickLead(lead)} />
-            ))}
-          </SortableContext>
-          {leads.length === 0 && (
-            <p className="py-[2rem] text-center text-[0.75rem] text-muted-foreground">
-              Geen leads
-            </p>
-          )}
-        </div>
-      </ScrollArea>
-    </div>
-  );
-}
-
-/* ---------- Draggable Lead Card ---------- */
-
-function LeadCard({ lead, onClick, isOverlay }: { lead: CrmLead; onClick?: () => void; isOverlay?: boolean }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: lead.id, data: { lead } });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...attributes}
-      {...listeners}
-      className={`rounded-[var(--radius)] border bg-card cursor-grab active:cursor-grabbing transition-shadow select-none ${
-        isDragging && !isOverlay ? 'opacity-30' : ''
-      } ${isOverlay ? 'shadow-lg ring-1 ring-primary/20 rotate-2' : 'hover:shadow-md'}`}
-      onClick={() => { if (!isDragging && onClick) onClick(); }}
-    >
-      <div className="p-[0.75rem]">
-        <div className="flex items-start justify-between gap-[0.5rem]">
-          <p className="text-[0.8125rem] font-medium leading-tight line-clamp-2">{lead.name}</p>
-          <GripVertical className="h-[0.875rem] w-[0.875rem] shrink-0 text-muted-foreground/40" />
-        </div>
-
-        {lead.partnerName && (
-          <div className="mt-[0.375rem] flex items-center gap-[0.25rem] text-[0.75rem] text-muted-foreground">
-            <Building2 className="h-[0.75rem] w-[0.75rem]" />
-            <span className="truncate">{lead.partnerName}</span>
-          </div>
-        )}
-
-        <div className="mt-[0.375rem] flex items-center justify-between">
-          {lead.expectedRevenue > 0 && (
-            <span className="text-[0.8125rem] font-semibold text-emerald-600">
-              {formatCurrency(lead.expectedRevenue)}
-            </span>
-          )}
-          <PriorityStars priority={lead.priority} />
-        </div>
-
-        <div className="mt-[0.375rem] flex items-center justify-between">
-          <Badge variant="outline" className="text-[0.625rem]">
-            {lead.probability}%
-          </Badge>
-          {lead.contactName && (
-            <span className="text-[0.6875rem] text-muted-foreground truncate ml-[0.25rem]">
-              {lead.contactName}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Lead Detail Sheet ---------- */
-
-function LeadDetailSheet({
-  lead,
-  stages,
-  open,
-  onClose,
-  onUpdate,
-}: {
-  lead: CrmLead | null;
-  stages: CrmStage[];
-  open: boolean;
-  onClose: () => void;
-  onUpdate: (id: string, data: Record<string, unknown>) => Promise<void>;
-}) {
-  if (!lead) return null;
-
-  return (
-    <Sheet open={open} onOpenChange={v => !v && onClose()}>
-      <SheetContent className="w-[32rem] max-w-full overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle className="text-[1.125rem]">{lead.name}</SheetTitle>
-        </SheetHeader>
-
-        <div className="mt-[1rem] space-y-[1rem]">
-          {/* Stage & Status */}
-          <div className="flex items-center gap-[0.5rem]">
-            <Badge style={{ backgroundColor: lead.stage.color, color: '#fff' }}>
-              {lead.stage.name}
-            </Badge>
-            <Badge variant={lead.wonStatus === 'won' ? 'default' : lead.wonStatus === 'lost' ? 'destructive' : 'outline'}>
-              {lead.wonStatus === 'won' ? 'Gewonnen' : lead.wonStatus === 'lost' ? 'Verloren' : 'In behandeling'}
-            </Badge>
-            <PriorityStars priority={lead.priority} />
-          </div>
-
-          {/* Quick actions */}
-          <div className="flex gap-[0.5rem]">
-            {lead.wonStatus === 'pending' && (
-              <>
-                <Button
-                  size="sm"
-                  variant="default"
-                  className="bg-emerald-600 hover:bg-emerald-700"
-                  onClick={() => onUpdate(lead.id, { wonStatus: 'won' })}
-                >
-                  <Trophy className="mr-[0.25rem] h-[0.875rem] w-[0.875rem]" />
-                  Gewonnen
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => onUpdate(lead.id, { wonStatus: 'lost' })}
-                >
-                  <XCircle className="mr-[0.25rem] h-[0.875rem] w-[0.875rem]" />
-                  Verloren
-                </Button>
-              </>
-            )}
-          </div>
-
-          <Separator />
-
-          {/* Revenue info */}
-          <div className="grid grid-cols-2 gap-[0.75rem]">
-            <div>
-              <p className="text-[0.75rem] text-muted-foreground">Verwachte omzet</p>
-              <p className="text-[1rem] font-semibold">{formatCurrency(lead.expectedRevenue)}</p>
-            </div>
-            <div>
-              <p className="text-[0.75rem] text-muted-foreground">Kans</p>
-              <p className="text-[1rem] font-semibold">{lead.probability}%</p>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Contact info */}
-          <div className="space-y-[0.5rem]">
-            <h4 className="text-[0.875rem] font-semibold">Contactgegevens</h4>
-            {lead.contactName && (
-              <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
-                <User className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-                <span>{lead.contactName}</span>
-                {lead.function && <span className="text-muted-foreground">({lead.function})</span>}
-              </div>
-            )}
-            {lead.partnerName && (
-              <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
-                <Building2 className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-                <span>{lead.partnerName}</span>
-              </div>
-            )}
-            {lead.email && (
-              <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
-                <Mail className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-                <a href={`mailto:${lead.email}`} className="text-primary hover:underline">{lead.email}</a>
-              </div>
-            )}
-            {lead.phone && (
-              <div className="flex items-center gap-[0.5rem] text-[0.8125rem]">
-                <Phone className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-                <a href={`tel:${lead.phone}`} className="text-primary hover:underline">{lead.phone}</a>
-              </div>
-            )}
-            {lead.city && (
-              <div className="flex items-center gap-[0.5rem] text-[0.8125rem] text-muted-foreground">
-                {[lead.street, lead.zip, lead.city, lead.country].filter(Boolean).join(', ')}
-              </div>
-            )}
-          </div>
-
-          {/* UTM / Source */}
-          {(lead.source || lead.medium || lead.campaign) && (
-            <>
-              <Separator />
-              <div className="space-y-[0.5rem]">
-                <h4 className="text-[0.875rem] font-semibold">Herkomst</h4>
-                <div className="grid grid-cols-3 gap-[0.5rem] text-[0.75rem]">
-                  {lead.source && (
-                    <div>
-                      <p className="text-muted-foreground">Bron</p>
-                      <p>{lead.source}</p>
-                    </div>
-                  )}
-                  {lead.medium && (
-                    <div>
-                      <p className="text-muted-foreground">Kanaal</p>
-                      <p>{lead.medium}</p>
-                    </div>
-                  )}
-                  {lead.campaign && (
-                    <div>
-                      <p className="text-muted-foreground">Campagne</p>
-                      <p>{lead.campaign}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Dates */}
-          <Separator />
-          <div className="space-y-[0.5rem]">
-            <h4 className="text-[0.875rem] font-semibold">Datums</h4>
-            <div className="grid grid-cols-2 gap-[0.5rem] text-[0.75rem]">
-              <div>
-                <p className="text-muted-foreground">Aangemaakt</p>
-                <p>{new Date(lead.createdAt).toLocaleDateString('nl-NL')}</p>
-              </div>
-              {lead.dateDeadline && (
-                <div>
-                  <p className="text-muted-foreground">Verwachte sluiting</p>
-                  <p>{new Date(lead.dateDeadline).toLocaleDateString('nl-NL')}</p>
-                </div>
-              )}
-              {lead.dateClosed && (
-                <div>
-                  <p className="text-muted-foreground">Gesloten op</p>
-                  <p>{new Date(lead.dateClosed).toLocaleDateString('nl-NL')}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Description */}
-          {lead.description && (
-            <>
-              <Separator />
-              <div>
-                <h4 className="text-[0.875rem] font-semibold mb-[0.25rem]">Notities</h4>
-                <p className="text-[0.8125rem] text-muted-foreground whitespace-pre-wrap">{lead.description}</p>
-              </div>
-            </>
-          )}
-
-          {/* Activities count */}
-          {lead._count?.activities > 0 && (
-            <>
-              <Separator />
-              <div className="flex items-center gap-[0.5rem] text-[0.8125rem] text-muted-foreground">
-                <Calendar className="h-[0.875rem] w-[0.875rem]" />
-                <span>{lead._count.activities} activiteit(en) gepland</span>
-              </div>
-            </>
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-/* ---------- Main CRM Page ---------- */
+type ViewFilter = 'companies' | 'people' | 'pipeline' | 'all' | 'won' | 'lost' | 'mine';
 
 export default function CrmPage() {
-  const [stages, setStages] = useState<CrmStage[]>([]);
+  const router = useRouter();
   const [leads, setLeads] = useState<CrmLead[]>([]);
-  const [stats, setStats] = useState<PipelineStats | null>(null);
+  const [stages, setStages] = useState<CrmStage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [view, setView] = useState<ViewFilter>('companies');
+  const [listView, setListView] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Dialog state for new lead
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({
+  // Create dialog
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
     name: '',
-    stageId: '',
-    partnerName: '',
     contactName: '',
+    partnerName: '',
     email: '',
-    phone: '',
     expectedRevenue: '',
-    priority: '1',
-    description: '',
+    stageId: '',
+    contactId: null as string | null,
+    contactLabel: null as string | null,
   });
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
-  // Detail panel
-  const [selectedLead, setSelectedLead] = useState<CrmLead | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-
-  // DnD
-  const [draggedLead, setDraggedLead] = useState<CrmLead | null>(null);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
-  );
-
-  const fetchData = useCallback(async () => {
+  const fetchAll = useCallback(async () => {
+    setLoading(true);
     try {
-      const [stagesRes, leadsRes, statsRes] = await Promise.all([
-        fetch('/api/crm/stages').then(r => r.json()),
-        fetch(`/api/crm${search ? `?search=${encodeURIComponent(search)}` : ''}`).then(r => r.json()),
-        fetch('/api/crm/stats').then(r => r.json()),
+      const [lRes, sRes] = await Promise.all([
+        fetch('/api/crm?limit=500'),
+        fetch('/api/crm/stages'),
       ]);
-      setStages(stagesRes);
-      setLeads(leadsRes.leads ?? []);
-      setStats(statsRes);
+      if (lRes.ok) {
+        const data = await lRes.json();
+        setLeads(Array.isArray(data) ? data : data.leads ?? []);
+      }
+      if (sRes.ok) {
+        const data = await sRes.json();
+        const list = Array.isArray(data) ? data : data.stages ?? [];
+        setStages(
+          list.sort((a: CrmStage, b: CrmStage) => a.sequence - b.sequence)
+        );
+      }
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, []);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    fetchAll();
+  }, [fetchAll]);
 
-  // Group leads by stage
-  const leadsByStage = stages.reduce<Record<string, CrmLead[]>>((acc, stage) => {
-    acc[stage.id] = leads.filter(l => l.stageId === stage.id);
-    return acc;
-  }, {});
+  // Filter
+  const filtered = useMemo(() => {
+    let pool = leads;
+    if (view === 'won') pool = pool.filter((l) => l.stage?.isWon);
+    if (view === 'lost') pool = pool.filter((l) => l.stage?.name === 'Verloren' || l.stage?.name === 'Lost');
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      pool = pool.filter(
+        (l) =>
+          l.name.toLowerCase().includes(q) ||
+          (l.contactName ?? '').toLowerCase().includes(q) ||
+          (l.partnerName ?? '').toLowerCase().includes(q) ||
+          (l.email ?? '').toLowerCase().includes(q)
+      );
+    }
+    return pool;
+  }, [leads, view, searchQuery]);
 
-  // Create lead
-  const handleCreate = async () => {
-    if (!form.name || !form.stageId) return;
+  const totalRevenue = useMemo(
+    () => filtered.reduce((s, l) => s + l.expectedRevenue, 0),
+    [filtered]
+  );
+  const wonRevenue = useMemo(
+    () =>
+      leads
+        .filter((l) => l.stage?.isWon)
+        .reduce((s, l) => s + l.expectedRevenue, 0),
+    [leads]
+  );
+
+  function nav(target: ViewFilter) {
+    setView(target);
+    setSearchQuery('');
+  }
+
+  function openCreate() {
+    setCreateForm({
+      name: '',
+      contactName: '',
+      partnerName: '',
+      email: '',
+      expectedRevenue: '',
+      stageId: stages[0]?.id ?? '',
+      contactId: null,
+      contactLabel: null,
+    });
+    setCreateError(null);
+    setCreateOpen(true);
+  }
+
+  /* ---- Many2one fetchers ---- */
+  const fetchContacts = useCallback(
+    async (q: string): Promise<Many2OneOption[]> => {
+      const res = await fetch(
+        `/api/contacts?limit=20${q ? `&search=${encodeURIComponent(q)}` : ''}`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.contacts ?? [];
+      return list.map(
+        (c: { id: string; name: string; email?: string | null; isCompany?: boolean; parent?: { name: string } | null }) => ({
+          id: c.id,
+          label: c.name,
+          hint: c.email ?? c.parent?.name ?? undefined,
+          secondary: c.isCompany ? 'Bedrijf' : 'Persoon',
+        })
+      );
+    },
+    []
+  );
+
+  async function submitCreate() {
+    if (!createForm.name.trim()) {
+      setCreateError('Naam is verplicht.');
+      return;
+    }
+    if (!createForm.stageId) {
+      setCreateError('Kies een stage.');
+      return;
+    }
     setCreating(true);
+    setCreateError(null);
     try {
+      const { contactLabel: _cLabel, ...payload } = createForm;
+      void _cLabel;
       const res = await fetch('/api/crm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...form,
-          expectedRevenue: form.expectedRevenue ? parseFloat(form.expectedRevenue) : 0,
+          ...payload,
+          expectedRevenue: Number(createForm.expectedRevenue) || 0,
+          type: 'lead',
         }),
       });
-      if (res.ok) {
-        setDialogOpen(false);
-        setForm({
-          name: '', stageId: '', partnerName: '', contactName: '',
-          email: '', phone: '', expectedRevenue: '', priority: '1', description: '',
-        });
-        fetchData();
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCreateError(body.error ?? `HTTP ${res.status}`);
+        return;
       }
+      setCreateOpen(false);
+      await fetchAll();
+      if (body.id) router.push(`/crm/${body.id}`);
     } finally {
       setCreating(false);
     }
-  };
-
-  // Update lead
-  const handleUpdate = async (id: string, data: Record<string, unknown>) => {
-    try {
-      const res = await fetch(`/api/crm/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (res.ok) {
-        fetchData();
-        // Refresh detail panel if open
-        if (selectedLead?.id === id) {
-          const updated = await res.json();
-          setSelectedLead(updated);
-        }
-      }
-    } catch (e) {
-      console.error('Update failed:', e);
-    }
-  };
-
-  // DnD handlers
-  const handleDragStart = (event: DragStartEvent) => {
-    const lead = leads.find(l => l.id === event.active.id);
-    if (lead) setDraggedLead(lead);
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    setDraggedLead(null);
-    const { active, over } = event;
-    if (!over) return;
-
-    const leadId = active.id as string;
-    const newStageId = over.id as string;
-    const lead = leads.find(l => l.id === leadId);
-
-    if (lead && lead.stageId !== newStageId) {
-      // Optimistic update
-      setLeads(prev => prev.map(l => l.id === leadId ? { ...l, stageId: newStageId } : l));
-      handleUpdate(leadId, { stageId: newStageId });
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex h-[50vh] items-center justify-center">
-        <Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" />
-      </div>
-    );
   }
 
+  // Group leads by stage for pipeline view
+  const byStage = useMemo(() => {
+    const map = new Map<string, CrmLead[]>();
+    for (const s of stages) map.set(s.id, []);
+    for (const l of filtered) {
+      const arr = map.get(l.stageId);
+      if (arr) arr.push(l);
+    }
+    return map;
+  }, [stages, filtered]);
+
+  const fmt = (n: number) =>
+    new Intl.NumberFormat('nl-NL', {
+      style: 'currency',
+      currency: 'EUR',
+      maximumFractionDigits: 0,
+    }).format(n);
+
+  const title = useMemo(() => {
+    if (view === 'companies') return 'Companies';
+    if (view === 'people') return 'People';
+    if (view === 'pipeline') return 'Pipeline';
+    if (view === 'all') return 'Alle leads';
+    if (view === 'won') return 'Gewonnen';
+    if (view === 'lost') return 'Verloren';
+    if (view === 'mine') return 'Mijn deals';
+    return 'CRM';
+  }, [view]);
+
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex flex-col gap-[1rem] px-[1.5rem] py-[1rem] border-b">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-[1.5rem] font-bold">CRM Pipeline</h1>
-            <p className="text-[0.875rem] text-muted-foreground">
-              Beheer je leads en verkoopkansen
-            </p>
+    <div className="flex h-full bg-[#fafbfd]">
+      {/* SIDEBAR */}
+      <aside className="w-[15rem] shrink-0 border-r bg-white p-[1rem] flex flex-col">
+        <button
+          type="button"
+          onClick={openCreate}
+          className="flex items-center justify-center bg-primary hover:bg-primary/90 rounded-md px-[0.5rem] py-[0.625rem] text-white font-medium text-[0.875rem] transition-colors"
+        >
+          <Plus className="h-[1rem] w-[1rem] mr-[0.25rem]" />
+          NIEUW
+        </button>
+
+        <nav className="mt-[1.5rem] flex flex-col gap-[0.25rem]">
+          <div className="text-[0.625rem] uppercase font-semibold text-gray-primary px-[0.625rem] mb-[0.25rem] tracking-wide">
+            Records
           </div>
-          <Button onClick={() => {
-            if (stages.length > 0 && !form.stageId) {
-              setForm(f => ({ ...f, stageId: stages[0].id }));
+          <SidebarLink
+            icon={<Building2 className="h-[1.125rem] w-[1.125rem]" />}
+            label="Companies"
+            active={view === 'companies'}
+            onClick={() => nav('companies')}
+          />
+          <SidebarLink
+            icon={<UserIcon className="h-[1.125rem] w-[1.125rem]" />}
+            label="People"
+            active={view === 'people'}
+            onClick={() => nav('people')}
+          />
+
+          <div className="text-[0.625rem] uppercase font-semibold text-gray-primary px-[0.625rem] mt-[1rem] mb-[0.25rem] tracking-wide">
+            Deals
+          </div>
+          <SidebarLink
+            icon={<TrendingUp className="h-[1.125rem] w-[1.125rem]" />}
+            label="Pipeline"
+            active={view === 'pipeline'}
+            onClick={() => nav('pipeline')}
+          />
+          <SidebarLink
+            icon={<UsersIcon className="h-[1.125rem] w-[1.125rem]" />}
+            label="Alle leads"
+            active={view === 'all'}
+            count={leads.length}
+            onClick={() => nav('all')}
+          />
+          <SidebarLink
+            icon={<Trophy className="h-[1.125rem] w-[1.125rem]" />}
+            label="Gewonnen"
+            active={view === 'won'}
+            count={leads.filter((l) => l.stage?.isWon).length}
+            onClick={() => nav('won')}
+          />
+          <SidebarLink
+            icon={<Frown className="h-[1.125rem] w-[1.125rem]" />}
+            label="Verloren"
+            active={view === 'lost'}
+            count={
+              leads.filter(
+                (l) => l.stage?.name === 'Verloren' || l.stage?.name === 'Lost'
+              ).length
             }
-            setDialogOpen(true);
-          }}>
-            <Plus className="mr-[0.25rem] h-[1rem] w-[1rem]" />
-            Nieuwe lead
-          </Button>
+            onClick={() => nav('lost')}
+          />
+        </nav>
+
+        <div className="mt-[1.25rem]">
+          <div className="text-[0.625rem] uppercase font-semibold text-gray-primary px-[0.625rem] mb-[0.25rem] tracking-wide">
+            Pipeline waarde
+          </div>
+          <div className="px-[0.625rem] py-[0.5rem] rounded-md bg-[#f6f5fd]">
+            <div className="text-[0.6875rem] text-gray-primary">Totaal</div>
+            <div className="text-[1rem] font-semibold tabular-nums">
+              {fmt(totalRevenue)}
+            </div>
+            <div className="text-[0.6875rem] text-green-600 tabular-nums mt-[0.25rem]">
+              Won: {fmt(wonRevenue)}
+            </div>
+          </div>
         </div>
 
-        {/* Stats bar */}
-        {stats && (
-          <div className="flex flex-wrap gap-[1rem]">
-            <div className="flex items-center gap-[0.375rem] text-[0.8125rem]">
-              <Target className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-              <span className="font-medium">{stats.activeLeads}</span>
-              <span className="text-muted-foreground">actieve leads</span>
+        <div className="mt-auto text-[0.6875rem] text-gray-primary">
+          <p className="m-0">{leads.length} leads</p>
+          <p className="m-0">{stages.length} stages</p>
+        </div>
+      </aside>
+
+      {/* MAIN */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        <div className="border-b bg-white px-[1.5rem] py-[0.75rem] flex items-center gap-[1rem]">
+          <div className="relative flex-1 max-w-[28rem]">
+            <Search className="absolute left-[0.75rem] top-1/2 -translate-y-1/2 h-[1rem] w-[1rem] text-gray-primary" />
+            <Input
+              type="text"
+              placeholder={`Zoeken in ${title.toLowerCase()}...`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-[2.25rem] h-[2.25rem] bg-[#f6f5fd] border-0"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-[0.75rem] top-1/2 -translate-y-1/2 text-gray-primary hover:text-foreground"
+              >
+                <X className="h-[0.875rem] w-[0.875rem]" />
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-[0.5rem] ml-auto">
+            <button
+              type="button"
+              onClick={() => setListView(false)}
+              className={cn(
+                'p-[0.375rem] rounded-md',
+                !listView ? 'text-primary bg-primary/10' : 'text-gray-primary'
+              )}
+              title="Pipeline"
+            >
+              <LayoutGrid className="h-[1rem] w-[1rem]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setListView(true)}
+              className={cn(
+                'p-[0.375rem] rounded-md',
+                listView ? 'text-primary bg-primary/10' : 'text-gray-primary'
+              )}
+              title="Lijst"
+            >
+              <ListIcon className="h-[1rem] w-[1rem]" />
+            </button>
+          </div>
+        </div>
+
+        {view === 'companies' ? (
+          // Companies spreadsheet runs in its own flex-column with the
+          // horizontal scrollbar pinned to the bottom of the viewport.
+          // No outer overflow-auto so the table owns its scroll.
+          <div className="flex-1 min-h-0 min-w-0 flex flex-col px-[1.5rem] pt-[1rem] pb-[0.75rem] h-[calc(100vh-3rem)]">
+            <div className="flex items-center justify-between mb-[1rem] shrink-0">
+              <h2 className="text-xl font-medium m-0">{title}</h2>
             </div>
-            <div className="flex items-center gap-[0.375rem] text-[0.8125rem]">
-              <Euro className="h-[0.875rem] w-[0.875rem] text-emerald-600" />
-              <span className="font-medium">{formatCurrency(stats.pipelineRevenue)}</span>
-              <span className="text-muted-foreground">in pipeline</span>
-            </div>
-            <div className="flex items-center gap-[0.375rem] text-[0.8125rem]">
-              <Trophy className="h-[0.875rem] w-[0.875rem] text-yellow-500" />
-              <span className="font-medium">{formatCurrency(stats.wonRevenue)}</span>
-              <span className="text-muted-foreground">gewonnen</span>
-            </div>
-            <div className="flex items-center gap-[0.375rem] text-[0.8125rem]">
-              <TrendingUp className="h-[0.875rem] w-[0.875rem] text-blue-500" />
-              <span className="font-medium">{stats.winRate}%</span>
-              <span className="text-muted-foreground">winstpercentage</span>
+            <CompaniesSpreadsheetView />
+          </div>
+        ) : (
+          <div className="flex-1 overflow-auto">
+            <div className="px-[1.5rem] py-[1rem]">
+              <div className="flex items-center justify-between mb-[1rem]">
+                <h2 className="text-xl font-medium m-0">{title}</h2>
+                <span className="text-[0.75rem] text-gray-primary">
+                  {filtered.length} leads · {fmt(totalRevenue)}
+                </span>
+              </div>
+
+              {view === 'people' ? (
+                <div className="border-2 border-dashed border-gray-third rounded-md py-[4rem] text-center">
+                  <UserIcon className="mx-auto h-[2rem] w-[2rem] text-gray-primary opacity-60" />
+                  <p className="mt-[0.75rem] text-[0.875rem] text-gray-primary">
+                    People view komt hierna — zelfde spreadsheet, gericht op personen.
+                  </p>
+                </div>
+              ) : loading ? (
+                <p className="text-center py-[3rem] text-gray-primary text-[0.875rem]">
+                  Laden...
+                </p>
+              ) : view === 'pipeline' && !listView ? (
+                <PipelineKanban
+                  stages={stages}
+                  byStage={byStage}
+                  fmt={fmt}
+                  onOpenLead={(id) => router.push(`/crm/${id}`)}
+                />
+              ) : (
+                <LeadsTable
+                  leads={filtered}
+                  fmt={fmt}
+                  onOpenLead={(id) => router.push(`/crm/${id}`)}
+                />
+              )}
             </div>
           </div>
         )}
-
-        {/* Search */}
-        <div className="relative max-w-[20rem]">
-          <Search className="absolute left-[0.75rem] top-1/2 h-[0.875rem] w-[0.875rem] -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Zoek op naam, bedrijf, e-mail..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="pl-[2rem] text-[0.875rem]"
-          />
-        </div>
       </div>
 
-      {/* Kanban pipeline */}
-      <div className="flex-1 overflow-x-auto px-[1rem] py-[1rem]">
-        <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-          <div className="flex gap-[0.75rem]" style={{ minWidth: 'max-content' }}>
-            {stages.map(stage => (
-              <StageColumn
-                key={stage.id}
-                stage={stage}
-                leads={leadsByStage[stage.id] ?? []}
-                columnRevenue={(leadsByStage[stage.id] ?? []).reduce((sum, l) => sum + l.expectedRevenue, 0)}
-                onClickLead={lead => {
-                  setSelectedLead(lead);
-                  setDetailOpen(true);
+      {/* Create dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-w-[34rem]">
+          <DialogHeader>
+            <DialogTitle>Nieuwe lead</DialogTitle>
+            <DialogDescription>
+              Leg een commerciële kans vast. Je kunt later een klant of project
+              koppelen.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-[0.75rem]">
+            <div>
+              <label className="text-[0.75rem] text-gray-primary">Onderwerp</label>
+              <Input
+                value={createForm.name}
+                onChange={(e) =>
+                  setCreateForm((f) => ({ ...f, name: e.target.value }))
+                }
+                placeholder="bv. 50 zonnepanelen voor Acme"
+                autoFocus
+              />
+            </div>
+            <div>
+              <label className="text-[0.75rem] text-gray-primary">
+                Klant (uit Contacten)
+              </label>
+              <Many2One
+                value={createForm.contactId}
+                display={createForm.contactLabel}
+                placeholder="Zoek of maak een contact..."
+                fetchOptions={fetchContacts}
+                onChange={(id, option) =>
+                  setCreateForm((f) => ({
+                    ...f,
+                    contactId: id,
+                    contactLabel: option?.label ?? null,
+                    // Auto-fill the denormalized display names from the picked contact
+                    contactName: option?.label ?? f.contactName,
+                    partnerName: f.partnerName,
+                  }))
+                }
+                quickCreate={{
+                  label: (q) => `+ Nieuw contact "${q}"`,
+                  onCreate: async (q) => {
+                    const res = await fetch('/api/contacts', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        name: q,
+                        type: 'person',
+                        isCustomer: true,
+                      }),
+                    });
+                    if (!res.ok) return null;
+                    const c = await res.json();
+                    return { id: c.id, label: c.name };
+                  },
                 }}
               />
-            ))}
-          </div>
-
-          <DragOverlay>
-            {draggedLead ? <LeadCard lead={draggedLead} isOverlay /> : null}
-          </DragOverlay>
-        </DndContext>
-      </div>
-
-      {/* Lead detail sheet */}
-      <LeadDetailSheet
-        lead={selectedLead}
-        stages={stages}
-        open={detailOpen}
-        onClose={() => {
-          setDetailOpen(false);
-          setSelectedLead(null);
-        }}
-        onUpdate={handleUpdate}
-      />
-
-      {/* Create lead dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-[32rem]">
-          <DialogHeader>
-            <DialogTitle>Nieuwe lead aanmaken</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-[0.75rem] py-[0.5rem]">
-            <div>
-              <label className="text-[0.8125rem] font-medium">Naam *</label>
-              <Input
-                placeholder="Naam van de kans"
-                value={form.name}
-                onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-              />
             </div>
-            <div className="grid grid-cols-2 gap-[0.75rem]">
+            <div className="grid grid-cols-2 gap-[0.5rem]">
               <div>
-                <label className="text-[0.8125rem] font-medium">Fase *</label>
-                <Select value={form.stageId} onValueChange={v => setForm(f => ({ ...f, stageId: v }))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Kies fase" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {stages.map(s => (
-                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-[0.8125rem] font-medium">Prioriteit</label>
-                <Select value={form.priority} onValueChange={v => setForm(f => ({ ...f, priority: v }))}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">Laag</SelectItem>
-                    <SelectItem value="1">Normaal</SelectItem>
-                    <SelectItem value="2">Hoog</SelectItem>
-                    <SelectItem value="3">Urgent</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-[0.75rem]">
-              <div>
-                <label className="text-[0.8125rem] font-medium">Bedrijf</label>
+                <label className="text-[0.75rem] text-gray-primary">
+                  Contactpersoon (vrije tekst)
+                </label>
                 <Input
-                  placeholder="Bedrijfsnaam"
-                  value={form.partnerName}
-                  onChange={e => setForm(f => ({ ...f, partnerName: e.target.value }))}
+                  value={createForm.contactName}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({
+                      ...f,
+                      contactName: e.target.value,
+                    }))
+                  }
                 />
               </div>
               <div>
-                <label className="text-[0.8125rem] font-medium">Contactpersoon</label>
+                <label className="text-[0.75rem] text-gray-primary">
+                  Bedrijf (vrije tekst)
+                </label>
                 <Input
-                  placeholder="Naam contactpersoon"
-                  value={form.contactName}
-                  onChange={e => setForm(f => ({ ...f, contactName: e.target.value }))}
+                  value={createForm.partnerName}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({
+                      ...f,
+                      partnerName: e.target.value,
+                    }))
+                  }
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-[0.75rem]">
+            <div className="grid grid-cols-2 gap-[0.5rem]">
               <div>
-                <label className="text-[0.8125rem] font-medium">E-mail</label>
+                <label className="text-[0.75rem] text-gray-primary">Email</label>
                 <Input
                   type="email"
-                  placeholder="email@voorbeeld.nl"
-                  value={form.email}
-                  onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                  value={createForm.email}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({ ...f, email: e.target.value }))
+                  }
                 />
               </div>
               <div>
-                <label className="text-[0.8125rem] font-medium">Telefoon</label>
+                <label className="text-[0.75rem] text-gray-primary">
+                  Verwacht (€)
+                </label>
                 <Input
-                  placeholder="+31 6 12345678"
-                  value={form.phone}
-                  onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
+                  type="number"
+                  value={createForm.expectedRevenue}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({
+                      ...f,
+                      expectedRevenue: e.target.value,
+                    }))
+                  }
+                  placeholder="0"
                 />
               </div>
             </div>
             <div>
-              <label className="text-[0.8125rem] font-medium">Verwachte omzet</label>
-              <Input
-                type="number"
-                placeholder="0"
-                value={form.expectedRevenue}
-                onChange={e => setForm(f => ({ ...f, expectedRevenue: e.target.value }))}
-              />
+              <label className="text-[0.75rem] text-gray-primary">Stage</label>
+              <Select
+                value={createForm.stageId}
+                onValueChange={(v) =>
+                  setCreateForm((f) => ({ ...f, stageId: v }))
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Kies een stage" />
+                </SelectTrigger>
+                <SelectContent>
+                  {stages.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div>
-              <label className="text-[0.8125rem] font-medium">Notities</label>
-              <Textarea
-                placeholder="Interne notities over deze lead..."
-                value={form.description}
-                onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                rows={3}
-              />
-            </div>
+            {createError && (
+              <div className="text-[0.75rem] text-destructive">{createError}</div>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Annuleren</Button>
-            <Button onClick={handleCreate} disabled={creating || !form.name || !form.stageId}>
-              {creating && <Loader2 className="mr-[0.25rem] h-[0.875rem] w-[0.875rem] animate-spin" />}
-              Aanmaken
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Annuleren
+            </Button>
+            <Button onClick={submitCreate} disabled={creating}>
+              {creating ? 'Aanmaken…' : 'Aanmaken'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function SidebarLink({
+  icon,
+  label,
+  active,
+  count,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  active: boolean;
+  count?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex items-center gap-[0.625rem] px-[0.625rem] py-[0.5rem] rounded-md text-[0.875rem] transition-colors text-left',
+        active
+          ? 'text-primary bg-[#f6f5fd]'
+          : 'text-gray-primary hover:bg-[#f6f5fd]'
+      )}
+    >
+      {icon}
+      <span className="flex-1">{label}</span>
+      {count !== undefined && (
+        <span className="text-[0.6875rem] tabular-nums">{count}</span>
+      )}
+    </button>
+  );
+}
+
+function PipelineKanban({
+  stages,
+  byStage,
+  fmt,
+  onOpenLead,
+}: {
+  stages: CrmStage[];
+  byStage: Map<string, CrmLead[]>;
+  fmt: (n: number) => string;
+  onOpenLead: (id: string) => void;
+}) {
+  return (
+    <div className="flex gap-[0.75rem] overflow-x-auto pb-[1rem]">
+      {stages.map((stage) => {
+        const leads = byStage.get(stage.id) ?? [];
+        const total = leads.reduce((s, l) => s + l.expectedRevenue, 0);
+        return (
+          <div
+            key={stage.id}
+            className="w-[16rem] shrink-0 bg-white border border-gray-third rounded-md flex flex-col"
+          >
+            <div className="p-[0.75rem] border-b">
+              <div className="flex items-center gap-[0.375rem]">
+                <span
+                  className="h-[0.5rem] w-[0.5rem] rounded-full"
+                  style={{ background: stage.color }}
+                />
+                <span className="font-semibold text-[0.875rem] text-[#212b36]">{stage.name}</span>
+                <span className="ml-auto text-[0.6875rem] text-gray-primary tabular-nums">
+                  {leads.length}
+                </span>
+              </div>
+              <div className="text-[0.6875rem] text-gray-primary tabular-nums mt-[0.25rem]">
+                {fmt(total)}
+              </div>
+            </div>
+            <div className="flex-1 p-[0.5rem] space-y-[0.5rem] overflow-y-auto max-h-[60vh]">
+              {leads.length === 0 ? (
+                <p className="text-[0.6875rem] text-gray-primary text-center py-[1rem]">
+                  Geen leads
+                </p>
+              ) : (
+                leads.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => onOpenLead(l.id)}
+                    className="w-full text-left border border-gray-third rounded-md bg-white hover:border-primary p-[0.625rem]"
+                  >
+                    <div className="font-medium text-[0.8125rem] line-clamp-2 text-[#212b36]">
+                      {l.name}
+                    </div>
+                    {l.partnerName && (
+                      <div className="text-[0.6875rem] text-gray-primary truncate mt-[0.125rem]">
+                        {l.partnerName}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between text-[0.6875rem] mt-[0.5rem] pt-[0.375rem] border-t">
+                      <span className="text-primary tabular-nums font-medium">
+                        {fmt(l.expectedRevenue)}
+                      </span>
+                      <span className="text-gray-primary">
+                        {l.probability}%
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function LeadsTable({
+  leads,
+  fmt,
+  onOpenLead,
+}: {
+  leads: CrmLead[];
+  fmt: (n: number) => string;
+  onOpenLead: (id: string) => void;
+}) {
+  if (leads.length === 0) {
+    return (
+      <div className="border-2 border-dashed border-gray-third rounded-md py-[3rem] text-center">
+        <Pin className="mx-auto h-[2rem] w-[2rem] text-gray-primary opacity-60" />
+        <p className="mt-[0.75rem] text-[0.875rem] text-gray-primary">
+          Geen leads in deze view.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="border border-gray-third rounded-md bg-white overflow-hidden">
+      <table className="w-full text-[0.875rem]">
+        <thead className="bg-[#f6f5fd] text-gray-primary text-[0.75rem]">
+          <tr>
+            <th className="text-left p-[0.75rem]">Onderwerp</th>
+            <th className="text-left p-[0.75rem] hidden md:table-cell">Klant</th>
+            <th className="text-left p-[0.75rem] hidden lg:table-cell">Stage</th>
+            <th className="text-right p-[0.75rem]">Verwacht</th>
+            <th className="text-right p-[0.75rem] hidden md:table-cell">Kans</th>
+            <th className="text-left p-[0.75rem] hidden lg:table-cell">
+              Bijgewerkt
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {leads.map((l) => (
+            <tr
+              key={l.id}
+              className="border-t hover:bg-white-hover cursor-pointer"
+              onClick={() => onOpenLead(l.id)}
+            >
+              <td className="p-[0.75rem]">
+                <div className="font-medium text-[#212b36]">{l.name}</div>
+                {l.contactName && (
+                  <div className="text-[0.6875rem] text-gray-primary">
+                    {l.contactName}
+                  </div>
+                )}
+              </td>
+              <td className="p-[0.75rem] hidden md:table-cell text-gray-primary">
+                {l.partnerName ?? '—'}
+              </td>
+              <td className="p-[0.75rem] hidden lg:table-cell">
+                <span className="inline-flex items-center px-[0.5rem] py-[0.125rem] rounded-full text-[0.6875rem] bg-[#f6f5fd] text-primary">
+                  {l.stage?.name ?? '—'}
+                </span>
+              </td>
+              <td className="p-[0.75rem] text-right tabular-nums font-medium">
+                {fmt(l.expectedRevenue)}
+              </td>
+              <td className="p-[0.75rem] hidden md:table-cell text-right tabular-nums text-gray-primary">
+                {l.probability}%
+              </td>
+              <td className="p-[0.75rem] hidden lg:table-cell text-[0.6875rem] text-gray-primary">
+                {formatRelativeTime(l.updatedAt)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

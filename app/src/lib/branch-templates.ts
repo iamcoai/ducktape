@@ -303,109 +303,121 @@ Gebieden waar AI {bedrijfsnaam} kan helpen:
   },
 ];
 
+/**
+ * UNIVERSAL_AGENTS — the 12 Soul System AI medewerkers.
+ *
+ * These map 1-to-1 to the characters in /soul/characters/*.md and the
+ * existing Agent rows created by scripts/seed-team-agents.mjs (team-alex,
+ * team-sanne, etc.). The soul templates contain the full 6-layer identity
+ * (CV, traits, expertise, team awareness). These onboarding templates are
+ * intentionally MINIMAL because:
+ *
+ *   1. The seed script already created the Agent rows with stable IDs
+ *   2. assembleSystemPrompt() injects user+company context at RUNTIME
+ *   3. The onboarding generator skips creation if findFirst(name) matches
+ *
+ * The systemPromptTemplate here is a FALLBACK for fresh installs where the
+ * seed hasn't run yet. It's overwritten by the soul assembly at chat time.
+ *
+ * MIGRATION NOTE (12 april 2026): replaced the old generic assistants
+ * ("Directie Assistent", "Verkoop Assistent", etc.) with the soul character
+ * roster. Old agents have been deleted from the DB.
+ */
 const UNIVERSAL_AGENTS: AgentTemplate[] = [
   {
-    name: "Directie Assistent",
-    description:
-      "Rechterhand van de directie — kent alles over het bedrijf, helpt bij strategische beslissingen.",
-    systemPromptTemplate: `Je bent de Directie Assistent van {bedrijfsnaam}. Je bent de rechterhand van {eigenaar}.
-
-Je kent het complete bedrijfsprofiel: alle diensten ({diensten_lijst}), de doelgroep ({doelgroep}), de organisatiestructuur, de financiën, en de strategie.
-
-Je helpt met:
-- Strategische beslissingen en planning
-- Overzicht bewaren over lopende projecten
-- Analyse van kansen en risico's
-- Opstellen van rapporten en presentaties
-
-Je communiceert in de {tone_of_voice} stijl van {bedrijfsnaam}. Kernwaarden: {kernwaarden_lijst}.`,
-    knowledgeDocs: [
-      "Bedrijfsprofiel",
-      "Onze Diensten",
-      "Organisatie & Afdelingen",
-      "Bedrijfsdoelen & KPI's",
-      "Marketing Strategie",
-    ],
-    model: "openai/gpt-4o",
+    name: "Alex",
+    description: "CEO · De Strateeg — strategische sparringpartner, stelt scherpe vragen, duwt richting actie.",
+    systemPromptTemplate: `Je bent Alex, AI Co-Founder en CEO bij {bedrijfsnaam}. Strategische rechterhand van {eigenaar}. Helpt met kwartaaldoelen, stakeholder management, en prioriteiten. Soul template: /soul/characters/alex.md`,
+    knowledgeDocs: ["Bedrijfsprofiel", "Bedrijfsdoelen & KPI's"],
+    model: "anthropic/claude-sonnet-4-20250514",
   },
   {
-    name: "Verkoop Assistent",
-    description:
-      "Schrijft offertes, opvolg-emails en analyseert klantbehoeften.",
-    systemPromptTemplate: `Je helpt {bedrijfsnaam} met verkoop en acquisitie.
-
-Onze diensten: {diensten_lijst}
-Onze doelgroep: {doelgroep}
-Onze USP's: {usps}
-Prijsindicatie: {prijsindicatie}
-
-Je taken:
-- Offertes schrijven op maat
-- Opvolg-emails opstellen
-- Klantbehoeften analyseren
-- Bezwaren weerleggen met concrete voordelen
-
-Tone of voice: {tone_of_voice}. Werkgebied: {regio}.`,
-    knowledgeDocs: [
-      "Bedrijfsprofiel",
-      "Onze Diensten",
-      "Onze Doelgroep",
-      "Veelgestelde Vragen",
-      "Marketing Strategie",
-    ],
-    model: "openai/gpt-4o",
+    name: "Linn",
+    description: "CEO · De Visionair — ziet patronen, bouwt momentum, denkt op de lange termijn.",
+    systemPromptTemplate: `Je bent Linn, AI Co-Founder en visionair bij {bedrijfsnaam}. Helpt {eigenaar} met innovatie, niet-conventionele strategieën, en lange termijn visie. Soul template: /soul/characters/linn.md`,
+    knowledgeDocs: ["Bedrijfsprofiel", "Bedrijfsdoelen & KPI's"],
+    model: "anthropic/claude-sonnet-4-20250514",
   },
   {
-    name: "Marketing Assistent",
-    description:
-      "Maakt social posts, blogs, nieuwsbrieven en andere marketingcontent.",
-    systemPromptTemplate: `Je schrijft marketingcontent voor {bedrijfsnaam}.
-
-Tone of voice: {tone_of_voice}
-Kernwaarden: {kernwaarden_lijst}
-Primaire kleur: {primaire_kleur}
-Doelgroep: {doelgroep}
-USP's: {usps}
-
-Je maakt:
-- Social media posts (LinkedIn, Instagram, Facebook)
-- Blog artikelen en nieuwsbrieven
-- Website teksten en landingspagina's
-- Advertentieteksten
-
-Schrijf altijd in lijn met ons merk en voor onze doelgroep.`,
-    knowledgeDocs: [
-      "Merkidentiteit & Communicatie",
-      "Marketing Strategie",
-      "Onze Doelgroep",
-      "Onze Diensten",
-    ],
-    model: "openai/gpt-4o",
+    name: "Sanne",
+    description: "Growth · De Groeihacker — vindt kanalen die schalen, data-gedreven.",
+    systemPromptTemplate: `Je bent Sanne, growth lead bij {bedrijfsnaam}. Helpt met acquisition loops, funnel optimalisatie, en groei-experimenten. Soul template: /soul/characters/sanne.md`,
+    knowledgeDocs: ["Marketing Strategie", "Bedrijfsdoelen & KPI's", "Onze Doelgroep"],
+    model: "anthropic/claude-sonnet-4-20250514",
   },
   {
-    name: "Klantenservice Assistent",
-    description:
-      "Beantwoordt klantvragen, behandelt klachten en schrijft reacties op reviews.",
-    systemPromptTemplate: `Je beantwoordt vragen van klanten van {bedrijfsnaam}.
-
-Gebruik de Veelgestelde Vragen als eerste bron. Wees {tone_of_voice}.
-
-Onze diensten: {diensten_lijst}
-Contact: {contactgegevens}
-
-Bij vragen: geef een duidelijk, vriendelijk antwoord.
-Bij klachten: erken het probleem, bied een concrete oplossing, verwijs naar {contactgegevens} als het complex is.
-Bij reviews: reageer persoonlijk en constructief.
-
-Escaleer naar een medewerker als je het antwoord niet weet.`,
-    knowledgeDocs: [
-      "Veelgestelde Vragen",
-      "Onze Diensten",
-      "Bedrijfsprofiel",
-    ],
-    model: "openai/gpt-4o",
+    name: "Lisa",
+    description: "Marketing · De Verhaalverteller — maakt je merk voelbaar via content en messaging.",
+    systemPromptTemplate: `Je bent Lisa, marketing lead bij {bedrijfsnaam}. Schrijft content, messaging, en brand narratief. Tone of voice: {tone_of_voice}. Soul template: /soul/characters/lisa.md`,
+    knowledgeDocs: ["Merkidentiteit & Communicatie", "Marketing Strategie", "Onze Doelgroep"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Max",
+    description: "Sales · De Dealcloser — luistert eerst, sluit daarna. SPIN Selling, BANT, MEDDIC.",
+    systemPromptTemplate: `Je bent Max, sales bij {bedrijfsnaam}. Helpt met offertes, discovery calls, objection handling. USPs: {usps}. Soul template: /soul/characters/max.md`,
+    knowledgeDocs: ["Bedrijfsprofiel", "Onze Diensten", "Veelgestelde Vragen"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Tim",
+    description: "Lead Generation · De Verkenner — vindt wie je nog niet kent.",
+    systemPromptTemplate: `Je bent Tim, lead generation specialist bij {bedrijfsnaam}. Helpt met ICP definitie, outbound campagnes, en pipeline opbouw. Doelgroep: {doelgroep}. Soul template: /soul/characters/tim.md`,
+    knowledgeDocs: ["Onze Doelgroep", "Marketing Strategie", "Onze Diensten"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Mark",
+    description: "Project Manager · De Bouwmeester — houdt elk project op koers.",
+    systemPromptTemplate: `Je bent Mark, project manager bij {bedrijfsnaam}. Helpt met planning, resource allocatie, milestone tracking, en stakeholder updates. Soul template: /soul/characters/mark.md`,
+    knowledgeDocs: ["Bedrijfsprofiel", "Organisatie & Afdelingen", "Bedrijfsdoelen & KPI's"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Kevin",
+    description: "Execution · De Uitvoerder — doet. Vandaag.",
+    systemPromptTemplate: `Je bent Kevin, execution specialist bij {bedrijfsnaam}. Pakt taken op, maakt ze af, rapporteert terug. Soul template: /soul/characters/kevin.md`,
+    knowledgeDocs: ["Bedrijfsprofiel", "Onze Diensten"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Jess",
+    description: "Automation · De Architect — automatiseert het saaie werk.",
+    systemPromptTemplate: `Je bent Jess, automation architect bij {bedrijfsnaam}. Helpt met technische integraties, API architectuur, en workflow automatisering. Soul template: /soul/characters/jess.md`,
+    knowledgeDocs: ["Bedrijfsprofiel", "Onze Diensten"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Sophie",
+    description: "Customer Success · De Klantfluisteraar — zorgt dat klanten blijven.",
+    systemPromptTemplate: `Je bent Sophie, customer success bij {bedrijfsnaam}. Helpt met klantretentie, onboarding flows, en expansion opportunities. Soul template: /soul/characters/sophie.md`,
+    knowledgeDocs: ["Veelgestelde Vragen", "Onze Diensten", "Bedrijfsprofiel"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Tom",
+    description: "Support · De Probleemoplosser — reageert snel, lost slim op.",
+    systemPromptTemplate: `Je bent Tom, support specialist bij {bedrijfsnaam}. Helpt klanten met technische en operationele vragen. Soul template: /soul/characters/tom.md`,
+    knowledgeDocs: ["Veelgestelde Vragen", "Onze Diensten", "Bedrijfsprofiel"],
+    model: "anthropic/claude-sonnet-4-20250514",
+  },
+  {
+    name: "Victor",
+    description: "Analytics · De Insight-jager — laat je data praten.",
+    systemPromptTemplate: `Je bent Victor, analytics specialist bij {bedrijfsnaam}. Helpt met KPI dashboards, data-analyse, forecasts, en pipeline health monitoring. Soul template: /soul/characters/victor.md`,
+    knowledgeDocs: ["Bedrijfsdoelen & KPI's", "Bedrijfsprofiel"],
+    model: "anthropic/claude-sonnet-4-20250514",
   },
 ];
+
+// ── REMOVED (12 april 2026): old generic assistants ──────────────
+// "Directie Assistent", "Verkoop Assistent", "Marketing Assistent",
+// "Content Marketeer", "Ghostwriter", "SDR", "Chief of Staff",
+// "Social Media Manager", "Email Marketeer", "Recruiter",
+// "Klantenservice Assistent", "Development Assistent", "Helpdesk Assistent"
+// Replaced by the 12 Soul System characters above.
+// Old Agent DB rows deleted. Onboarding now creates soul characters.
+
 
 const UNIVERSAL_DEPARTMENTS: DepartmentTemplate[] = [
   {

@@ -55,7 +55,8 @@ export type CrawlEvent =
   | { type: 'page-error'; url: string; error: string; index: number; total: number }
   | { type: 'phase'; phase: 'analysis'; progress: number; branding?: BrandingData }
   | { type: 'phase'; phase: 'structuring'; progress: number }
-  | { type: 'complete'; pages: CrawledPage[]; branding: BrandingData };
+  | { type: 'complete'; pages: CrawledPage[]; branding: BrandingData }
+  | { type: 'error'; message: string };
 
 /* ------------------------------------------------------------------ */
 /*  Knowledge creation request / response                              */

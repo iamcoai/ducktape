@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { encrypt } from '@/lib/encryption';
-import { getProviderConfig, type ProviderId } from '@/lib/provider-config';
+import { getProvider } from '@/lib/providers/registry';
 
 /**
- * Save a direct API key for providers that don't support OAuth (e.g. Anthropic).
- * Same as OpenClaw's setup-token / api-key flow.
+ * Save a direct API key as a per-user ProviderConnection.
+ * Works for every provider declared in the registry that supports "api-key" auth.
+ * This is the BYOK entry point — in particular, OpenRouter lands here so that
+ * the user's own key is stored per-user instead of in global AppSettings.
  */
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -27,26 +29,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const validProviders = ['anthropic', 'openai', 'google'];
-  if (!validProviders.includes(provider)) {
-    return NextResponse.json({ error: 'Invalid provider' }, { status: 400 });
+  const providerDef = getProvider(provider);
+  if (!providerDef) {
+    return NextResponse.json({ error: 'Unknown provider' }, { status: 400 });
+  }
+  if (!providerDef.authMethods.includes('api-key')) {
+    return NextResponse.json(
+      { error: `Provider "${provider}" does not support API key authentication` },
+      { status: 400 }
+    );
   }
 
-  const providerId = provider as ProviderId;
-  const config = getProviderConfig(providerId);
-
   // Validate key prefix if configured
-  if (config.keyPrefix && !apiKey.startsWith(config.keyPrefix)) {
+  if (providerDef.keyPrefix && !apiKey.startsWith(providerDef.keyPrefix)) {
     return NextResponse.json(
       {
-        error: `Invalid API key format. Expected key starting with "${config.keyPrefix}"`,
+        error: `Invalid API key format. Expected key starting with "${providerDef.keyPrefix}"`,
       },
       { status: 400 }
     );
   }
 
   // Upsert: store API key as accessToken (same encrypted storage as OAuth tokens)
-  const profileId = `${providerId}:default`;
+  const profileId = `${provider}:default`;
   await prisma.providerConnection.upsert({
     where: {
       userId_profileId: {
@@ -55,10 +60,10 @@ export async function POST(request: NextRequest) {
       },
     },
     create: {
-      provider: providerId,
+      provider,
       profileId,
       authType: 'api_key',
-      displayName: `${providerId} API Key`,
+      displayName: `${providerDef.name} API Key`,
       accessToken: encrypt(apiKey),
       refreshToken: null,
       expiresAt: null,
@@ -75,5 +80,5 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  return NextResponse.json({ success: true, provider: providerId });
+  return NextResponse.json({ success: true, provider });
 }

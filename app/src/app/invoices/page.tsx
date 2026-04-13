@@ -1,814 +1,479 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+/**
+ * Facturen — myDrive style rebuild.
+ *
+ * Sidebar filters by status (draft/posted/paid/overdue/cancelled), main area
+ * shows invoice cards / list with financial totals in sidebar widget.
+ */
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+  Plus,
+  Search,
+  X,
+  LayoutGrid,
+  List as ListIcon,
+  Receipt,
+  FileText,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  XCircle,
+  ChevronRight,
+} from 'lucide-react';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Plus,
-  Trash2,
-  Loader2,
-  Receipt,
-  Euro,
-  AlertTriangle,
-  CheckCircle2,
-  ArrowLeft,
-  Send,
-  X,
-  CreditCard,
-} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Many2One, type Many2OneOption } from '@/components/ui/many2one';
+import { cn } from '@/lib/utils';
+import { formatRelativeTime } from '@/lib/knowledge/file-utils';
 
-/* ---------- Types ---------- */
-interface InvoiceLine {
-  id?: string;
-  description: string;
-  quantity: number;
-  unitPrice: number;
-  taxPercent: number;
-  subtotal: number;
-}
-
-interface Payment {
-  id: string;
-  amount: number;
-  date: string;
-  method: string;
-  reference: string | null;
-  status: string;
-}
-
-interface Invoice {
+interface InvoiceRow {
   id: string;
   number: string;
-  type: string;
-  status: string;
-  customerName: string;
-  customerEmail: string | null;
-  customerAddress: string | null;
+  type: 'invoice' | 'bill' | 'credit_note';
+  status: 'draft' | 'posted' | 'paid' | 'cancelled';
   date: string;
   dueDate: string | null;
+  customerName: string;
+  customerEmail: string | null;
   amountUntaxed: number;
   amountTax: number;
   amountTotal: number;
   currency: string;
-  notes: string | null;
-  lines: InvoiceLine[];
-  payments: Payment[];
-  user: { id: string; name: string | null; email: string };
+  contactId: string | null;
+  projectId: string | null;
+  user: { id: string; name: string | null; email: string } | null;
+  lines: Array<{ id: string; description: string; quantity: number; unitPrice: number }>;
+  payments?: Array<{ id: string; amount: number }>;
+  createdAt: string;
+  updatedAt: string;
 }
 
-interface Stats {
-  totalOutstanding: number;
-  paidThisMonth: number;
-  overdueCount: number;
-  totalDraft: number;
-  totalPosted: number;
-  totalPaid: number;
-}
+type ViewFilter = 'all' | 'draft' | 'posted' | 'paid' | 'overdue' | 'cancelled';
 
-/* ---------- Status badge helpers ---------- */
-const statusConfig: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-  draft: { label: 'Concept', variant: 'secondary' },
-  posted: { label: 'Verstuurd', variant: 'default' },
-  paid: { label: 'Betaald', variant: 'outline' },
-  cancelled: { label: 'Geannuleerd', variant: 'destructive' },
+const STATUS_LABEL: Record<InvoiceRow['status'], string> = {
+  draft: 'Concept',
+  posted: 'Verstuurd',
+  paid: 'Betaald',
+  cancelled: 'Geannuleerd',
 };
 
-function StatusBadge({ status, dueDate }: { status: string; dueDate: string | null }) {
-  // Check if overdue (posted + past due date)
-  if (status === 'posted' && dueDate && new Date(dueDate) < new Date()) {
-    return <Badge variant="destructive">Verlopen</Badge>;
-  }
-  const config = statusConfig[status] || { label: status, variant: 'secondary' as const };
-  return <Badge variant={config.variant}>{config.label}</Badge>;
-}
+const STATUS_COLOR: Record<InvoiceRow['status'], string> = {
+  draft: 'bg-gray-100 text-gray-700',
+  posted: 'bg-blue-100 text-blue-700',
+  paid: 'bg-green-100 text-green-700',
+  cancelled: 'bg-red-100 text-red-700',
+};
 
-function formatCurrency(amount: number, currency: string = 'EUR') {
-  return new Intl.NumberFormat('nl-NL', { style: 'currency', currency }).format(amount);
-}
-
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('nl-NL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
-
-/* ---------- Empty line factory ---------- */
-function emptyLine(): InvoiceLine {
-  return { description: '', quantity: 1, unitPrice: 0, taxPercent: 21, subtotal: 0 };
-}
-
-/* ======================================================================== */
-/*  Main Page Component                                                     */
-/* ======================================================================== */
 export default function InvoicesPage() {
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const router = useRouter();
+  const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-
-  // Detail view
-  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [view, setView] = useState<ViewFilter>('all');
+  const [listView, setListView] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Create dialog
   const [createOpen, setCreateOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({
+  const [createForm, setCreateForm] = useState({
     customerName: '',
     customerEmail: '',
-    customerAddress: '',
     dueDate: '',
-    notes: '',
-    type: 'invoice',
+    contactId: null as string | null,
+    contactLabel: null as string | null,
+    projectId: null as string | null,
+    projectLabel: null as string | null,
+    description: '',
+    quantity: 1,
+    unitPrice: 0,
   });
-  const [formLines, setFormLines] = useState<InvoiceLine[]>([emptyLine()]);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
-  // Payment dialog
-  const [payOpen, setPayOpen] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const [payForm, setPayForm] = useState({ amount: 0, method: 'bank', reference: '' });
-
-  const fetchData = useCallback(async () => {
+  const fetchAll = useCallback(async () => {
+    setLoading(true);
     try {
-      const [invRes, statsRes] = await Promise.all([
-        fetch('/api/invoices').then(r => r.json()),
-        fetch('/api/invoices/stats').then(r => r.json()),
-      ]);
-      setInvoices(invRes);
-      setStats(statsRes);
+      const res = await fetch('/api/invoices');
+      if (res.ok) {
+        const data = await res.json();
+        setInvoices(Array.isArray(data) ? data : data.invoices ?? []);
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
-  /* --- Create invoice --- */
-  const handleCreate = async () => {
-    if (!form.customerName || formLines.length === 0) return;
-    const validLines = formLines.filter(l => l.description && l.quantity > 0);
-    if (validLines.length === 0) return;
+  const isOverdue = useCallback((inv: InvoiceRow) => {
+    if (inv.status !== 'posted') return false;
+    if (!inv.dueDate) return false;
+    return new Date(inv.dueDate) < new Date();
+  }, []);
 
+  const filtered = useMemo(() => {
+    let pool = invoices;
+    if (view === 'draft') pool = pool.filter((i) => i.status === 'draft');
+    if (view === 'posted') pool = pool.filter((i) => i.status === 'posted');
+    if (view === 'paid') pool = pool.filter((i) => i.status === 'paid');
+    if (view === 'cancelled') pool = pool.filter((i) => i.status === 'cancelled');
+    if (view === 'overdue') pool = pool.filter(isOverdue);
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      pool = pool.filter(
+        (i) =>
+          i.number.toLowerCase().includes(q) ||
+          i.customerName.toLowerCase().includes(q) ||
+          (i.customerEmail ?? '').toLowerCase().includes(q)
+      );
+    }
+    return pool;
+  }, [invoices, view, searchQuery, isOverdue]);
+
+  const counts = useMemo(() => {
+    const c = { all: invoices.length, draft: 0, posted: 0, paid: 0, overdue: 0, cancelled: 0 };
+    for (const i of invoices) {
+      if (i.status === 'draft') c.draft++;
+      if (i.status === 'posted') c.posted++;
+      if (i.status === 'paid') c.paid++;
+      if (i.status === 'cancelled') c.cancelled++;
+      if (isOverdue(i)) c.overdue++;
+    }
+    return c;
+  }, [invoices, isOverdue]);
+
+  const totals = useMemo(() => {
+    return filtered.reduce(
+      (acc, i) => {
+        acc.total += i.amountTotal;
+        if (i.status === 'paid') acc.paid += i.amountTotal;
+        if (i.status === 'posted') acc.outstanding += i.amountTotal;
+        return acc;
+      },
+      { total: 0, paid: 0, outstanding: 0 }
+    );
+  }, [filtered]);
+
+  const fetchContacts = useCallback(async (q: string): Promise<Many2OneOption[]> => {
+    const res = await fetch(`/api/contacts?isCustomer=true&limit=20${q ? `&search=${encodeURIComponent(q)}` : ''}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data.contacts ?? [];
+    return list.map((c: { id: string; name: string; email?: string | null; isCompany?: boolean }) => ({
+      id: c.id,
+      label: c.name,
+      hint: c.email ?? undefined,
+      secondary: c.isCompany ? 'Bedrijf' : 'Persoon',
+    }));
+  }, []);
+
+  const fetchProjects = useCallback(async (q: string): Promise<Many2OneOption[]> => {
+    const res = await fetch(`/api/projects?limit=20${q ? `&search=${encodeURIComponent(q)}` : ''}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data.projects ?? [];
+    return list.map((p: { id: string; name: string; prefix: string; status: string }) => ({
+      id: p.id,
+      label: p.name,
+      hint: p.prefix,
+      secondary: p.status,
+    }));
+  }, []);
+
+  function nav(target: ViewFilter) {
+    setView(target);
+    setSearchQuery('');
+  }
+
+  function openCreate() {
+    setCreateForm({
+      customerName: '',
+      customerEmail: '',
+      dueDate: '',
+      contactId: null,
+      contactLabel: null,
+      projectId: null,
+      projectLabel: null,
+      description: '',
+      quantity: 1,
+      unitPrice: 0,
+    });
+    setCreateError(null);
+    setCreateOpen(true);
+  }
+
+  async function submitCreate() {
+    if (!createForm.customerName.trim() && !createForm.contactLabel) {
+      setCreateError('Kies een klant of typ een naam.');
+      return;
+    }
+    if (!createForm.description.trim()) {
+      setCreateError('Voeg tenminste 1 regel toe.');
+      return;
+    }
     setCreating(true);
+    setCreateError(null);
     try {
+      const payload = {
+        customerName: createForm.customerName || createForm.contactLabel || '',
+        customerEmail: createForm.customerEmail || undefined,
+        dueDate: createForm.dueDate || undefined,
+        contactId: createForm.contactId,
+        projectId: createForm.projectId,
+        lines: [
+          {
+            description: createForm.description,
+            quantity: createForm.quantity,
+            unitPrice: createForm.unitPrice,
+            taxPercent: 21,
+          },
+        ],
+      };
       const res = await fetch('/api/invoices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          customerEmail: form.customerEmail || null,
-          customerAddress: form.customerAddress || null,
-          dueDate: form.dueDate || null,
-          notes: form.notes || null,
-          lines: validLines.map(l => ({
-            description: l.description,
-            quantity: l.quantity,
-            unitPrice: l.unitPrice,
-            taxPercent: l.taxPercent,
-          })),
-        }),
+        body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        setCreateOpen(false);
-        setForm({ customerName: '', customerEmail: '', customerAddress: '', dueDate: '', notes: '', type: 'invoice' });
-        setFormLines([emptyLine()]);
-        fetchData();
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCreateError(body.error ?? `HTTP ${res.status}`);
+        return;
       }
+      setCreateOpen(false);
+      await fetchAll();
+      if (body.id) router.push(`/invoices/${body.id}`);
     } finally {
       setCreating(false);
     }
-  };
-
-  /* --- Update line in form --- */
-  const updateLine = (index: number, field: keyof InvoiceLine, value: string | number) => {
-    setFormLines(prev => {
-      const updated = [...prev];
-      const line = { ...updated[index], [field]: value };
-      line.subtotal = line.quantity * line.unitPrice;
-      updated[index] = line;
-      return updated;
-    });
-  };
-
-  /* --- Calculate form totals --- */
-  const formSubtotal = formLines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
-  const formTax = formLines.reduce((s, l) => s + l.quantity * l.unitPrice * (l.taxPercent / 100), 0);
-  const formTotal = formSubtotal + formTax;
-
-  /* --- Status update --- */
-  const updateStatus = async (id: string, status: string) => {
-    const res = await fetch(`/api/invoices/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      fetchData();
-      if (selectedInvoice?.id === id) {
-        const updated = await res.json();
-        setSelectedInvoice(updated);
-      }
-    }
-  };
-
-  /* --- Register payment --- */
-  const handlePay = async () => {
-    if (!selectedInvoice || payForm.amount <= 0) return;
-    setPaying(true);
-    try {
-      const res = await fetch(`/api/invoices/${selectedInvoice.id}/pay`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          amount: payForm.amount,
-          method: payForm.method,
-          reference: payForm.reference || null,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSelectedInvoice(data.invoice);
-        setPayOpen(false);
-        setPayForm({ amount: 0, method: 'bank', reference: '' });
-        fetchData();
-      }
-    } finally {
-      setPaying(false);
-    }
-  };
-
-  /* --- Delete invoice --- */
-  const handleDelete = async (id: string) => {
-    if (!confirm('Weet je zeker dat je deze conceptfactuur wilt verwijderen?')) return;
-    const res = await fetch(`/api/invoices/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      if (selectedInvoice?.id === id) setSelectedInvoice(null);
-      fetchData();
-    }
-  };
-
-  /* --- Filtered invoices --- */
-  const filtered = invoices.filter(inv => {
-    if (filterStatus !== 'all' && filterStatus !== 'overdue' && inv.status !== filterStatus) return false;
-    if (filterStatus === 'overdue' && !(inv.status === 'posted' && inv.dueDate && new Date(inv.dueDate) < new Date())) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      return inv.number.toLowerCase().includes(q) || inv.customerName.toLowerCase().includes(q);
-    }
-    return true;
-  });
-
-  /* --- Detail view --- */
-  if (selectedInvoice) {
-    const totalPaid = selectedInvoice.payments
-      .filter(p => p.status === 'confirmed')
-      .reduce((s, p) => s + p.amount, 0);
-    const remaining = Math.max(0, selectedInvoice.amountTotal - totalPaid);
-
-    return (
-      <div className="space-y-[1.5rem]">
-        <div className="flex items-center gap-[0.75rem]">
-          <Button variant="ghost" size="icon" onClick={() => setSelectedInvoice(null)}>
-            <ArrowLeft className="h-[1.25rem] w-[1.25rem]" />
-          </Button>
-          <div className="flex-1">
-            <h1 className="text-[1.5rem] font-bold">{selectedInvoice.number}</h1>
-            <p className="text-[0.875rem] text-muted-foreground">{selectedInvoice.customerName}</p>
-          </div>
-          <StatusBadge status={selectedInvoice.status} dueDate={selectedInvoice.dueDate} />
-
-          {/* Action buttons */}
-          {selectedInvoice.status === 'draft' && (
-            <>
-              <Button size="sm" onClick={() => updateStatus(selectedInvoice.id, 'posted')}>
-                <Send className="mr-[0.375rem] h-[1rem] w-[1rem]" />
-                Versturen
-              </Button>
-              <Button size="sm" variant="destructive" onClick={() => handleDelete(selectedInvoice.id)}>
-                <Trash2 className="mr-[0.375rem] h-[1rem] w-[1rem]" />
-                Verwijderen
-              </Button>
-            </>
-          )}
-          {selectedInvoice.status === 'posted' && (
-            <>
-              <Button size="sm" onClick={() => {
-                setPayForm({ amount: remaining, method: 'bank', reference: '' });
-                setPayOpen(true);
-              }}>
-                <CreditCard className="mr-[0.375rem] h-[1rem] w-[1rem]" />
-                Betaling registreren
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => updateStatus(selectedInvoice.id, 'cancelled')}>
-                <X className="mr-[0.375rem] h-[1rem] w-[1rem]" />
-                Annuleren
-              </Button>
-            </>
-          )}
-        </div>
-
-        {/* Invoice meta */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-[1rem]">
-          <Card>
-            <CardContent className="pt-[1rem]">
-              <p className="text-[0.75rem] text-muted-foreground">Factuurdatum</p>
-              <p className="text-[0.875rem] font-medium">{formatDate(selectedInvoice.date)}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-[1rem]">
-              <p className="text-[0.75rem] text-muted-foreground">Vervaldatum</p>
-              <p className="text-[0.875rem] font-medium">
-                {selectedInvoice.dueDate ? formatDate(selectedInvoice.dueDate) : '-'}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-[1rem]">
-              <p className="text-[0.75rem] text-muted-foreground">Totaal</p>
-              <p className="text-[0.875rem] font-bold">{formatCurrency(selectedInvoice.amountTotal)}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-[1rem]">
-              <p className="text-[0.75rem] text-muted-foreground">Openstaand</p>
-              <p className="text-[0.875rem] font-bold text-orange-600">{formatCurrency(remaining)}</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Invoice lines table */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[1rem]">Factuurregels</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-[0.875rem]">
-                <thead>
-                  <tr className="border-b text-left text-muted-foreground">
-                    <th className="pb-[0.5rem] font-medium">Omschrijving</th>
-                    <th className="pb-[0.5rem] font-medium text-right">Aantal</th>
-                    <th className="pb-[0.5rem] font-medium text-right">Prijs</th>
-                    <th className="pb-[0.5rem] font-medium text-right">BTW %</th>
-                    <th className="pb-[0.5rem] font-medium text-right">Subtotaal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedInvoice.lines.map((line, i) => (
-                    <tr key={line.id || i} className="border-b last:border-0">
-                      <td className="py-[0.5rem]">{line.description}</td>
-                      <td className="py-[0.5rem] text-right">{line.quantity}</td>
-                      <td className="py-[0.5rem] text-right">{formatCurrency(line.unitPrice)}</td>
-                      <td className="py-[0.5rem] text-right">{line.taxPercent}%</td>
-                      <td className="py-[0.5rem] text-right">{formatCurrency(line.subtotal)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="text-muted-foreground">
-                    <td colSpan={4} className="pt-[0.75rem] text-right font-medium">Subtotaal excl. BTW</td>
-                    <td className="pt-[0.75rem] text-right">{formatCurrency(selectedInvoice.amountUntaxed)}</td>
-                  </tr>
-                  <tr className="text-muted-foreground">
-                    <td colSpan={4} className="text-right font-medium">BTW</td>
-                    <td className="text-right">{formatCurrency(selectedInvoice.amountTax)}</td>
-                  </tr>
-                  <tr className="font-bold">
-                    <td colSpan={4} className="pt-[0.25rem] text-right">Totaal</td>
-                    <td className="pt-[0.25rem] text-right">{formatCurrency(selectedInvoice.amountTotal)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Payments */}
-        {selectedInvoice.payments.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-[1rem]">Betalingen</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-[0.875rem]">
-                  <thead>
-                    <tr className="border-b text-left text-muted-foreground">
-                      <th className="pb-[0.5rem] font-medium">Datum</th>
-                      <th className="pb-[0.5rem] font-medium">Methode</th>
-                      <th className="pb-[0.5rem] font-medium">Referentie</th>
-                      <th className="pb-[0.5rem] font-medium text-right">Bedrag</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedInvoice.payments.map(p => (
-                      <tr key={p.id} className="border-b last:border-0">
-                        <td className="py-[0.5rem]">{formatDate(p.date)}</td>
-                        <td className="py-[0.5rem] capitalize">{p.method === 'bank' ? 'Bank' : p.method === 'cash' ? 'Contant' : 'Online'}</td>
-                        <td className="py-[0.5rem]">{p.reference || '-'}</td>
-                        <td className="py-[0.5rem] text-right font-medium text-green-600">{formatCurrency(p.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Notes */}
-        {selectedInvoice.notes && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-[1rem]">Opmerkingen</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-[0.875rem] text-muted-foreground whitespace-pre-wrap">{selectedInvoice.notes}</p>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Payment dialog */}
-        <Dialog open={payOpen} onOpenChange={setPayOpen}>
-          <DialogContent className="max-w-[28rem]">
-            <DialogHeader>
-              <DialogTitle>Betaling registreren</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-[1rem]">
-              <div>
-                <label className="text-[0.875rem] font-medium">Bedrag</label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={payForm.amount}
-                  onChange={e => setPayForm(f => ({ ...f, amount: parseFloat(e.target.value) || 0 }))}
-                />
-              </div>
-              <div>
-                <label className="text-[0.875rem] font-medium">Methode</label>
-                <Select value={payForm.method} onValueChange={v => setPayForm(f => ({ ...f, method: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bank">Bank</SelectItem>
-                    <SelectItem value="cash">Contant</SelectItem>
-                    <SelectItem value="online">Online</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-[0.875rem] font-medium">Referentie</label>
-                <Input
-                  value={payForm.reference}
-                  onChange={e => setPayForm(f => ({ ...f, reference: e.target.value }))}
-                  placeholder="Betalingskenmerk"
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setPayOpen(false)}>Annuleren</Button>
-              <Button onClick={handlePay} disabled={paying || payForm.amount <= 0}>
-                {paying && <Loader2 className="mr-[0.375rem] h-[1rem] w-[1rem] animate-spin" />}
-                Bevestigen
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
-    );
   }
 
-  /* ================================================================ */
-  /*  List view                                                       */
-  /* ================================================================ */
+  const title = useMemo(() => {
+    if (view === 'all') return 'Alle Facturen';
+    if (view === 'overdue') return 'Vervallen';
+    return STATUS_LABEL[view as InvoiceRow['status']];
+  }, [view]);
+
+  const fmt = (n: number) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(n);
+
   return (
-    <div className="space-y-[1.5rem]">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[1.5rem] font-bold">Facturen</h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-[0.375rem] h-[1rem] w-[1rem]" />
-          Nieuwe Factuur
-        </Button>
-      </div>
+    <div className="flex h-full bg-[#fafbfd]">
+      <aside className="w-[15rem] shrink-0 border-r bg-white p-[1rem] flex flex-col">
+        <button type="button" onClick={openCreate} className="flex items-center justify-center bg-primary hover:bg-primary/90 rounded-md px-[0.5rem] py-[0.625rem] text-white font-medium text-[0.875rem] transition-colors">
+          <Plus className="h-[1rem] w-[1rem] mr-[0.25rem]" />NIEUW
+        </button>
+        <nav className="mt-[1.5rem] flex flex-col gap-[0.25rem]">
+          <SidebarLink icon={<Receipt className="h-[1.125rem] w-[1.125rem]" />} label="Alle" active={view === 'all'} count={counts.all} onClick={() => nav('all')} />
+          <SidebarLink icon={<FileText className="h-[1.125rem] w-[1.125rem]" />} label="Concept" active={view === 'draft'} count={counts.draft} onClick={() => nav('draft')} />
+          <SidebarLink icon={<Clock className="h-[1.125rem] w-[1.125rem]" />} label="Verstuurd" active={view === 'posted'} count={counts.posted} onClick={() => nav('posted')} />
+          <SidebarLink icon={<AlertTriangle className="h-[1.125rem] w-[1.125rem]" />} label="Vervallen" active={view === 'overdue'} count={counts.overdue} onClick={() => nav('overdue')} destructive />
+          <SidebarLink icon={<CheckCircle2 className="h-[1.125rem] w-[1.125rem]" />} label="Betaald" active={view === 'paid'} count={counts.paid} onClick={() => nav('paid')} />
+          <SidebarLink icon={<XCircle className="h-[1.125rem] w-[1.125rem]" />} label="Geannuleerd" active={view === 'cancelled'} count={counts.cancelled} onClick={() => nav('cancelled')} />
+        </nav>
 
-      {/* Stats cards */}
-      {stats && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-[1rem]">
-          <Card>
-            <CardContent className="flex items-center gap-[0.75rem] pt-[1.25rem]">
-              <div className="rounded-[var(--radius)] bg-orange-100 p-[0.625rem] dark:bg-orange-900/30">
-                <Euro className="h-[1.25rem] w-[1.25rem] text-orange-600" />
-              </div>
-              <div>
-                <p className="text-[0.75rem] text-muted-foreground">Openstaand</p>
-                <p className="text-[1.25rem] font-bold">{formatCurrency(stats.totalOutstanding)}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-[0.75rem] pt-[1.25rem]">
-              <div className="rounded-[var(--radius)] bg-green-100 p-[0.625rem] dark:bg-green-900/30">
-                <CheckCircle2 className="h-[1.25rem] w-[1.25rem] text-green-600" />
-              </div>
-              <div>
-                <p className="text-[0.75rem] text-muted-foreground">Betaald deze maand</p>
-                <p className="text-[1.25rem] font-bold">{formatCurrency(stats.paidThisMonth)}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center gap-[0.75rem] pt-[1.25rem]">
-              <div className="rounded-[var(--radius)] bg-red-100 p-[0.625rem] dark:bg-red-900/30">
-                <AlertTriangle className="h-[1.25rem] w-[1.25rem] text-red-600" />
-              </div>
-              <div>
-                <p className="text-[0.75rem] text-muted-foreground">Verlopen</p>
-                <p className="text-[1.25rem] font-bold">{stats.overdueCount}</p>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="mt-[1.25rem]">
+          <div className="text-[0.625rem] uppercase font-semibold text-gray-primary px-[0.625rem] mb-[0.25rem] tracking-wide">Financieel</div>
+          <div className="px-[0.625rem] py-[0.5rem] rounded-md bg-[#f6f5fd] space-y-[0.25rem]">
+            <div>
+              <div className="text-[0.6875rem] text-gray-primary">Totaal in view</div>
+              <div className="text-[0.9375rem] font-semibold tabular-nums text-[#212b36]">{fmt(totals.total)}</div>
+            </div>
+            <div>
+              <div className="text-[0.6875rem] text-gray-primary">Betaald</div>
+              <div className="text-[0.8125rem] font-medium tabular-nums text-green-600">{fmt(totals.paid)}</div>
+            </div>
+            <div>
+              <div className="text-[0.6875rem] text-gray-primary">Openstaand</div>
+              <div className="text-[0.8125rem] font-medium tabular-nums text-amber-600">{fmt(totals.outstanding)}</div>
+            </div>
+          </div>
         </div>
-      )}
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-[0.75rem]">
-        <Input
-          placeholder="Zoek op nummer of klant..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="max-w-[20rem]"
-        />
-        <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className="w-[12rem]">
-            <SelectValue placeholder="Alle statussen" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Alle statussen</SelectItem>
-            <SelectItem value="draft">Concept</SelectItem>
-            <SelectItem value="posted">Verstuurd</SelectItem>
-            <SelectItem value="paid">Betaald</SelectItem>
-            <SelectItem value="overdue">Verlopen</SelectItem>
-            <SelectItem value="cancelled">Geannuleerd</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Invoice table */}
-      {loading ? (
-        <div className="flex items-center justify-center py-[4rem]">
-          <Loader2 className="h-[2rem] w-[2rem] animate-spin text-muted-foreground" />
+        <div className="mt-auto text-[0.6875rem] text-gray-primary">
+          <p className="m-0">{counts.all} facturen</p>
         </div>
-      ) : filtered.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center py-[4rem] text-center">
-            <Receipt className="h-[3rem] w-[3rem] text-muted-foreground mb-[1rem]" />
-            <p className="text-[1rem] font-medium">Nog geen facturen</p>
-            <p className="text-[0.875rem] text-muted-foreground mt-[0.25rem]">
-              Maak je eerste factuur aan om te beginnen.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
+      </aside>
+
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="border-b bg-white px-[1.5rem] py-[0.75rem] flex items-center gap-[1rem]">
+          <div className="relative flex-1 max-w-[28rem]">
+            <Search className="absolute left-[0.75rem] top-1/2 -translate-y-1/2 h-[1rem] w-[1rem] text-gray-primary" />
+            <Input type="text" placeholder={`Zoeken in ${title.toLowerCase()}...`} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-[2.25rem] h-[2.25rem] bg-[#f6f5fd] border-0" />
+            {searchQuery && <button type="button" onClick={() => setSearchQuery('')} className="absolute right-[0.75rem] top-1/2 -translate-y-1/2 text-gray-primary hover:text-foreground"><X className="h-[0.875rem] w-[0.875rem]" /></button>}
+          </div>
+          <div className="flex items-center gap-[0.5rem] ml-auto">
+            <button type="button" onClick={() => setListView(false)} className={cn('p-[0.375rem] rounded-md', !listView ? 'text-primary bg-primary/10' : 'text-gray-primary')}><LayoutGrid className="h-[1rem] w-[1rem]" /></button>
+            <button type="button" onClick={() => setListView(true)} className={cn('p-[0.375rem] rounded-md', listView ? 'text-primary bg-primary/10' : 'text-gray-primary')}><ListIcon className="h-[1rem] w-[1rem]" /></button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-auto px-[1.5rem] py-[1rem]">
+          <div className="flex items-center justify-between mb-[1rem]">
+            <h2 className="text-xl font-medium m-0 text-[#212b36]">{title}</h2>
+            <span className="text-[0.75rem] text-gray-primary">{filtered.length} factu{filtered.length !== 1 ? 'ren' : 'ur'} · {fmt(totals.total)}</span>
+          </div>
+
+          {loading ? (
+            <p className="text-center py-[3rem] text-gray-primary text-[0.875rem]">Laden...</p>
+          ) : filtered.length === 0 ? (
+            <div className="border-2 border-dashed border-gray-third rounded-md py-[3rem] text-center">
+              <Receipt className="mx-auto h-[2rem] w-[2rem] text-gray-primary opacity-60" />
+              <p className="mt-[0.75rem] text-[0.875rem] text-gray-primary">{searchQuery ? 'Geen facturen gevonden.' : 'Nog geen facturen in deze view.'}</p>
+            </div>
+          ) : !listView ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-[1rem]">
+              {filtered.map((i) => <InvoiceCard key={i.id} invoice={i} onOpen={() => router.push(`/invoices/${i.id}`)} fmt={fmt} overdue={isOverdue(i)} />)}
+            </div>
+          ) : (
+            <div className="border border-gray-third rounded-md bg-white overflow-hidden">
               <table className="w-full text-[0.875rem]">
-                <thead>
-                  <tr className="border-b bg-muted/50 text-left text-muted-foreground">
-                    <th className="px-[1rem] py-[0.75rem] font-medium">Nummer</th>
-                    <th className="px-[1rem] py-[0.75rem] font-medium">Klant</th>
-                    <th className="px-[1rem] py-[0.75rem] font-medium hidden sm:table-cell">Datum</th>
-                    <th className="px-[1rem] py-[0.75rem] font-medium hidden md:table-cell">Vervaldatum</th>
-                    <th className="px-[1rem] py-[0.75rem] font-medium text-right">Bedrag</th>
-                    <th className="px-[1rem] py-[0.75rem] font-medium">Status</th>
+                <thead className="bg-[#f6f5fd] text-gray-primary text-[0.75rem]">
+                  <tr>
+                    <th className="text-left p-[0.75rem]">Nummer</th>
+                    <th className="text-left p-[0.75rem] hidden md:table-cell">Klant</th>
+                    <th className="text-left p-[0.75rem] hidden lg:table-cell">Datum</th>
+                    <th className="text-left p-[0.75rem] hidden lg:table-cell">Vervalt</th>
+                    <th className="text-left p-[0.75rem]">Status</th>
+                    <th className="text-right p-[0.75rem]">Bedrag</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(inv => (
-                    <tr
-                      key={inv.id}
-                      className="border-b last:border-0 cursor-pointer hover:bg-muted/30 transition-colors"
-                      onClick={() => setSelectedInvoice(inv)}
-                    >
-                      <td className="px-[1rem] py-[0.75rem] font-mono text-[0.8125rem]">{inv.number}</td>
-                      <td className="px-[1rem] py-[0.75rem]">{inv.customerName}</td>
-                      <td className="px-[1rem] py-[0.75rem] hidden sm:table-cell text-muted-foreground">
-                        {formatDate(inv.date)}
-                      </td>
-                      <td className="px-[1rem] py-[0.75rem] hidden md:table-cell text-muted-foreground">
-                        {inv.dueDate ? formatDate(inv.dueDate) : '-'}
-                      </td>
-                      <td className="px-[1rem] py-[0.75rem] text-right font-medium">
-                        {formatCurrency(inv.amountTotal)}
-                      </td>
-                      <td className="px-[1rem] py-[0.75rem]">
-                        <StatusBadge status={inv.status} dueDate={inv.dueDate} />
-                      </td>
+                  {filtered.map((i) => (
+                    <tr key={i.id} className="border-t hover:bg-white-hover cursor-pointer" onClick={() => router.push(`/invoices/${i.id}`)}>
+                      <td className="p-[0.75rem] font-medium text-[#212b36]">{i.number}</td>
+                      <td className="p-[0.75rem] hidden md:table-cell text-gray-primary">{i.customerName}</td>
+                      <td className="p-[0.75rem] hidden lg:table-cell text-gray-primary tabular-nums">{new Date(i.date).toLocaleDateString('nl-NL')}</td>
+                      <td className={cn('p-[0.75rem] hidden lg:table-cell tabular-nums', isOverdue(i) ? 'text-red-600 font-medium' : 'text-gray-primary')}>{i.dueDate ? new Date(i.dueDate).toLocaleDateString('nl-NL') : '—'}</td>
+                      <td className="p-[0.75rem]"><span className={cn('inline-flex items-center px-[0.5rem] py-[0.125rem] rounded-full text-[0.6875rem]', STATUS_COLOR[i.status])}>{STATUS_LABEL[i.status]}</span></td>
+                      <td className="p-[0.75rem] text-right tabular-nums font-medium text-[#212b36]">{fmt(i.amountTotal)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
+        </div>
+      </div>
 
-      {/* Create Invoice Dialog */}
+      {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-[48rem] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[34rem]">
           <DialogHeader>
-            <DialogTitle>Nieuwe Factuur</DialogTitle>
+            <DialogTitle>Nieuwe factuur</DialogTitle>
+            <DialogDescription>Maak een factuur. Koppel optioneel aan klant en project.</DialogDescription>
           </DialogHeader>
-
-          <div className="space-y-[1.25rem]">
-            {/* Type + Customer */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-[1rem]">
-              <div>
-                <label className="text-[0.875rem] font-medium">Type</label>
-                <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="invoice">Factuur</SelectItem>
-                    <SelectItem value="bill">Inkoopfactuur</SelectItem>
-                    <SelectItem value="credit_note">Creditnota</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-[0.875rem] font-medium">Klantnaam *</label>
-                <Input
-                  value={form.customerName}
-                  onChange={e => setForm(f => ({ ...f, customerName: e.target.value }))}
-                  placeholder="Naam van de klant"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-[1rem]">
-              <div>
-                <label className="text-[0.875rem] font-medium">E-mail</label>
-                <Input
-                  type="email"
-                  value={form.customerEmail}
-                  onChange={e => setForm(f => ({ ...f, customerEmail: e.target.value }))}
-                  placeholder="klant@voorbeeld.nl"
-                />
-              </div>
-              <div>
-                <label className="text-[0.875rem] font-medium">Vervaldatum</label>
-                <Input
-                  type="date"
-                  value={form.dueDate}
-                  onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))}
-                />
-              </div>
-            </div>
-
+          <div className="space-y-[0.75rem]">
             <div>
-              <label className="text-[0.875rem] font-medium">Adres</label>
-              <Input
-                value={form.customerAddress}
-                onChange={e => setForm(f => ({ ...f, customerAddress: e.target.value }))}
-                placeholder="Straat 1, 1234 AB Stad"
+              <label className="text-[0.75rem] text-gray-primary">Klant</label>
+              <Many2One
+                value={createForm.contactId}
+                display={createForm.contactLabel}
+                placeholder="Zoek een klant uit Contacten..."
+                fetchOptions={fetchContacts}
+                onChange={(id, option) => setCreateForm((f) => ({ ...f, contactId: id, contactLabel: option?.label ?? null, customerName: option?.label ?? f.customerName }))}
+                quickCreate={{
+                  label: (q) => `+ Nieuw contact "${q}"`,
+                  onCreate: async (q) => {
+                    const res = await fetch('/api/contacts', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ name: q, type: 'person', isCustomer: true }),
+                    });
+                    if (!res.ok) return null;
+                    const c = await res.json();
+                    return { id: c.id, label: c.name };
+                  },
+                }}
               />
             </div>
-
-            {/* Invoice Lines */}
             <div>
-              <div className="flex items-center justify-between mb-[0.5rem]">
-                <label className="text-[0.875rem] font-medium">Factuurregels</label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setFormLines(prev => [...prev, emptyLine()])}
-                >
-                  <Plus className="mr-[0.25rem] h-[0.875rem] w-[0.875rem]" />
-                  Regel toevoegen
-                </Button>
-              </div>
-
-              <div className="space-y-[0.5rem]">
-                {formLines.map((line, i) => (
-                  <div key={i} className="grid grid-cols-12 gap-[0.5rem] items-end">
-                    <div className="col-span-5">
-                      {i === 0 && <label className="text-[0.75rem] text-muted-foreground">Omschrijving</label>}
-                      <Input
-                        value={line.description}
-                        onChange={e => updateLine(i, 'description', e.target.value)}
-                        placeholder="Product of dienst"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      {i === 0 && <label className="text-[0.75rem] text-muted-foreground">Aantal</label>}
-                      <Input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={line.quantity}
-                        onChange={e => updateLine(i, 'quantity', parseFloat(e.target.value) || 0)}
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      {i === 0 && <label className="text-[0.75rem] text-muted-foreground">Prijs</label>}
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={line.unitPrice}
-                        onChange={e => updateLine(i, 'unitPrice', parseFloat(e.target.value) || 0)}
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      {i === 0 && <label className="text-[0.75rem] text-muted-foreground">BTW %</label>}
-                      <Input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={line.taxPercent}
-                        onChange={e => updateLine(i, 'taxPercent', parseFloat(e.target.value) || 0)}
-                      />
-                    </div>
-                    <div className="col-span-1 flex justify-center">
-                      {formLines.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-[2rem] w-[2rem]"
-                          onClick={() => setFormLines(prev => prev.filter((_, j) => j !== i))}
-                        >
-                          <Trash2 className="h-[0.875rem] w-[0.875rem] text-muted-foreground" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Totals */}
-              <div className="mt-[1rem] flex flex-col items-end gap-[0.25rem] text-[0.875rem]">
-                <div className="flex gap-[2rem]">
-                  <span className="text-muted-foreground">Subtotaal:</span>
-                  <span>{formatCurrency(formSubtotal)}</span>
-                </div>
-                <div className="flex gap-[2rem]">
-                  <span className="text-muted-foreground">BTW:</span>
-                  <span>{formatCurrency(formTax)}</span>
-                </div>
-                <div className="flex gap-[2rem] font-bold text-[1rem]">
-                  <span>Totaal:</span>
-                  <span>{formatCurrency(formTotal)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Notes */}
-            <div>
-              <label className="text-[0.875rem] font-medium">Opmerkingen</label>
-              <Input
-                value={form.notes}
-                onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
-                placeholder="Optionele opmerkingen"
+              <label className="text-[0.75rem] text-gray-primary">Project (optioneel)</label>
+              <Many2One
+                value={createForm.projectId}
+                display={createForm.projectLabel}
+                placeholder="Koppel aan een project..."
+                fetchOptions={fetchProjects}
+                onChange={(id, option) => setCreateForm((f) => ({ ...f, projectId: id, projectLabel: option?.label ?? null }))}
               />
             </div>
+            <div>
+              <label className="text-[0.75rem] text-gray-primary">Vervaldatum (optioneel)</label>
+              <Input type="date" value={createForm.dueDate} onChange={(e) => setCreateForm((f) => ({ ...f, dueDate: e.target.value }))} />
+            </div>
+            <div className="border-t pt-[0.75rem]">
+              <div className="text-[0.75rem] text-gray-primary mb-[0.5rem]">Eerste factuurregel</div>
+              <Input value={createForm.description} onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))} placeholder="Omschrijving" />
+              <div className="grid grid-cols-2 gap-[0.5rem] mt-[0.5rem]">
+                <div>
+                  <label className="text-[0.6875rem] text-gray-primary">Aantal</label>
+                  <Input type="number" min="1" value={createForm.quantity} onChange={(e) => setCreateForm((f) => ({ ...f, quantity: Number(e.target.value) }))} />
+                </div>
+                <div>
+                  <label className="text-[0.6875rem] text-gray-primary">Prijs</label>
+                  <Input type="number" min="0" step="0.01" value={createForm.unitPrice} onChange={(e) => setCreateForm((f) => ({ ...f, unitPrice: Number(e.target.value) }))} />
+                </div>
+              </div>
+            </div>
+            {createError && <div className="text-[0.75rem] text-destructive">{createError}</div>}
           </div>
-
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>Annuleren</Button>
-            <Button
-              onClick={handleCreate}
-              disabled={creating || !form.customerName || formLines.every(l => !l.description)}
-            >
-              {creating && <Loader2 className="mr-[0.375rem] h-[1rem] w-[1rem] animate-spin" />}
-              Factuur aanmaken
-            </Button>
+            <Button onClick={submitCreate} disabled={creating}>{creating ? 'Aanmaken…' : 'Aanmaken'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function SidebarLink({ icon, label, active, count, onClick, destructive }: { icon: React.ReactNode; label: string; active: boolean; count?: number; onClick: () => void; destructive?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} className={cn('flex items-center gap-[0.625rem] px-[0.625rem] py-[0.5rem] rounded-md text-[0.875rem] transition-colors text-left', active ? (destructive ? 'text-red-500 bg-red-50' : 'text-primary bg-[#f6f5fd]') : 'text-gray-primary hover:bg-[#f6f5fd]')}>
+      {icon}
+      <span className="flex-1">{label}</span>
+      {count !== undefined && <span className="text-[0.6875rem] tabular-nums">{count}</span>}
+    </button>
+  );
+}
+
+function InvoiceCard({ invoice, onOpen, fmt, overdue }: { invoice: InvoiceRow; onOpen: () => void; fmt: (n: number) => string; overdue: boolean }) {
+  return (
+    <button type="button" onClick={onOpen} className={cn('text-left border rounded-md bg-white p-[1rem] hover:border-primary transition-colors flex flex-col gap-[0.5rem]', overdue ? 'border-red-300' : 'border-gray-third')}>
+      <div className="flex items-start justify-between gap-[0.5rem]">
+        <span className="text-[0.875rem] font-bold text-primary tabular-nums">{invoice.number}</span>
+        <span className={cn('inline-flex items-center px-[0.5rem] py-[0.125rem] rounded-full text-[0.6875rem]', STATUS_COLOR[invoice.status])}>{STATUS_LABEL[invoice.status]}</span>
+      </div>
+      <div>
+        <div className="text-[0.875rem] font-medium text-[#212b36] line-clamp-1">{invoice.customerName}</div>
+        <div className="text-[0.6875rem] text-gray-primary line-clamp-1">{invoice.customerEmail ?? '—'}</div>
+      </div>
+      <div className="flex items-center justify-between text-[0.6875rem] text-gray-primary mt-auto pt-[0.5rem] border-t">
+        <span>{invoice.lines.length} regel{invoice.lines.length !== 1 ? 's' : ''}</span>
+        <span className="text-[#212b36] font-semibold tabular-nums">{fmt(invoice.amountTotal)}</span>
+      </div>
+      <div className="flex items-center justify-between text-[0.625rem]">
+        <span className="text-gray-primary">{new Date(invoice.date).toLocaleDateString('nl-NL')}</span>
+        {invoice.dueDate && (
+          <span className={cn(overdue ? 'text-red-600 font-medium' : 'text-gray-primary')}>
+            {overdue ? 'Vervallen ' : 'Vervalt '}{new Date(invoice.dueDate).toLocaleDateString('nl-NL')}
+          </span>
+        )}
+      </div>
+      <div className="text-[0.625rem] text-gray-primary flex items-center justify-end gap-[0.125rem]">
+        {formatRelativeTime(invoice.updatedAt)}
+        <ChevronRight className="h-[0.625rem] w-[0.625rem]" />
+      </div>
+    </button>
   );
 }

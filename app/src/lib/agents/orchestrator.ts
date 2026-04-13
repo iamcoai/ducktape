@@ -35,10 +35,10 @@ export async function executeOrchestrator(
   });
 
   const result = streamText({
-    model: openrouter(selectedModel),
+    model: openrouter(selectedModel) as any,
     system: ORCHESTRATOR_SYSTEM_PROMPT,
-    messages: messages as Parameters<typeof streamText>[0]['messages'],
-  });
+    messages: messages as any,
+  } as any);
 
   return result;
 }
@@ -62,10 +62,10 @@ export async function executeAgent(agentId: string, input: string) {
 
   try {
     const result = streamText({
-      model: openrouter(agent.model),
+      model: openrouter(agent.model) as any,
       system: agent.systemPrompt,
       messages: [{ role: 'user' as const, content: input }],
-    });
+    } as any);
 
     return result;
   } catch (error) {

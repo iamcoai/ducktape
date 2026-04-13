@@ -59,7 +59,7 @@ export async function PATCH(
     }
 
     // Allow cancellation from draft or confirmed (not done)
-    // Odoo pattern: state-based field locking
+    // State-based field locking.
     if (body.status === 'cancelled') {
       if (existing.status === 'done') {
         return NextResponse.json({ error: 'Verwerkte bewegingen kunnen niet geannuleerd worden' }, { status: 400 });

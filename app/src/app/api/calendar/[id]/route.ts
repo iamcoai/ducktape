@@ -48,7 +48,7 @@ export async function GET(
 
 /**
  * PATCH /api/calendar/[id] — Update a calendar event
- * Only the organizer can update the event (Odoo: user_id check)
+ * Only the organizer can update the event.
  */
 export async function PATCH(
   req: NextRequest,
@@ -131,7 +131,7 @@ export async function PATCH(
 
 /**
  * DELETE /api/calendar/[id] — Delete a calendar event
- * Only the organizer can delete (Odoo: unlink access check)
+ * Only the organizer can delete the event.
  */
 export async function DELETE(
   _req: NextRequest,

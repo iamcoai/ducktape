@@ -1,19 +1,16 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { paperclipGet, PAPERCLIP_COMPANY_ID } from '@/lib/paperclip';
+import { listNativePaperclipAgents } from '@/lib/paperclip-native';
 
 export async function GET() {
   const session = await auth();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  if (!PAPERCLIP_COMPANY_ID) {
-    return NextResponse.json({ error: 'Paperclip niet geconfigureerd' }, { status: 503 });
-  }
-
   try {
-    const agents = await paperclipGet(`/companies/${PAPERCLIP_COMPANY_ID}/agents`);
+    const agents = await listNativePaperclipAgents();
     return NextResponse.json(agents);
-  } catch {
-    return NextResponse.json({ error: 'Paperclip niet beschikbaar' }, { status: 503 });
+  } catch (error) {
+    console.error('[PAPERCLIP_AGENTS_NATIVE_GET]', error);
+    return NextResponse.json({ error: 'Native orchestration data niet beschikbaar' }, { status: 500 });
   }
 }

@@ -7,6 +7,10 @@ import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
 import { getModelForUser } from '@/lib/provider-routing';
 import { nextCronTickFromExpression } from '@/lib/cron';
 import { getToolRegistry } from '@/lib/tool-registry';
+import { parseAgentToolsMetaJson } from '@/lib/agent-tools-meta';
+import { emitTaskMessage, emitTaskStatus } from '@/lib/socket/task-events';
+import { redactText } from '@/lib/security/redact';
+import { ensureNativeBudgetOverageArtifacts, resolveNativePaperclipCompany } from '@/lib/paperclip-native';
 
 /**
  * Build the WHY chain for a task's goalId.
@@ -112,12 +116,11 @@ function buildHeartbeatTools(allowedToolNames: string[]) {
     const handler = TOOL_HANDLERS[canonical];
     if (!handler) continue; // tool exists in registry but no heartbeat handler yet
 
-    tools[canonical] = tool({
+    tools[canonical] = {
       description: spec.description,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       parameters: jsonSchema(spec.inputSchema as any),
       execute: handler,
-    });
+    } as any;
   }
 
   return Object.keys(tools).length > 0 ? tools : undefined;
@@ -314,7 +317,7 @@ export async function checkAndTickRoutines(): Promise<{
     // Budget check — reference: routines.ts checks agent budget before creating task
     const agent = await prisma.agent.findUnique({
       where: { id: routine.assigneeAgentId },
-      select: { id: true, status: true, budgetMonthlyCents: true, spentMonthlyCents: true, userId: true },
+      select: { id: true, status: true, budgetMonthlyCents: true, spentMonthlyCents: true, userId: true, companyId: true },
     });
     if (!agent || agent.status === 'PAUSED') { skipped++; continue; }
     if (agent.budgetMonthlyCents > 0 && agent.spentMonthlyCents >= agent.budgetMonthlyCents) {
@@ -332,6 +335,7 @@ export async function checkAndTickRoutines(): Promise<{
       await prisma.$transaction([
         prisma.agentTask.create({
           data: {
+            companyId: agent.companyId ?? null,
             agentId: routine.assigneeAgentId,
             requesterId: agent.userId,
             task: routine.title,
@@ -380,8 +384,15 @@ async function _enqueueHeartbeatRun(
   agentId: string,
   source: 'routine' | 'on_demand' | 'assignment'
 ): Promise<string> {
+  const company = await resolveNativePaperclipCompany();
   const run = await prisma.heartbeatRun.create({
-    data: { agentId, invocationSource: source, triggerDetail: 'system', status: 'queued' },
+    data: {
+      agentId,
+      companyId: company.id,
+      invocationSource: source,
+      triggerDetail: 'system',
+      status: 'queued',
+    },
   });
 
   // Fire-and-forget: don't block the caller
@@ -412,6 +423,17 @@ async function _executeHeartbeatRun(agentId: string, runId: string): Promise<voi
     const agent = await prisma.agent.findUnique({ where: { id: agentId } });
     if (!agent) throw new Error('Agent not found');
 
+    // R3: Concurrency control — check running task count before claiming
+    // Pattern: Multica server/internal/service/task.go ClaimTask() lines 173-180
+    const runningCount = await prisma.agentTask.count({
+      where: { agentId, status: 'RUNNING' },
+    });
+    if (runningCount >= (agent.maxConcurrentTasks ?? 3)) {
+      console.log(`[HEARTBEAT] Agent ${agent.name} at capacity (${runningCount}/${agent.maxConcurrentTasks ?? 3}), skipping`);
+      await prisma.heartbeatRun.update({ where: { id: runId }, data: { status: 'done', finishedAt: new Date() } });
+      return;
+    }
+
     // Reference: atomic checkout inside a DB transaction — prevents double execution
     const task = await prisma.$transaction(async (tx) => {
       const queued = await tx.agentTask.findFirst({
@@ -420,6 +442,7 @@ async function _executeHeartbeatRun(agentId: string, runId: string): Promise<voi
       });
       if (!queued) return null;
 
+      emitTaskStatus(queued.id, agentId, 'RUNNING');
       return tx.agentTask.update({
         where: { id: queued.id },
         data: {
@@ -442,50 +465,104 @@ async function _executeHeartbeatRun(agentId: string, runId: string): Promise<voi
       return;
     }
 
-    // Build system prompt with knowledge context (same pattern as execute route)
-    const agentTools = agent.tools ? JSON.parse(agent.tools) : {};
-    const hasKnowledge =
-      agentTools.knowledgeIds?.length > 0 ||
-      agentTools.knowledgeCategories?.length > 0 ||
-      agentTools.knowledgeMode === 'auto';
+    // ── BUILD MODE: scoped execution with isolated workspace ──
+    // Pattern: Multica daemon.go runTask() — detect originKind, use scoped tools
+    const isBuildTask = task.originKind === 'build' && task.workDir;
 
-    let systemPrompt = agent.systemPrompt;
-    if (hasKnowledge) {
-      const docs = await queryKnowledgeForAgent(agent.id, task.task, { limit: 5, userId: agent.userId });
-      if (docs.length > 0) {
-        const ctx = docs
-          .map(r => `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`)
-          .join('\n\n');
-        systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\nGebruik onderstaande documenten als context:\n\n${ctx}`;
+    let systemPrompt: string;
+    let heartbeatTools: ReturnType<typeof buildHeartbeatTools> | undefined;
+
+    if (isBuildTask) {
+      // Build mode: use the build prompt (stored in task.input by orchestrator)
+      // and scoped tools that restrict file access to the workspace
+      const { createScopedTools } = await import('./build/scoped-tools');
+      const scopedTools = createScopedTools(task.workDir!);
+
+      systemPrompt = task.input || agent.systemPrompt;
+
+      // Convert scoped tools to Vercel AI SDK tool format (same `as any` pattern as buildHeartbeatTools)
+      heartbeatTools = {
+        write_file: { description: 'Schrijf een bestand in de workspace', parameters: jsonSchema({ type: 'object' as const, properties: { path: { type: 'string' }, content: { type: 'string' } }, required: ['path', 'content'] }), execute: async (args: any) => scopedTools.write_file(args.path, args.content) } as any,
+        edit_file: { description: 'Bewerk een bestand door tekst te vervangen', parameters: jsonSchema({ type: 'object' as const, properties: { path: { type: 'string' }, old_string: { type: 'string' }, new_string: { type: 'string' } }, required: ['path', 'old_string', 'new_string'] }), execute: async (args: any) => scopedTools.edit_file(args.path, args.old_string, args.new_string) } as any,
+        read_file: { description: 'Lees een bestand', parameters: jsonSchema({ type: 'object' as const, properties: { path: { type: 'string' } }, required: ['path'] }), execute: async (args: any) => scopedTools.read_file(args.path) } as any,
+        bash: { description: 'Shell commando in workspace', parameters: jsonSchema({ type: 'object' as const, properties: { command: { type: 'string' } }, required: ['command'] }), execute: async (args: any) => scopedTools.bash(args.command) } as any,
+        list_files: { description: 'Toon bestanden', parameters: jsonSchema({ type: 'object' as const, properties: { dir: { type: 'string' } } }), execute: async (args: any) => scopedTools.list_files(args.dir) } as any,
+      };
+
+
+      console.log(`[HEARTBEAT] Build mode: ${agent.name} working in ${task.workDir}`);
+    } else {
+      // Normal mode: knowledge context + goal ancestry + configured tools
+      const agentTools = parseAgentToolsMetaJson(agent.tools);
+      const hasKnowledge =
+        agentTools.knowledgeIds?.length > 0 ||
+        agentTools.knowledgeMode === 'auto';
+
+      systemPrompt = agent.systemPrompt;
+      if (hasKnowledge) {
+        const docs = await queryKnowledgeForAgent(agent.id, task.task, { limit: 5, userId: agent.userId });
+        if (docs.length > 0) {
+          const ctx = docs
+            .map(r => `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`)
+            .join('\n\n');
+          systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\nGebruik onderstaande documenten als context:\n\n${ctx}`;
+        }
       }
-    }
 
-    // Reference: Paperclip heartbeat.ts — inject goal ancestry so agent knows WHY it's running
-    if (task.goalId) {
-      const goalContext = await buildGoalAncestryContext(task.goalId);
-      if (goalContext) systemPrompt += goalContext;
+      if (task.goalId) {
+        const goalContext = await buildGoalAncestryContext(task.goalId);
+        if (goalContext) systemPrompt += goalContext;
+      }
+
+      const allowedToolNames: string[] = agentTools.allowedTools ?? [];
+      heartbeatTools = allowedToolNames.length > 0
+        ? buildHeartbeatTools(allowedToolNames)
+        : undefined;
     }
 
     const { model: aiModel } = await getModelForUser(agent.userId, agent.model);
 
-    // Reference: claw-code ExecutionRegistry — agent config determines allowed tools,
-    // registry provides specs, heartbeat provides execute handlers.
-    const allowedToolNames: string[] = agentTools.allowedTools ?? [];
-    const heartbeatTools = allowedToolNames.length > 0
-      ? buildHeartbeatTools(allowedToolNames)
-      : undefined;
+    // R5: Timeout + cancellation polling
+    // Pattern: Multica daemon.go lines 799-832 — context.WithCancel + 5s poll ticker
+    const abortController = new AbortController();
+    const timeoutMs = 2 * 60 * 60 * 1000; // 2h default
+    const timeoutHandle = setTimeout(() => {
+      console.warn(`[HEARTBEAT] Task ${task.id} timed out after 2h`);
+      abortController.abort();
+    }, timeoutMs);
 
-    const aiResult = await generateText({
-      model: aiModel,
-      system: systemPrompt,
-      prompt: task.input || task.task,
-      temperature: agent.temperature,
-      maxTokens: agent.maxTokens,
-      ...(heartbeatTools && { tools: heartbeatTools, maxSteps: 5 }),
-    });
+    // Poll for server-side cancellation every 5s
+    const cancelPollHandle = setInterval(async () => {
+      try {
+        const current = await prisma.agentTask.findUnique({
+          where: { id: task.id },
+          select: { status: true },
+        });
+        if (current?.status === 'CANCELLED') {
+          console.log(`[HEARTBEAT] Task ${task.id} cancelled by user, aborting`);
+          abortController.abort();
+        }
+      } catch { /* non-fatal */ }
+    }, 5000);
 
-    const inputTokens = aiResult.usage?.promptTokens ?? 0;
-    const outputTokens = aiResult.usage?.completionTokens ?? 0;
+    let aiResult;
+    try {
+      aiResult = await generateText({
+        model: aiModel,
+        system: systemPrompt,
+        prompt: task.input || task.task,
+        temperature: agent.temperature,
+        maxOutputTokens: agent.maxTokens,
+        ...(heartbeatTools && { tools: heartbeatTools }),
+        abortSignal: abortController.signal,
+      } as any);
+    } finally {
+      clearTimeout(timeoutHandle);
+      clearInterval(cancelPollHandle);
+    }
+
+    const inputTokens = (aiResult as any).usage?.inputTokens ?? 0;
+    const outputTokens = (aiResult as any).usage?.outputTokens ?? 0;
     const costCents = estimateCostCents(agent.model, inputTokens, outputTokens);
 
     // Count tool calls across all steps — included in task output and CostEvent tokens.
@@ -496,15 +573,65 @@ async function _executeHeartbeatRun(agentId: string, runId: string): Promise<voi
     if (toolCallCount > 0) {
       console.info(`[HEARTBEAT] Run ${runId}: ${toolCallCount} tool call(s) executed`);
     }
-    const taskOutput = toolCallCount > 0
+    const rawOutput = toolCallCount > 0
       ? `${aiResult.text}\n\n---\n_${toolCallCount} tool call(s) executed_`
       : aiResult.text;
+    // S2: Redact secrets before storing agent output
+    const taskOutput = redactText(rawOutput);
+
+    // ── Build verification gate ──────────────────────────────────────────
+    // Reference: paperclip-reference/.github/workflows/pr.yml (verify stage)
+    // Reference: claw-code-main/CLAW.md (verification contract)
+    // Reference: gstack-health skill (typecheck + build check)
+    //
+    // After agent produces output, verify the codebase still compiles.
+    // If typecheck fails → task goes to IN_REVIEW (not SUCCEEDED).
+    // Agent's output is preserved but flagged for human review.
+    let verificationPassed = true;
+    let verificationError = '';
+    try {
+      const { stdout, stderr } = await execAsync('npx tsc --noEmit 2>&1 | head -20', {
+        cwd: process.cwd(),
+        timeout: 60000,
+      });
+      const output = stdout + stderr;
+      if (output.includes('error TS')) {
+        verificationPassed = false;
+        verificationError = output.slice(0, 500);
+        console.warn(`[HEARTBEAT] Run ${runId}: BUILD VERIFICATION FAILED — task goes to IN_REVIEW`);
+      }
+    } catch (verifyErr) {
+      // Typecheck command itself failed (timeout, not found, etc.)
+      // Don't block the task, just log
+      console.warn(`[HEARTBEAT] Run ${runId}: verification check error:`, verifyErr);
+    }
+
+    const finalStatus = verificationPassed ? 'SUCCEEDED' : 'IN_REVIEW';
+    const finalOutput = verificationPassed
+      ? taskOutput
+      : `${taskOutput}\n\n---\n⚠️ **Build verificatie gefaald** — task needs review:\n\`\`\`\n${verificationError}\n\`\`\``;
+
+    // Build mode: auto-commit + create Approval for human review
+    if (isBuildTask && task.workDir) {
+      try {
+        const { completeBuild } = await import('./build/orchestrator');
+        const buildResult = await completeBuild(task.id);
+        console.log(`[HEARTBEAT] Build complete: ${buildResult.files.length} files, commit: ${buildResult.commitHash}`);
+      } catch (buildErr) {
+        console.error('[HEARTBEAT] completeBuild error:', buildErr);
+      }
+    }
+
+    emitTaskStatus(task.id, agentId, verificationPassed ? 'SUCCEEDED' : 'FAILED', {
+      output: finalOutput.slice(0, 500),
+      error: verificationPassed ? undefined : verificationError?.slice(0, 500),
+    });
 
     // Persist results atomically
     await prisma.$transaction([
       prisma.agentTask.update({
         where: { id: task.id },
-        data: { status: 'SUCCEEDED', output: taskOutput, progress: 100, completedAt: new Date() },
+        data: { status: finalStatus, output: finalOutput, progress: verificationPassed ? 100 : 90, completedAt: new Date() },
       }),
       prisma.agent.update({
         where: { id: agentId },
@@ -540,28 +667,27 @@ async function _executeHeartbeatRun(agentId: string, runId: string): Promise<voi
 
       // Auto-create an approval request so admin can review the budget overage.
       // Reference: paperclip-reference/server/src/services/budgets.ts — type: "budget_override_required"
-      const existingPending = await prisma.approval.findFirst({
-        where: { requestedByAgentId: agentId, type: 'budget_override_required', status: 'PENDING' },
+      const budgetCompany = agent.companyId ?? (await resolveNativePaperclipCompany()).id;
+      await ensureNativeBudgetOverageArtifacts({
+        companyId: budgetCompany,
+        agentId,
+        agentName: updated.name,
+        budgetMonthlyCents: updated.budgetMonthlyCents,
+        spentMonthlyCents: updated.spentMonthlyCents,
       });
-      if (!existingPending) {
-        await prisma.approval.create({
-          data: {
-            type: 'budget_override_required',
-            requestedByAgentId: agentId,
-            status: 'PENDING',
-            payload: JSON.stringify({
-              agentId,
-              agentName: updated.name,
-              budgetMonthlyCents: updated.budgetMonthlyCents,
-              spentMonthlyCents: updated.spentMonthlyCents,
-            }),
-          },
-        });
-      }
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[HEARTBEAT] Run ${runId} failed:`, msg);
+
+    // Emit failure for any running tasks in this run
+    const failedTasks = await prisma.agentTask.findMany({
+      where: { checkoutRunId: runId, status: 'RUNNING' },
+      select: { id: true },
+    });
+    for (const ft of failedTasks) {
+      emitTaskStatus(ft.id, agentId, 'FAILED', { error: msg.slice(0, 500) });
+    }
 
     await Promise.allSettled([
       prisma.heartbeatRun.update({

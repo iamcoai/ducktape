@@ -9,7 +9,7 @@
   --color-card-foreground: hsl(240 10% 3.9%);
   --color-popover: hsl(0 0% 100%);
   --color-popover-foreground: hsl(240 10% 3.9%);
-  --color-primary: hsl(217 91% 60%);
+  --color-primary: #3BA7E0;
   --color-primary-foreground: hsl(0 0% 98%);
   --color-secondary: hsl(240 4.8% 95.9%);
   --color-secondary-foreground: hsl(240 5.9% 10%);
@@ -21,18 +21,28 @@
   --color-destructive-foreground: hsl(0 0% 98%);
   --color-border: hsl(240 5.9% 90%);
   --color-input: hsl(240 5.9% 90%);
-  --color-ring: hsl(217 91% 60%);
-  --color-sidebar: hsl(240 5.9% 97%);
-  --color-sidebar-foreground: hsl(240 5.9% 10%);
-  --color-sidebar-border: hsl(240 5.9% 90%);
-  --color-sidebar-accent: hsl(240 4.8% 95.9%);
-  --color-sidebar-accent-foreground: hsl(240 5.9% 10%);
-  --color-chart-1: hsl(217 91% 60%);
+  --color-ring: #3BA7E0;
+  --color-sidebar: #FFFFFF;
+  --color-sidebar-foreground: #334155;
+  --color-sidebar-border: #E5E7EB;
+  --color-sidebar-accent: rgba(59, 167, 224, 0.08);
+  --color-sidebar-accent-foreground: #3BA7E0;
+  --color-chart-1: #3BA7E0;
   --color-chart-2: hsl(160 60% 45%);
   --color-chart-3: hsl(30 80% 55%);
   --color-chart-4: hsl(280 65% 60%);
   --color-chart-5: hsl(340 75% 55%);
   --radius: 0.5rem;
+
+  /* myDrive palette — adopted 1:1 from
+     mydrive-reference/tailwind.config.js so the Knowledge / Drive page
+     keeps the same look-and-feel as the open source reference. */
+  --color-gray-primary: #637381;
+  --color-gray-secondary: #e8eef2;
+  --color-gray-third: #ebe9f9;
+  --color-white-hover: #f6f5fd;
+  --color-light-primary: rgba(59, 167, 224, 0.4);
+  --color-primary-hover: #2E8FC4;
 
   --color-dark-background: hsl(240 10% 3.9%);
   --color-dark-foreground: hsl(0 0% 98%);
@@ -40,7 +50,7 @@
   --color-dark-card-foreground: hsl(0 0% 98%);
   --color-dark-popover: hsl(240 10% 5.5%);
   --color-dark-popover-foreground: hsl(0 0% 98%);
-  --color-dark-primary: hsl(217 91% 60%);
+  --color-dark-primary: #3BA7E0;
   --color-dark-primary-foreground: hsl(0 0% 98%);
   --color-dark-secondary: hsl(240 3.7% 15.9%);
   --color-dark-secondary-foreground: hsl(0 0% 98%);
@@ -52,7 +62,7 @@
   --color-dark-destructive-foreground: hsl(0 0% 98%);
   --color-dark-border: hsl(240 3.7% 15.9%);
   --color-dark-input: hsl(240 3.7% 15.9%);
-  --color-dark-ring: hsl(217 91% 60%);
+  --color-dark-ring: #3BA7E0;
   --color-dark-sidebar: hsl(240 10% 5.5%);
   --color-dark-sidebar-foreground: hsl(0 0% 98%);
   --color-dark-sidebar-border: hsl(240 3.7% 15.9%);
@@ -62,6 +72,16 @@
 
 :root {
   --radius: 0.5rem;
+
+  /* ── SOLARIF Brand Tokens ── */
+  --brand-primary: #3BA7E0;
+  --brand-secondary: #6EC1E4;
+  --brand-accent: #8B5CF6;
+  --brand-primary-5: rgba(59, 167, 224, 0.05);
+  --brand-primary-8: rgba(59, 167, 224, 0.08);
+  --brand-primary-15: rgba(59, 167, 224, 0.15);
+  --brand-primary-20: rgba(59, 167, 224, 0.20);
+  --brand-primary-40: rgba(59, 167, 224, 0.40);
 }
 
 .dark {
@@ -99,3 +119,921 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ── SOLARIF Typography ── */
+.sf-display {
+  font-family: var(--font-space-grotesk), 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.sf-heading {
+  font-family: var(--font-space-grotesk), 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.sf-label {
+  font-family: var(--font-space-grotesk), 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.6875rem;
+  line-height: 1;
+}
+
+.sf-mono {
+  font-family: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace;
+  font-feature-settings: 'ss01', 'zero';
+  letter-spacing: 0.02em;
+}
+
+/* ── SOLARIF Gradient Mesh Canvas ── */
+.sf-canvas {
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 10%, var(--sf-ctx-color, rgba(59, 167, 224, 0.04)), transparent 70%),
+    radial-gradient(ellipse 60% 60% at 80% 80%, rgba(139, 92, 246, 0.03), transparent 60%),
+    radial-gradient(ellipse 40% 40% at 50% 50%, rgba(110, 193, 228, 0.02), transparent 50%),
+    #F8FAFC;
+}
+
+/* Per-page context colors */
+.sf-ctx-default  { --sf-ctx-color: rgba(59, 167, 224, 0.04); }
+.sf-ctx-crm      { --sf-ctx-color: rgba(20, 184, 166, 0.05); }
+.sf-ctx-projects  { --sf-ctx-color: rgba(34, 197, 94, 0.04); }
+.sf-ctx-knowledge { --sf-ctx-color: rgba(37, 99, 235, 0.04); }
+.sf-ctx-agents    { --sf-ctx-color: rgba(139, 92, 246, 0.05); }
+.sf-ctx-sales     { --sf-ctx-color: rgba(249, 115, 22, 0.04); }
+.sf-ctx-invoices  { --sf-ctx-color: rgba(236, 72, 153, 0.04); }
+.sf-ctx-employees { --sf-ctx-color: rgba(109, 40, 217, 0.04); }
+.sf-ctx-chat      { --sf-ctx-color: rgba(59, 167, 224, 0.05); }
+
+/* ── SOLARIF Glass Card System ── */
+.sf-card {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-top: 2px solid var(--brand-primary-20);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    0 8px 32px rgba(59, 167, 224, 0.04);
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sf-card:hover {
+  transform: translateY(-2px);
+  border-top-color: var(--brand-primary);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 4px 12px rgba(59, 167, 224, 0.08),
+    0 12px 40px rgba(59, 167, 224, 0.06);
+}
+
+.sf-card-hero {
+  background: rgba(255, 255, 255, 0.80);
+  border-top: 2px solid transparent;
+  border-image: linear-gradient(90deg, var(--brand-primary), var(--brand-accent)) 1;
+  border-image-slice: 1 1 0 1;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SOLARIF — BRIGHT FORTNITE SIDEBAR
+   Every item = colored mini-card. Full character palette. WOW.
+   ══════════════════════════════════════════════════════════════ */
+
+.sf-sidebar {
+  background: #FFFFFF;
+  border-right: 1px solid #F1F5F9;
+  overflow: hidden;
+}
+
+/* ── Nav Item = Fortnite Chunky Button ── */
+.sf-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5625rem 0.5rem;
+  margin: 0.25rem 0;
+  border-radius: 0.75rem;
+  font-family: var(--font-space-grotesk), 'Space Grotesk', system-ui, sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+
+  /* Default: tinted background */
+  color: var(--nav-color, #3BA7E0);
+  background: color-mix(in srgb, var(--nav-color, #3BA7E0) 7%, white);
+  border: 1.5px solid color-mix(in srgb, var(--nav-color, #3BA7E0) 15%, transparent);
+
+  /* Fortnite diagonal cut bottom-right */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.375rem), calc(100% - 0.375rem) 100%, 0 100%);
+}
+
+/* Per-domain colors — always visible */
+.sf-nav-item[data-app="dashboard"]      { --nav-color: #3BA7E0; }
+.sf-nav-item[data-app="chat"]           { --nav-color: #3BA7E0; }
+.sf-nav-item[data-app="agents"]         { --nav-color: #8B5CF6; }
+.sf-nav-item[data-app="knowledge"]      { --nav-color: #2563EB; }
+.sf-nav-item[data-app="projects"]       { --nav-color: #22C55E; }
+.sf-nav-item[data-app="tasks"]          { --nav-color: #8B5CF6; }
+.sf-nav-item[data-app="crm"]            { --nav-color: #14B8A6; }
+.sf-nav-item[data-app="contacts"]       { --nav-color: #EC4899; }
+.sf-nav-item[data-app="employees"]      { --nav-color: #6D28D9; }
+.sf-nav-item[data-app="sales"]          { --nav-color: #F97316; }
+.sf-nav-item[data-app="invoices"]       { --nav-color: #EC4899; }
+.sf-nav-item[data-app="inventory"]      { --nav-color: #556B2F; }
+.sf-nav-item[data-app="calendar"]       { --nav-color: #F59E0B; }
+.sf-nav-item[data-app="website"]        { --nav-color: #7ED957; }
+.sf-nav-item[data-app="email"]          { --nav-color: #22D3EE; }
+.sf-nav-item[data-app="manufacturing"]  { --nav-color: #EA580C; }
+.sf-nav-item[data-app="inbox"]          { --nav-color: #6EC1E4; }
+.sf-nav-item[data-app="pos"]            { --nav-color: #F97316; }
+.sf-nav-item[data-app="fleet"]          { --nav-color: #1E1B4B; }
+.sf-nav-item[data-app="admin"]          { --nav-color: #3F3F46; }
+.sf-nav-item[data-app="admin?tab=plugins"] { --nav-color: #8B5CF6; }
+.sf-nav-item[data-app="chat?support=true"] { --nav-color: #22D3EE; }
+.sf-nav-item[data-app="settings"]       { --nav-color: #64748B; }
+.sf-nav-item[data-app="torus"]          { --nav-color: #3BA7E0; }
+
+/* Sweep flash */
+.sf-nav-item::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 35%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+  transform: translateX(-150%);
+  transition: transform 0s;
+  pointer-events: none;
+}
+
+.sf-nav-item:hover::after {
+  transform: translateX(400%);
+  transition: transform 400ms ease;
+}
+
+/* Hover: brighten + lift */
+.sf-nav-item:hover {
+  background: color-mix(in srgb, var(--nav-color, #3BA7E0) 15%, white);
+  border-color: color-mix(in srgb, var(--nav-color, #3BA7E0) 30%, transparent);
+  transform: translateX(2px) scale(1.02);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--nav-color, #3BA7E0) 15%, transparent);
+}
+
+.sf-nav-item:hover .sf-nav-icon-wrap {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nav-color, #3BA7E0) 20%, transparent);
+}
+
+/* ── Active = FORTNITE FULL SEND ── */
+.sf-nav-item.sf-nav-active {
+  color: #FFFFFF;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: var(--nav-color, #3BA7E0);
+  border-color: transparent;
+  box-shadow:
+    0 4px 16px color-mix(in srgb, var(--nav-color, #3BA7E0) 45%, transparent),
+    0 1px 3px rgba(0,0,0,0.08),
+    inset 0 1px 0 rgba(255,255,255,0.2);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  transform: scale(1.03);
+
+  /* Bigger diagonal cut on active */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0 100%);
+}
+
+.sf-nav-item.sf-nav-active .sf-nav-icon-wrap {
+  background: rgba(255,255,255,0.25);
+  box-shadow: 0 0 8px rgba(255,255,255,0.2);
+}
+
+.sf-nav-item.sf-nav-active .sf-nav-icon {
+  color: #FFFFFF;
+}
+
+/* ── Icon in colored circle ── */
+.sf-nav-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--nav-color, #3BA7E0) 12%, white);
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Nav Icon ── */
+.sf-nav-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--nav-color, #3BA7E0);
+  transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Logo ── */
+.sf-sidebar-logo {
+  font-family: var(--font-space-grotesk), 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #3BA7E0 0%, #8B5CF6 50%, #EC4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.sf-sidebar-zap {
+  color: #3BA7E0;
+  filter: drop-shadow(0 0 6px rgba(59, 167, 224, 0.5));
+  animation: sf-zap-pulse 3s ease-in-out infinite;
+}
+
+@keyframes sf-zap-pulse {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(59, 167, 224, 0.5)); }
+  50% { filter: drop-shadow(0 0 14px rgba(59, 167, 224, 0.8)); }
+}
+
+/* ── Divider ── */
+.sf-sidebar-divider {
+  height: 2px;
+  background: linear-gradient(90deg, #3BA7E0, #8B5CF6, #EC4899, transparent);
+  margin: 0.5rem 0.625rem;
+  border-radius: 1px;
+  opacity: 0.4;
+}
+
+/* ── SOLARIF Motion ── */
+@keyframes sf-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sf-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.sf-animate-in {
+  animation: sf-fade-in 280ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.sf-stagger > * {
+  animation: sf-fade-in 280ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.sf-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.sf-stagger > *:nth-child(2) { animation-delay: 30ms; }
+.sf-stagger > *:nth-child(3) { animation-delay: 60ms; }
+.sf-stagger > *:nth-child(4) { animation-delay: 90ms; }
+.sf-stagger > *:nth-child(5) { animation-delay: 120ms; }
+.sf-stagger > *:nth-child(6) { animation-delay: 150ms; }
+.sf-stagger > *:nth-child(7) { animation-delay: 180ms; }
+.sf-stagger > *:nth-child(8) { animation-delay: 210ms; }
+.sf-stagger > *:nth-child(9) { animation-delay: 240ms; }
+.sf-stagger > *:nth-child(10) { animation-delay: 270ms; }
+.sf-stagger > *:nth-child(n+11) { animation-delay: 300ms; }
+
+.sf-skeleton {
+  background: linear-gradient(
+    110deg,
+    var(--brand-primary-5) 0%,
+    var(--brand-primary-15) 40%,
+    var(--brand-primary-5) 80%
+  );
+  background-size: 200% 100%;
+  animation: sf-shimmer 1.5s ease infinite;
+  border-radius: var(--radius);
+}
+
+/* (old sf-sidebar-active replaced by .sf-nav-active above) */
+
+/* HUD stat number */
+.sf-stat {
+  font-family: var(--font-space-grotesk), 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 2.5rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  background: linear-gradient(135deg, #0F172A 0%, #334155 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.sf-stat-label {
+  font-family: var(--font-space-grotesk), 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94A3B8;
+}
+
+/* Subtle pulse for live indicators */
+@keyframes sf-pulse-live {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.sf-live-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: #22C55E;
+  animation: sf-pulse-live 2s ease-in-out infinite;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.4);
+}
+
+/* Team online dots strip */
+.sf-team-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.sf-team-dot {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  border: 2px solid white;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  object-fit: cover;
+}
+
+.sf-team-dot:not(:first-child) {
+  margin-left: -0.5rem;
+}
+
+/* ═══ Fortnite Avatar Frame ═══
+   Angled (not rotated!) portrait frame with character-colored border, glow, and hover shine.
+   The frame has a diagonal cut bottom-right matching the card system.
+   Photos stay upright — only the container shape is angled.
+   Usage: wrap an <img> in a div with sf-avatar-frame, set --avatar-color via inline style.
+   Sizes: sf-avatar-sm (2.5rem), default (4rem), sf-avatar-lg (5.5rem), sf-avatar-xl (7rem) */
+
+.sf-avatar-frame {
+  --avatar-color: #3BA7E0;
+  --avatar-size: 4rem;
+  position: relative;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  overflow: hidden;
+  border: 3px solid var(--avatar-color);
+  border-radius: 0.375rem;
+  transform: skewX(-5deg);             /* schuin vak — 5 graden naar rechts */
+  box-shadow: 0 0 1.5rem color-mix(in srgb, var(--avatar-color) 30%, transparent),
+              0 0.25rem 1rem rgba(0, 0, 0, 0.08);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.3s ease,
+              border-color 0.3s ease;
+  flex-shrink: 0;
+}
+
+.sf-avatar-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  /* geen counter-skew — 5deg is subtiel genoeg, foto vult zo de hele container */
+}
+
+/* Hover: lift + glow burst (keep the skew!) */
+.sf-avatar-frame:hover,
+.group:hover .sf-avatar-frame {
+  transform: skewX(-5deg) scale(1.08);
+  box-shadow: 0 0 2.5rem color-mix(in srgb, var(--avatar-color) 45%, transparent),
+              0 0 0.75rem color-mix(in srgb, var(--avatar-color) 25%, transparent),
+              0 0.25rem 1rem rgba(0, 0, 0, 0.12);
+  border-color: var(--avatar-color);
+}
+
+/* Geen shine sweep op avatar frames — alleen op knoppen */
+
+/* ═══ Approve Button Shine Sweep ═══ */
+.sf-btn-approve {
+  position: relative;
+  overflow: hidden;
+}
+
+.sf-btn-approve::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.25) 45%,
+    rgba(255, 255, 255, 0.5) 50%,
+    rgba(255, 255, 255, 0.25) 55%,
+    transparent 60%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.5s ease;
+  pointer-events: none;
+}
+
+.sf-btn-approve:hover::after {
+  transform: translateX(120%);
+}
+
+/* ═══ Card transition animations ═══ */
+
+/* Exit: YEET naar rechts uit de pagina */
+.sf-card-exit {
+  animation: sf-card-exit-anim 0.5s cubic-bezier(0.55, 0, 1, 0.45) forwards;
+  pointer-events: none;
+}
+
+@keyframes sf-card-exit-anim {
+  0% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
+
+/* Enter: slide in vanuit rechts */
+.sf-card-enter {
+  animation: sf-card-enter-anim 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes sf-card-enter-anim {
+  0% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Pulse ring for pending/active states */
+.sf-avatar-pulse {
+  position: absolute;
+  inset: -0.25rem;
+  border: 2px solid color-mix(in srgb, var(--avatar-color) 40%, transparent);
+  border-radius: 0.5rem;
+  animation: sf-avatar-ring-pulse 2s ease-in-out infinite;
+}
+
+@keyframes sf-avatar-ring-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.04); }
+}
+
+/* Size variants */
+.sf-avatar-sm  { --avatar-size: 2.5rem; border-width: 2px; }
+.sf-avatar-lg  { --avatar-size: 5.5rem; border-width: 3.5px; }
+.sf-avatar-xl  { --avatar-size: 7rem;   border-width: 4px; }
+
+/* ═══ Fortnite Angled Card ═══
+   Card container with diagonal cut bottom-right corner.
+   Gives speed + dynamism. Set --card-color via inline style for the accent border.
+   Use on any interactive card that represents a character, task, or action. */
+
+.sf-angled-card {
+  --card-color: #3BA7E0;
+  --card-cut: 1.5rem;
+  position: relative;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 2px solid color-mix(in srgb, var(--card-color) 25%, transparent);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - var(--card-cut)),
+    calc(100% - var(--card-cut)) 100%,
+    0 100%
+  );
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.3s ease,
+              border-color 0.3s ease;
+}
+
+.sf-angled-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0.25rem;
+  background: linear-gradient(90deg, var(--card-color), color-mix(in srgb, var(--card-color) 60%, transparent), transparent);
+  z-index: 1;
+}
+
+/* Hover: lift + glow + border brightens */
+.sf-angled-card:hover {
+  transform: translateY(-0.25rem);
+  border-color: color-mix(in srgb, var(--card-color) 45%, transparent);
+  box-shadow: 0 0.75rem 3rem color-mix(in srgb, var(--card-color) 15%, transparent),
+              0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+}
+
+/* Shine sweep on hover */
+.sf-angled-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.2) 45%,
+    rgba(255, 255, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0.2) 55%,
+    transparent 60%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.5s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sf-angled-card:hover::after {
+  transform: translateX(120%);
+}
+
+/* Size variants for the cut */
+.sf-angled-card-sm { --card-cut: 0.875rem; }
+.sf-angled-card-lg { --card-cut: 2rem; }
+
+/* Glass header */
+.sf-header-glass {
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* MDXEditor — restore typography that Tailwind v4 preflight removes.
+   Scoped to .mdxeditor so it cannot leak into the rest of the app. */
+.mdxeditor [contenteditable="true"] {
+  color: #1f2937;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+.mdxeditor [contenteditable="true"] h1 {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 700;
+  margin: 1.25rem 0 0.75rem;
+}
+.mdxeditor [contenteditable="true"] h2 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.5rem;
+}
+.mdxeditor [contenteditable="true"] h3 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}
+.mdxeditor [contenteditable="true"] h4,
+.mdxeditor [contenteditable="true"] h5,
+.mdxeditor [contenteditable="true"] h6 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+}
+.mdxeditor [contenteditable="true"] p {
+  margin: 0.75rem 0;
+}
+.mdxeditor [contenteditable="true"] ul,
+.mdxeditor [contenteditable="true"] ol {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+.mdxeditor [contenteditable="true"] ul {
+  list-style: disc;
+}
+.mdxeditor [contenteditable="true"] ol {
+  list-style: decimal;
+}
+.mdxeditor [contenteditable="true"] li {
+  margin: 0.25rem 0;
+}
+.mdxeditor [contenteditable="true"] blockquote {
+  border-left: 0.25rem solid #ebe9f9;
+  padding: 0.25rem 0 0.25rem 1rem;
+  margin: 1rem 0;
+  color: #637381;
+  font-style: italic;
+}
+.mdxeditor [contenteditable="true"] code {
+  background: #f6f5fd;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875em;
+}
+.mdxeditor [contenteditable="true"] pre {
+  background: #1e1e2e;
+  color: #f8f8f2;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+.mdxeditor [contenteditable="true"] pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.mdxeditor [contenteditable="true"] a {
+  color: #3c85ee;
+  text-decoration: underline;
+}
+.mdxeditor [contenteditable="true"] table {
+  border-collapse: collapse;
+  margin: 1rem 0;
+  width: 100%;
+}
+.mdxeditor [contenteditable="true"] th,
+.mdxeditor [contenteditable="true"] td {
+  border: 1px solid #ebe9f9;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.mdxeditor [contenteditable="true"] th {
+  background: #f6f5fd;
+  font-weight: 600;
+}
+.mdxeditor [contenteditable="true"] hr {
+  border: 0;
+  border-top: 1px solid #ebe9f9;
+  margin: 1.5rem 0;
+}
+.mdxeditor [contenteditable="true"] strong {
+  font-weight: 600;
+}
+.mdxeditor [contenteditable="true"] em {
+  font-style: italic;
+}
+
+/* CRM spreadsheet — synced "fake" horizontal scrollbar pinned to the
+   bottom of the spreadsheet container so it stays visible even on macOS
+   where native overlay scrollbars hide on idle. */
+.crm-fake-hscroll {
+  overflow-x: scroll;
+  overflow-y: hidden;
+  height: 0.875rem;
+}
+.crm-fake-hscroll::-webkit-scrollbar {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 0.625rem;
+}
+.crm-fake-hscroll::-webkit-scrollbar-track {
+  background: #fafbfd;
+}
+.crm-fake-hscroll::-webkit-scrollbar-thumb {
+  background: #c4c0dc;
+  border-radius: 0.3125rem;
+  border: 0.125rem solid #fafbfd;
+}
+.crm-fake-hscroll::-webkit-scrollbar-thumb:hover {
+  background: #a8a3c8;
+}
+
+/* ============================================================
+   /onboard — cinematic AI team reveal.
+   Fortnite-style character theme tokens + motion keyframes.
+   ============================================================ */
+:root {
+  --alex-primary: #3BA7E0;
+  --alex-secondary: #6EC1E4;
+  --alex-accent: #8B5CF6;
+  --alex-soft-white: #F4F6F8;
+  --alex-soft-grey: #DDE3EA;
+
+  --linn-primary: #7ED957;
+  --linn-secondary: #3B82F6;
+  --linn-accent: #A78BFA;
+
+  --sanne-primary: #6D28D9;
+  --sanne-secondary: #FACC15;
+  --sanne-accent: #22D3EE;
+
+  --lisa-primary: #EC4899;
+  --lisa-secondary: #7C3AED;
+  --lisa-accent: #FDE047;
+
+  --max-primary: #14B8A6;
+  --max-secondary: #FFFFFF;
+  --max-accent: #F97316;
+
+  --tim-primary: #1E1B4B;
+  --tim-secondary: #475569;
+  --tim-accent: #7DD3FC;
+
+  --mark-primary: #3F3F46;
+  --mark-secondary: #D4D4D8;
+  --mark-accent: #22C55E;
+
+  --kevin-primary: #556B2F;
+  --kevin-secondary: #D6D3D1;
+  --kevin-accent: #EA580C;
+
+  --jess-primary: #1A0F2E;
+  --jess-secondary: #2563EB;
+  --jess-accent: #7C3AED;
+
+  --sophie-primary: #F9A8D4;
+  --sophie-secondary: #FDE68A;
+  --sophie-accent: #EC4899;
+
+  --tom-primary: #2563EB;
+  --tom-secondary: #FFFFFF;
+  --tom-accent: #8B5CF6;
+
+  --victor-primary: #0A0A0A;
+  --victor-secondary: #52525B;
+  --victor-accent: #FACC15;
+}
+
+@keyframes onboard-lift {
+  0%   { transform: translateY(2.5rem) scale(0.97); opacity: 0; }
+  60%  { opacity: 1; }
+  100% { transform: translateY(0)       scale(1);    opacity: 1; }
+}
+
+@keyframes onboard-drift {
+  0%   { transform: translate(0, 0); }
+  50%  { transform: translate(-0.4rem, -0.9rem); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes onboard-shimmer {
+  0%   { background-position: -150% 0; }
+  100% { background-position: 250% 0; }
+}
+
+@keyframes onboard-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50%      { opacity: 0.7;  transform: scale(1.04); }
+}
+
+@keyframes onboard-sweep {
+  0%   { transform: translateX(-100%) skewX(-18deg); }
+  100% { transform: translateX(260%)  skewX(-18deg); }
+}
+
+@keyframes onboard-caret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.onboard-root {
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.onboard-display {
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.onboard-mono {
+  font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+  font-feature-settings: 'ss01', 'zero';
+  letter-spacing: 0.02em;
+}
+
+.onboard-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  opacity: 0.12;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+.onboard-scan::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.035) 0,
+    rgba(255, 255, 255, 0.035) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+
+.onboard-card {
+  animation: onboard-lift 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onboard-card[data-side="left"]:hover {
+  transform: perspective(2000px) rotateY(-3deg) translateX(-0.3rem);
+}
+
+.onboard-card[data-side="right"]:hover {
+  transform: perspective(2000px) rotateY(3deg) translateX(0.3rem);
+}
+
+.onboard-card > .sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.onboard-card > .sweep::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  transform: translateX(-100%) skewX(-18deg);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.onboard-card:hover > .sweep::after {
+  opacity: 1;
+  animation: onboard-sweep 1.4s ease forwards;
+}
+
+.onboard-drift {
+  animation: onboard-drift 6s ease-in-out infinite;
+}
+
+.onboard-pulse {
+  animation: onboard-pulse 3.2s ease-in-out infinite;
+}
+
+.onboard-shimmer {
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.24) 45%,
+    rgba(255, 255, 255, 0.08) 90%
+  );
+  background-size: 250% 100%;
+  animation: onboard-shimmer 6s linear infinite;
+}
+
+.onboard-caret::after {
+  content: '▌';
+  display: inline-block;
+  margin-left: 0.15rem;
+  animation: onboard-caret 1s steps(2) infinite;
+  color: currentColor;
+}
+
+.onboard-ring {
+  position: relative;
+}
+
+.onboard-ring::before,
+.onboard-ring::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+  border-radius: 9999px;
+  border: 1px solid currentColor;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.onboard-ring::after {
+  inset: -1.25rem;
+  opacity: 0.1;
+  border-style: dashed;
+}
+

@@ -1,18 +1,14 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { getAvailableModelsForUser } from '@/lib/providers/model-discovery';
+import { getAllProviders } from '@/lib/providers/registry';
 
 /**
  * GET /api/models
  * Returns available models for the chat model selector.
- * Combines: DB-enabled models + provider discovery for connected providers.
+ * Uses: DB-enabled models + static catalog from registry.
  */
 export async function GET() {
   try {
-    const session = await auth();
-
-    // Get enabled models from DB (legacy behavior)
     const dbConfigs = await prisma.modelConfig.findMany({
       where: { enabled: true },
       orderBy: [{ isDefault: 'desc' }, { modelId: 'asc' }],
@@ -27,24 +23,22 @@ export async function GET() {
       source: 'config',
     }));
 
-    // If user is logged in, also get models from connected providers
-    if (session?.user?.id) {
-      const available = await getAvailableModelsForUser(session.user.id);
-      const dbModelIds = new Set(dbModels.map((m) => m.value));
-
-      for (const { provider, providerName, models } of available) {
-        for (const m of models) {
-          const fullId = `${provider}/${m.id}`;
-          if (!dbModelIds.has(fullId)) {
-            dbModels.push({
-              value: fullId,
-              label: `${m.name} (${providerName})`,
-              isDefault: false,
-              maxTokensLimit: m.maxTokens,
-              temperatureDefault: 0.7,
-              source: 'discovery',
-            });
-          }
+    // Add popular static models from registry if not already in DB configs
+    const dbModelIds = new Set(dbModels.map((m) => m.value));
+    const providers = getAllProviders();
+    for (const p of providers) {
+      if (!p.models) continue;
+      for (const m of p.models) {
+        const fullId = `${p.id}/${m.id}`;
+        if (!dbModelIds.has(fullId)) {
+          dbModels.push({
+            value: fullId,
+            label: `${m.name} (${p.name})`,
+            isDefault: false,
+            maxTokensLimit: m.maxTokens ?? null,
+            temperatureDefault: 0.7,
+            source: 'catalog',
+          });
         }
       }
     }

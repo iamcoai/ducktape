@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { paperclipGet } from '@/lib/paperclip';
+import { getNativeApproval } from '@/lib/paperclip-native';
+import { enrichPaperclipApprovals } from '@/lib/paperclip-enrichment';
 
 export async function GET(
   _req: NextRequest,
@@ -12,9 +13,12 @@ export async function GET(
 
   const { id } = await params;
   try {
-    const approval = await paperclipGet(`/approvals/${id}`);
-    return NextResponse.json(approval);
-  } catch {
-    return NextResponse.json({ error: 'Paperclip niet beschikbaar' }, { status: 503 });
+    const approval = await getNativeApproval(id);
+    if (!approval) return NextResponse.json({ error: 'Goedkeuring niet gevonden' }, { status: 404 });
+    const [enriched] = await enrichPaperclipApprovals([approval]);
+    return NextResponse.json(enriched);
+  } catch (error) {
+    console.error('[PAPERCLIP_APPROVAL_NATIVE_GET]', error);
+    return NextResponse.json({ error: 'Goedkeuring niet beschikbaar' }, { status: 500 });
   }
 }

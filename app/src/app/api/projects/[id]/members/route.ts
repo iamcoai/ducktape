@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { workspaceUserSelect } from '@/lib/workspace-actor';
 
 export async function GET(
   _req: NextRequest,
@@ -15,7 +16,7 @@ export async function GET(
 
   const members = await prisma.projectMember.findMany({
     where: { projectId: id },
-    include: { user: { select: { id: true, name: true, email: true, avatar: true } } },
+    include: { user: { select: workspaceUserSelect } },
     orderBy: { createdAt: 'asc' },
   });
 
@@ -39,10 +40,15 @@ export async function POST(
     return NextResponse.json({ error: 'userId is required' }, { status: 400 });
   }
 
-  const member = await prisma.projectMember.upsert({
+  await prisma.projectMember.upsert({
     where: { projectId_userId: { projectId: id, userId } },
     update: { role: role || 'MEMBER' },
     create: { projectId: id, userId, role: role || 'MEMBER' },
+  });
+
+  const member = await prisma.projectMember.findUnique({
+    where: { projectId_userId: { projectId: id, userId } },
+    include: { user: { select: workspaceUserSelect } },
   });
 
   return NextResponse.json(member, { status: 201 });

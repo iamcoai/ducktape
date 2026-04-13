@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/auth';
+import { workspaceUserSelect } from '@/lib/workspace-actor';
 
 export async function GET(req: Request) {
   try {
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
       prisma.documentAuditLog.findMany({
         where,
         include: {
-          user: { select: { id: true, name: true, email: true } },
+          user: { select: workspaceUserSelect },
           knowledgeFile: { select: { id: true, name: true, path: true } },
         },
         orderBy: { createdAt: 'desc' },

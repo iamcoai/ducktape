@@ -6,6 +6,7 @@ import { getModelForUser } from '@/lib/provider-routing';
 import { queryKnowledgeForAgent } from '@/lib/knowledge-query';
 import { processDocument } from '@/lib/knowledge-processor';
 import { streamText } from 'ai';
+import { emitTaskMessage, emitTaskStatus } from '@/lib/socket/task-events';
 
 export async function POST(
   req: NextRequest,
@@ -20,13 +21,36 @@ export async function POST(
   const body = await req.json();
   const { agentId } = body;
 
-  // Get the kanban task
+  // Get the kanban task — include the column → board → project chain so we
+  // can pass project context (name, description, project-scoped knowledge)
+  // to the agent. This is the Stage 2 sync wiring.
   const kanbanTask = await prisma.kanbanTask.findUnique({
     where: { id: kanbanTaskId },
+    include: {
+      column: {
+        include: {
+          board: {
+            include: {
+              project: {
+                select: {
+                  id: true,
+                  name: true,
+                  description: true,
+                  prefix: true,
+                  contact: { select: { id: true, name: true, isCompany: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   });
   if (!kanbanTask) {
     return NextResponse.json({ error: 'Task not found' }, { status: 404 });
   }
+
+  const project = kanbanTask.column?.board?.project ?? null;
 
   // Get the agent
   const targetAgentId = agentId || kanbanTask.agentId;
@@ -50,6 +74,7 @@ export async function POST(
   });
 
   await startTask(taskId);
+  emitTaskStatus(taskId, agent.id, 'RUNNING');
 
   // Update agent status
   await prisma.agent.update({
@@ -58,17 +83,39 @@ export async function POST(
   });
 
   try {
-    // Always query knowledge base — inject top 5 relevant docs into system prompt
+    // Stage 1+2 sync: query the knowledge base scoped to *this project* if
+    // the task lives in a project. The project owner controls the
+    // ProjectKnowledgeFile whitelist; agents only see what is on it. If
+    // no project context is available, fall back to the agent's own
+    // knowledge configuration (legacy behaviour).
     const knowledgeResults = await queryKnowledgeForAgent(agent.id, kanbanTask.title, {
       limit: 5,
       userId: session.user.id,
+      projectId: project?.id,
     });
     let systemPrompt = agent.systemPrompt;
+
+    // Inject project context first so the agent knows what it's working on.
+    if (project) {
+      const projectBlock = [
+        `## Project context`,
+        `Je werkt op project **${project.name}** (prefix: ${project.prefix}).`,
+        project.description ? `Doel: ${project.description}` : null,
+        project.contact ? `Klant: ${project.contact.name}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      systemPrompt = `${systemPrompt}\n\n${projectBlock}`;
+    }
+
     if (knowledgeResults.length > 0) {
       const ctx = knowledgeResults
         .map(r => `--- ${r.source} [${r.category}] ---\n${r.abstract}\n\n${r.content}\n--- End ---`)
         .join('\n\n');
-      systemPrompt = `${agent.systemPrompt}\n\n## Bedrijfskennis\nGebruik onderstaande documenten als context:\n\n${ctx}`;
+      const header = project
+        ? `## Project kennis\nDe volgende documenten zijn door de project-eigenaar gekoppeld aan dit project:`
+        : `## Bedrijfskennis\nGebruik onderstaande documenten als context:`;
+      systemPrompt = `${systemPrompt}\n\n${header}\n\n${ctx}`;
     }
 
     const { model: aiModel } = await getModelForUser(session.user.id, agent.model);
@@ -80,15 +127,20 @@ export async function POST(
       system: systemPrompt,
       prompt,
       temperature: agent.temperature,
-      maxTokens: agent.maxTokens,
+      maxOutputTokens: agent.maxTokens,
     });
 
     let output = '';
     for await (const chunk of result.textStream) {
       output += chunk;
+      // Emit text chunks periodically (every ~200 chars to avoid flooding)
+      if (output.length % 200 < chunk.length) {
+        emitTaskMessage(taskId, agent.id, 'text', { content: chunk });
+      }
     }
 
     await completeTask(taskId, output);
+    emitTaskStatus(taskId, agent.id, 'SUCCEEDED', { output: output.slice(0, 500) });
     await prisma.agent.update({ where: { id: agent.id }, data: { status: 'IDLE' } });
 
     // Build knowledge attribution footer
@@ -123,6 +175,7 @@ export async function POST(
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : 'Execution failed';
     await failTask(taskId, errorMsg);
+    emitTaskStatus(taskId, agent.id, 'FAILED', { error: errorMsg });
     await prisma.agent.update({ where: { id: agent.id }, data: { status: 'ERROR' } });
 
     return NextResponse.json({ error: errorMsg }, { status: 500 });

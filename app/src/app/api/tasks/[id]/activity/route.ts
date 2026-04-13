@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { workspaceUserSelect } from '@/lib/workspace-actor';
 
 /**
  * GET /api/tasks/[id]/activity
@@ -23,7 +24,23 @@ export async function GET(
 
   const task = await prisma.agentTask.findUnique({
     where: { id },
-    select: { id: true, agentId: true, requesterId: true },
+    select: {
+      id: true,
+      agentId: true,
+      requesterId: true,
+      requester: {
+        select: workspaceUserSelect,
+      },
+      agent: {
+        select: {
+          id: true,
+          name: true,
+          user: {
+            select: workspaceUserSelect,
+          },
+        },
+      },
+    },
   });
   if (!task) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
@@ -62,6 +79,11 @@ export async function GET(
   const totalCostCents = costEvents.reduce((sum, e) => sum + e.costCents, 0);
 
   return NextResponse.json({
+    task: {
+      id: task.id,
+      requester: task.requester,
+      agent: task.agent,
+    },
     activities: activities.map(a => ({
       id: a.id,
       action: a.action,

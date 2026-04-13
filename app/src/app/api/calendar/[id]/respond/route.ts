@@ -5,7 +5,7 @@ import { parseBody, CalendarRespondSchema } from '@/lib/validate';
 
 /**
  * POST /api/calendar/[id]/respond — Accept, decline, or mark tentative for an invitation
- * Maps to Odoo calendar.attendee do_accept / do_decline / do_tentative
+ * Maps attendee responses to accept / decline / tentative.
  */
 export async function POST(
   req: NextRequest,
