@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { getAllSpecialistTemplates } from '@/lib/onboarding/specialist-templates';
+import { getAllSpecialistTemplates, renderSpecialistDocument } from '@/lib/onboarding/specialist-templates';
 
 /**
  * POST /api/onboarding/seed-documents
@@ -41,7 +41,10 @@ export async function POST() {
       continue;
     }
 
-    const document = sectionData._document as string | undefined;
+    // Use stored _document or render on-the-fly from template
+    const identityRaw = (ci as Record<string, unknown>).identity;
+    const companyName = identityRaw ? (JSON.parse(identityRaw as string).companyName as string) : '';
+    const document = (sectionData._document as string) || renderSpecialistDocument(template.sectionKey, sectionData, companyName);
     if (!document) continue;
 
     const wordCount = document.split(/\s+/).length;
