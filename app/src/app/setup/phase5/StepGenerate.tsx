@@ -117,11 +117,24 @@ export function StepGenerate({ onNext }: { onNext: () => void }) {
                   ),
                 );
               } else if (event.type === 'complete') {
-                setStatus('done');
-                setGenerationStatus('done');
-                setProgress(100);
-                // Mark onboarding complete
-                fetch('/api/onboarding/complete', { method: 'POST' }).catch(() => {});
+                // Seed specialist documents as KnowledgeFile + Wiki pages
+                setSteps((prev) =>
+                  prev.map((s) => s.id === 'wiki' ? { ...s, status: 'running' } : s),
+                );
+                fetch('/api/onboarding/seed-documents', { method: 'POST' })
+                  .then(() => {
+                    setSteps((prev) =>
+                      prev.map((s) => s.id === 'wiki' ? { ...s, status: 'done' } : s),
+                    );
+                  })
+                  .catch(() => {})
+                  .finally(() => {
+                    setStatus('done');
+                    setGenerationStatus('done');
+                    setProgress(100);
+                    // Mark onboarding complete
+                    fetch('/api/onboarding/complete', { method: 'POST' }).catch(() => {});
+                  });
               } else if (event.type === 'error') {
                 setStatus('error');
                 setGenerationStatus('error');

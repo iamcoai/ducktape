@@ -15,6 +15,7 @@ import { ArrowRight, Loader2, SkipForward } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldCard } from '@/app/setup/components/FieldCard';
 import { buildOnboardingContext, type SpecialistConfig } from '@/lib/onboarding/specialist-prompts';
+import { renderSpecialistDocument } from '@/lib/onboarding/specialist-templates';
 import { SPECIALISTS, FOUNDERS } from '@/lib/onboard/team';
 import { useSetupStore, type SpecialistResult } from '@/lib/stores/setup-store';
 
@@ -121,11 +122,22 @@ export function SpecialistStep({ config, onComplete, onSkip }: SpecialistStepPro
   const handleComplete = async () => {
     setSaving(true);
     try {
+      // Render the specialist output document from the field values
+      const identityData = companyIntelligence.identity as Record<string, unknown> | undefined;
+      const companyName = (identityData?.companyName as string) ?? (fieldValues.companyName as string) ?? '';
+      const document = renderSpecialistDocument(config.sectionKey, fieldValues, companyName);
+
+      // Include the rendered document in the data
+      const dataWithDocument = {
+        ...fieldValues,
+        _document: document,
+      };
+
       await fetch(`/api/onboarding/intelligence/${config.sectionKey}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          data: fieldValues,
+          data: dataWithDocument,
           completeness,
           validatedFields: [...acceptedFields],
         }),
@@ -133,7 +145,7 @@ export function SpecialistStep({ config, onComplete, onSkip }: SpecialistStepPro
 
       onComplete({
         characterId: resolvedCharacterId,
-        data: fieldValues,
+        data: dataWithDocument,
         completeness,
         validatedFields: [...acceptedFields],
         analyzedAt: new Date().toISOString(),
