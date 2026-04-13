@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
 
+  const scrapePages = body.scrapeData ? (Array.isArray(body.scrapeData) ? body.scrapeData.length : 0) : 0;
+  console.log(`[onboarding] POST intelligence — user=${session.user.id}, scrapePages=${scrapePages}, url=${body.websiteUrl ?? 'none'}`);
+
   const ci = await prisma.companyIntelligence.upsert({
     where: { userId: session.user.id },
     create: {

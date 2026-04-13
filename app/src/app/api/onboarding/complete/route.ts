@@ -6,6 +6,8 @@ export async function POST() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  console.log(`[onboarding] ── Onboarding complete ── user=${session.user.id}`);
+
   await prisma.user.update({
     where: { id: session.user.id },
     data: {

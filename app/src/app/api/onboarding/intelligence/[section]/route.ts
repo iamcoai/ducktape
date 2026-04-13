@@ -43,6 +43,8 @@ export async function PATCH(
   };
 
   const sectionJson = JSON.stringify(sectionData);
+  const fieldCount = Object.keys(data || {}).length;
+  console.log(`[onboarding] PATCH ${section} — user=${session.user.id}, fields=${fieldCount}, completeness=${completeness}`);
 
   // Upsert the section
   const ci = await prisma.companyIntelligence.upsert({

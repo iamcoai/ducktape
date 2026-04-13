@@ -161,6 +161,23 @@ export function StepGenerate({ onNext }: { onNext: () => void }) {
                     docs.push({ sectionKey: key, title: '', specialist: name, status: 'pending' });
                   }
                   setWikiDocs(docs);
+
+                  // If all docs were already generated (idempotent re-run), show info
+                  if (event.toGenerate === 0 && event.existing > 0) {
+                    console.log(`[onboarding] All ${event.existing} docs already exist — skipping LLM calls`);
+                  }
+                }
+
+                // Already generated docs (≥800 words in DB) → show as done immediately
+                else if (event.type === 'skipped') {
+                  setWikiDocs((prev) => prev.map((d) =>
+                    d.sectionKey === event.sectionKey
+                      ? { ...d, title: event.title, specialist: event.specialist, status: 'done', wordCount: event.wordCount }
+                      : d
+                  ));
+                  setTotalWords((prev) => prev + (event.wordCount ?? 0));
+                  const wikiProgress = 50 + (((event.index + 1) / event.total) * 50);
+                  setProgress(Math.round(wikiProgress));
                 }
 
                 else if (event.type === 'generating') {
