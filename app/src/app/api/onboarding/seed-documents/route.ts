@@ -1,45 +1,49 @@
-export const maxDuration = 300; // 5 minutes for LLM synthesis
+export const maxDuration = 300;
 
-import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { generateText } from 'ai';
 import { getModelForUser } from '@/lib/provider-routing';
 import { DEEP_DOCUMENT_PROMPTS, buildDeepDocumentPrompt } from '@/lib/onboarding/deep-document-prompts';
-import { renderSpecialistDocument, getAllSpecialistTemplates } from '@/lib/onboarding/specialist-templates';
+import { renderSpecialistDocument } from '@/lib/onboarding/specialist-templates';
 
 /**
  * POST /api/onboarding/seed-documents
  *
- * Generates deep specialist documents using LLM synthesis:
- * 1. Reads all CompanyIntelligence sections + scrape data
- * 2. Per specialist: LLM call with website data + field data → 1000+ word document
- * 3. Saves as KnowledgeFile under /Onboarding/Analyse/ and /Wiki/Company/
+ * SSE stream that generates deep specialist documents one by one.
+ * Each document completion sends an event to the client so the UI
+ * can show real-time progress per specialist.
  *
- * Falls back to template rendering if LLM is unavailable.
+ * Events:
+ * - { type: 'start', total: 8 }
+ * - { type: 'generating', sectionKey, title, specialist, index, total }
+ * - { type: 'done', sectionKey, title, specialist, wordCount, index, total }
+ * - { type: 'error', sectionKey, message }
+ * - { type: 'complete', totalDocs, totalWords, mode }
  */
 export async function POST() {
   const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!session?.user?.id) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+  }
 
   const ci = await prisma.companyIntelligence.findUnique({
     where: { userId: session.user.id },
   });
 
-  if (!ci) return NextResponse.json({ error: 'No CompanyIntelligence found' }, { status: 404 });
+  if (!ci) {
+    return new Response(JSON.stringify({ error: 'No CompanyIntelligence' }), { status: 404 });
+  }
 
-  // Parse all sections
+  // Parse sections
   const sections: Record<string, Record<string, unknown>> = {};
-  const sectionKeys = ['identity', 'brand', 'customers', 'customerSuccess', 'sales', 'product', 'operations', 'growth'];
-
-  for (const key of sectionKeys) {
+  for (const key of ['identity', 'brand', 'customers', 'customerSuccess', 'sales', 'product', 'operations', 'growth']) {
     const raw = (ci as Record<string, unknown>)[key];
     if (typeof raw === 'string' && raw) {
       try { sections[key] = JSON.parse(raw); } catch { /* skip */ }
     }
   }
 
-  // Parse scrape data
   let scrapeData: unknown[] = [];
   if (ci.scrapeData) {
     try { scrapeData = JSON.parse(ci.scrapeData); } catch { /* skip */ }
@@ -47,186 +51,168 @@ export async function POST() {
 
   const companyName = (sections.identity?.companyName as string) || 'Bedrijf';
 
-  // Resolve LLM model
+  // Resolve LLM
   let model: Awaited<ReturnType<typeof getModelForUser>>['model'] | null = null;
   try {
     const resolved = await getModelForUser(session.user.id, 'anthropic/claude-sonnet-4-20250514');
     model = resolved.model;
   } catch {
-    console.log('[seed-documents] No LLM model available, using template fallback');
+    console.log('[seed-documents] No LLM — template fallback');
   }
 
-  const seededFiles: string[] = [];
-  const errors: string[] = [];
-
-  // Ensure folder structure
-  const analyseFolder = await ensureFolder('/Onboarding/Analyse', 'Analyse');
-  const wikiCompanyFolder = await ensureFolder('/Wiki/Company', 'Company', '/Wiki');
-
-  // Process specialists in parallel batches of 2 (to avoid rate limits)
-  const activeSections = DEEP_DOCUMENT_PROMPTS.filter((prompt) => {
-    const data = sections[prompt.sectionKey];
+  // Filter active sections
+  const active = DEEP_DOCUMENT_PROMPTS.filter((p) => {
+    const data = sections[p.sectionKey];
     return data && Object.keys(data).filter((k) => !k.startsWith('_')).length > 0;
   });
 
-  async function generateDocument(prompt: (typeof DEEP_DOCUMENT_PROMPTS)[number]): Promise<{
-    prompt: typeof prompt;
-    document: string;
-    error?: string;
-  }> {
-    const sectionData = sections[prompt.sectionKey]!;
+  // SSE stream
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      function send(event: Record<string, unknown>) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      }
 
-    if (model && scrapeData.length > 0) {
-      try {
-        const { system, user } = buildDeepDocumentPrompt(
-          prompt, sectionData, scrapeData, sections, companyName,
-        );
+      send({ type: 'start', total: active.length, mode: model ? 'llm' : 'template' });
 
-        console.log(`[seed-documents] Generating ${prompt.title} via LLM...`);
-        const result = await generateText({
-          model,
-          system,
-          messages: [{ role: 'user', content: user }],
-          maxOutputTokens: 4000,
-          temperature: 0.3,
+      // Ensure folders
+      const analyseFolder = await ensureFolder('/Onboarding/Analyse', 'Analyse');
+      const wikiFolder = await ensureFolder('/Wiki/Company', 'Company', '/Wiki');
+
+      let totalWords = 0;
+      let docsSeeded = 0;
+
+      // Character display names
+      const specialistNames: Record<string, string> = {
+        identity: 'Alex', brand: 'Lisa', customers: 'Sanne', customerSuccess: 'Sophie',
+        sales: 'Max', product: 'Tom', operations: 'Mark', growth: 'Victor',
+      };
+
+      for (let i = 0; i < active.length; i++) {
+        const prompt = active[i];
+        const sectionData = sections[prompt.sectionKey]!;
+        const specialist = specialistNames[prompt.sectionKey] || prompt.sectionKey;
+
+        send({
+          type: 'generating',
+          sectionKey: prompt.sectionKey,
+          title: prompt.title,
+          specialist,
+          index: i,
+          total: active.length,
         });
 
-        const words = result.text.split(/\s+/).length;
-        console.log(`[seed-documents] ✓ ${prompt.title}: ${words} woorden`);
-        return { prompt, document: result.text };
-      } catch (err) {
-        console.error(`[seed-documents] ✗ LLM failed for ${prompt.sectionKey}:`, err);
-        const fallback = renderSpecialistDocument(prompt.sectionKey, sectionData, companyName) || '';
-        return { prompt, document: fallback, error: `LLM failed: ${(err as Error).message}` };
+        let document: string;
+
+        if (model && scrapeData.length > 0) {
+          try {
+            const { system, user } = buildDeepDocumentPrompt(
+              prompt, sectionData, scrapeData, sections, companyName,
+            );
+
+            console.log(`[seed-documents] Generating ${prompt.title} (${specialist})...`);
+            const result = await generateText({
+              model,
+              system,
+              messages: [{ role: 'user', content: user }],
+              maxOutputTokens: 4000,
+              temperature: 0.3,
+            });
+
+            document = result.text;
+          } catch (err) {
+            console.error(`[seed-documents] LLM failed for ${prompt.sectionKey}:`, err);
+            document = renderSpecialistDocument(prompt.sectionKey, sectionData, companyName) || '';
+            send({ type: 'error', sectionKey: prompt.sectionKey, message: `LLM fallback: ${(err as Error).message?.slice(0, 100)}` });
+          }
+        } else {
+          document = renderSpecialistDocument(prompt.sectionKey, sectionData, companyName) || '';
+        }
+
+        if (!document) continue;
+
+        const wordCount = document.split(/\s+/).length;
+        totalWords += wordCount;
+
+        const abstract = document.split('\n').find((line) =>
+          line.trim() && !line.startsWith('#') && !line.startsWith('---') && !line.startsWith('|') && !line.startsWith('>')
+        )?.trim().slice(0, 200) || '';
+
+        // Save to both locations
+        await upsertKnowledgeFile(`/Onboarding/Analyse/${prompt.filename}`, {
+          name: prompt.filename, parentId: analyseFolder.id, content: document,
+          category: 'onboarding', keywords: `onboarding,analyse,${prompt.sectionKey}`,
+          tags: 'onboarding,analyse', abstract, wordCount,
+        });
+
+        await upsertKnowledgeFile(`/Wiki/Company/${prompt.filename}`, {
+          name: prompt.filename, parentId: wikiFolder.id, content: document,
+          category: 'wiki', keywords: `wiki,company,${prompt.sectionKey}`,
+          tags: 'wiki,company', abstract, wordCount,
+        });
+
+        docsSeeded++;
+
+        send({
+          type: 'done',
+          sectionKey: prompt.sectionKey,
+          title: prompt.title,
+          specialist,
+          wordCount,
+          index: i,
+          total: active.length,
+        });
+
+        console.log(`[seed-documents] ✓ ${prompt.title}: ${wordCount} woorden (${i + 1}/${active.length})`);
       }
-    }
 
-    const fallback = renderSpecialistDocument(prompt.sectionKey, sectionData, companyName) || '';
-    return { prompt, document: fallback };
-  }
-
-  // Run in batches of 2 to avoid rate limits
-  for (let i = 0; i < activeSections.length; i += 2) {
-    const batch = activeSections.slice(i, i + 2);
-    const results = await Promise.all(batch.map(generateDocument));
-
-    for (const { prompt, document, error } of results) {
-      if (error) errors.push(`${prompt.sectionKey}: ${error}`);
-      if (!document) continue;
-
-      const wordCount = document.split(/\s+/).length;
-      const abstract = document.split('\n').find((line) =>
-        line.trim() && !line.startsWith('#') && !line.startsWith('---') && !line.startsWith('|') && !line.startsWith('>')
-      )?.trim().slice(0, 200) || '';
-
-      // Save to /Onboarding/Analyse/
-      const analysePath = `/Onboarding/Analyse/${prompt.filename}`;
-      await upsertKnowledgeFile(analysePath, {
-        name: prompt.filename,
-        parentId: analyseFolder.id,
-        content: document,
-        category: 'onboarding',
-        keywords: `onboarding,analyse,${prompt.sectionKey},${prompt.title.toLowerCase()}`,
-        tags: 'onboarding,analyse',
-        abstract,
-        wordCount,
+      send({
+        type: 'complete',
+        totalDocs: docsSeeded,
+        totalWords,
+        mode: model && scrapeData.length > 0 ? 'llm-synthesized' : 'template-fallback',
       });
-      seededFiles.push(analysePath);
 
-      // Save to /Wiki/Company/
-      const wikiPath = `/Wiki/Company/${prompt.filename}`;
-      await upsertKnowledgeFile(wikiPath, {
-        name: prompt.filename,
-        parentId: wikiCompanyFolder.id,
-        content: document,
-        category: 'wiki',
-        keywords: `wiki,company,${prompt.sectionKey},${prompt.title.toLowerCase()}`,
-        tags: 'wiki,company',
-        abstract,
-        wordCount,
-      });
-      seededFiles.push(wikiPath);
-    }
-  }
+      controller.close();
+    },
+  });
 
-  return NextResponse.json({
-    ok: true,
-    seeded: seededFiles.length,
-    files: seededFiles,
-    errors: errors.length > 0 ? errors : undefined,
-    mode: model ? 'llm-synthesized' : 'template-fallback',
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    },
   });
 }
 
 async function upsertKnowledgeFile(
   path: string,
-  data: {
-    name: string;
-    parentId: string;
-    content: string;
-    category: string;
-    keywords: string;
-    tags: string;
-    abstract: string;
-    wordCount: number;
-  },
+  data: { name: string; parentId: string; content: string; category: string; keywords: string; tags: string; abstract: string; wordCount: number },
 ) {
   const existing = await prisma.knowledgeFile.findFirst({ where: { path } });
   if (existing) {
-    await prisma.knowledgeFile.update({
-      where: { id: existing.id },
-      data: { content: data.content, abstract: data.abstract, wordCount: data.wordCount },
-    });
+    await prisma.knowledgeFile.update({ where: { id: existing.id }, data: { content: data.content, abstract: data.abstract, wordCount: data.wordCount } });
   } else {
     await prisma.knowledgeFile.create({
-      data: {
-        name: data.name,
-        path,
-        type: 'FILE',
-        parentId: data.parentId,
-        content: data.content,
-        category: data.category,
-        language: 'nl',
-        keywords: data.keywords,
-        tags: data.tags,
-        abstract: data.abstract,
-        wordCount: data.wordCount,
-        mimeType: 'text/markdown',
-      },
+      data: { name: data.name, path, type: 'FILE', parentId: data.parentId, content: data.content, category: data.category, language: 'nl', keywords: data.keywords, tags: data.tags, abstract: data.abstract, wordCount: data.wordCount, mimeType: 'text/markdown' },
     });
   }
 }
 
 async function ensureFolder(path: string, name: string, parentPath?: string) {
-  let folder = await prisma.knowledgeFile.findFirst({
-    where: { path, type: 'FOLDER' },
-  });
-
+  let folder = await prisma.knowledgeFile.findFirst({ where: { path, type: 'FOLDER' } });
   if (!folder) {
     let parentId: string | null = null;
     if (parentPath) {
-      let parent = await prisma.knowledgeFile.findFirst({
-        where: { path: parentPath, type: 'FOLDER' },
-      });
+      let parent = await prisma.knowledgeFile.findFirst({ where: { path: parentPath, type: 'FOLDER' } });
       if (!parent) {
-        parent = await prisma.knowledgeFile.create({
-          data: {
-            name: parentPath.split('/').pop() || parentPath,
-            path: parentPath,
-            type: 'FOLDER',
-            language: 'nl',
-            keywords: '',
-            tags: '',
-          },
-        });
+        parent = await prisma.knowledgeFile.create({ data: { name: parentPath.split('/').pop() || parentPath, path: parentPath, type: 'FOLDER', language: 'nl', keywords: '', tags: '' } });
       }
       parentId = parent.id;
     }
-
-    folder = await prisma.knowledgeFile.create({
-      data: { name, path, type: 'FOLDER', parentId, language: 'nl', keywords: '', tags: '' },
-    });
+    folder = await prisma.knowledgeFile.create({ data: { name, path, type: 'FOLDER', parentId, language: 'nl', keywords: '', tags: '' } });
   }
-
   return folder;
 }
