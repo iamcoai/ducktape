@@ -194,6 +194,7 @@ Chris hoeft NOOIT de eerste persoon te zijn die een bug vindt. Dat is Bob's taak
 ### SOLARIF Skills
 - **solarif-development-workflow** — DE kernmethodiek. NOOIT improviseren, ALTIJD reference repos gebruiken. 4-stappen methode. Gebruik bij ELKE feature, bugfix, of code wijziging.
 - **solarif-self-testing** — Hoe je ZELF test via Socket.IO clients, curl met auth, DB queries, en logs. Gebruik NA elke code wijziging.
+- **solarif-onboarding-test** — **217-punts E2E test protocol** voor de unified onboarding flow. Pen test + QA + performance engineer. Server logging audit, BrandConfig sync verificatie, idempotent seeding check, error recovery. 5 reference docs (flow-architecture, variables-state, specialist-documents, performance, operations). Test resultaten in `docs/tests/`. Gebruik bij "test onboarding" of "testing".
 - **solarif-chat-architecture** — Volledige referentie voor het dual chat systeem (AI Chat + Admin Chat), provider routing, pi-ai adapter, Admin Chat daemon.
 - **solarif-avatar-design** — Master reference voor de 12 AI karakters (Alex, Linn + 10 specialisten): roster, HEX color triads per karakter, image + video asset paths, motion rules (geen scale op videos), layout regels voor `/onboard`, en waar de data leeft (`app/src/lib/onboard/team.ts`). Gebruik bij ELK werk aan character cards, avatar rendering, agent branding, of visuals die een AI team member tonen.
 
@@ -829,17 +830,41 @@ Drie losse flows (`/setup`, OnboardingWizard modal, `/onboard` cinematic) vervan
 - `app/src/lib/scrape/asset-discovery.ts` + `enhanced-scraper.ts` — browser-injectable asset discovery
 - `app/src/app/api/onboarding/intelligence/` — CompanyIntelligence CRUD met section PATCH
 
+**Afgerond:**
+- ✅ Phase 5 workspace generatie (employeeCount fix + BrandConfig sync)
+- ✅ Specialist output templates: 8 deep document prompts met LLM synthese uit scrape data
+- ✅ LLM-synthesized wiki documenten: ~8800 woorden, 8 docs, alle ≥800w (Driftawave baseline)
+- ✅ Idempotent seeding: docs ≥800w worden geskipt bij re-run (geen dubbele LLM kosten)
+- ✅ Parallel batches van 2 (was sequentieel, ~7 min i.p.v. ~13 min)
+- ✅ SSE stream per document: gebruiker ziet specialist naam + "Schrijven..." + woord count
+- ✅ Server logging: alle routes met `[onboarding]` prefix, per-doc timing, skip/generate status
+
 **Nog te doen:**
-- Phase 5 workspace generatie hertest na employeeCount fix
-- Specialist output templates: elke AI medewerker moet specifieke documenten opleveren in vast format
 - Oude wizard files verwijderen (13 bestanden in components/onboarding/)
 - CoCeoProvider: User.onboardingCompleted i.p.v. localStorage check
-- Volledige E2E hertest van begin tot eind
+- Geschatte doorlooptijd tonen aan gebruiker ("~15-20 minuten")
+- Timer widget in wiki synthese fase
+- Handmatig pad testen (zonder website URL)
+- Test met ander bedrijfstype (SaaS, e-commerce)
+
+**Server Logging:**
+Alle onboarding API routes loggen met `[onboarding]` prefix:
+- `POST /api/onboarding/intelligence`: `scrapePages=38, url=driftawave.com`
+- `PATCH /api/onboarding/intelligence/[section]`: `fields=12, completeness=1.0`
+- `POST /api/onboarding/seed-documents`: per-doc `✓ Bedrijfsprofiel (Alex): 1243w in 85.2s` of `⏭ skipped, 1243w already in DB`
+- `POST /api/onboarding/complete`: `user=cmnxj5whw...`
+
+**Test Infrastructure:**
+- Skill: `/solarif-onboarding-test` — 217-punts scorecard (pen test + QA + performance)
+- Test resultaten: `docs/tests/README.md` (tracking + focuspunten + baseline metrics)
+- Per-test folder: `docs/tests/[datum]-[bedrijf]/` met scorecard.md + bevindingen.md
+- Skill references: 5 docs in `.claude/skills/solarif-onboarding-test/references/`
 
 **Referenties:**
 - PRD: `docs/superpowers/specs/2026-04-13-unified-onboarding-design.md`
 - Plan: `docs/superpowers/plans/2026-04-13-unified-onboarding-plan.md`
 - Cloner ref: `ai-website-cloner-reference/` (asset discovery patterns)
+- Test data: `admin@driftawave.com` / `admin123` / driftawave.com (38 pagina's)
 
 ### ⚠️ NIET GETEST — Master Plan features hieronder zijn gebouwd maar NIET end-to-end getest
 
@@ -1137,10 +1162,11 @@ Dit platform bevat momenteel aantoonbaar code voor:
 - **Rate limiting** — 9 agents op dezelfde Claude Max subscription veroorzaakt 429 errors. Heartbeats uitgeschakeld als mitigatie.
 - **Claw-Code rate limit retry**: claw-code-main/rust/crates/api/src/providers/claw_provider.rs heeft exponential backoff (200ms initial, 2s max, 2 retries). Dit pattern moet in onze provider-routing.ts.
 
-### Geinstalleerde Skills (13)
-- SOLARIF: development-workflow, chat-architecture, self-testing, cto
+### Geinstalleerde Skills (14)
+- SOLARIF: development-workflow, chat-architecture, self-testing, cto, **onboarding-test**
 - gstack (Garry Tan, YC CEO): browse, qa, review, investigate, health, ship, careful, retro
 - WORKFLOW: Build → gstack-review → gstack-qa → gstack-health → gstack-ship
+- TESTING: `/solarif-onboarding-test` → 217-punts scorecard → `docs/tests/`
 
 ### Architecture Docs
 - `docs/architecture/SOLARIF-ORGANOGRAM.md` — Technisch organogram (7 repos, 5 lagen)
