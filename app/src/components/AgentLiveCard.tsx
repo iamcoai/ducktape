@@ -6,9 +6,9 @@
  * Shows character avatar (AVATARFRAME pattern), live tool call timeline,
  * elapsed time, stop button. Updates via Socket.IO events.
  *
- * Design: SOLARIF Fortnite/glass card system with character colors.
+ * Design: COCREATORS Fortnite/glass card system with character colors.
  * Pattern: Ported from Multica agent-live-card.tsx (708 lines),
- * adapted for SOLARIF's Socket.IO + Soul System + AVATARFRAME branding.
+ * adapted for COCREATORS's Socket.IO + Soul System + AVATARFRAME branding.
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -128,7 +128,7 @@ export function AgentLiveCard({
   const charMeta = character ? getCharacterMeta(character) : null;
   const color = charMeta?.colorDominant || '#3BA7E0';
   const colorSecondary = charMeta?.colorSecondary || '#6EC1E4';
-  const imagePath = character?.image || '/team/alex.png';
+  const imagePath = character?.id ? `/api/team-image/${character.id}` : '/api/team-image/alex';
 
   // Elapsed timer
   useEffect(() => {

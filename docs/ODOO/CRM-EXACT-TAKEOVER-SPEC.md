@@ -4,17 +4,17 @@ Laatste update: 6 april 2026
 
 ## Doel
 
-Dit document definieert de exacte Odoo CRM onderdelen die in SOLARIF moeten worden overgenomen voordat CRM als correct geïntegreerd mag gelden.
+Dit document definieert de exacte Odoo CRM onderdelen die in COCREATORS moeten worden overgenomen voordat CRM als correct geïntegreerd mag gelden.
 
 Primaire bronnen:
-- [crm_lead.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/models/crm_lead.py)
-- [crm_lead_to_opportunity.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity.py)
-- [crm_lead_to_opportunity_mass.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity_mass.py)
-- [crm_merge_opportunities.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_merge_opportunities.py)
-- [crm_lead_lost.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_lead_lost.py)
-- [test_crm_lead_convert.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/tests/test_crm_lead_convert.py)
-- [test_crm_lead_merge.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/tests/test_crm_lead_merge.py)
-- [test_crm_lead_assignment.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/tests/test_crm_lead_assignment.py)
+- [crm_lead.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/models/crm_lead.py)
+- [crm_lead_to_opportunity.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity.py)
+- [crm_lead_to_opportunity_mass.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity_mass.py)
+- [crm_merge_opportunities.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_merge_opportunities.py)
+- [crm_lead_lost.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_lead_lost.py)
+- [test_crm_lead_convert.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/tests/test_crm_lead_convert.py)
+- [test_crm_lead_merge.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/tests/test_crm_lead_merge.py)
+- [test_crm_lead_assignment.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/tests/test_crm_lead_assignment.py)
 
 ## CRM Laagvolgorde
 
@@ -33,7 +33,7 @@ CRM mag alleen als exact worden doorgebouwd in deze volgorde:
 
 ## 1. Datamodel
 
-### Odoo velden/patronen die SOLARIF expliciet nodig heeft
+### Odoo velden/patronen die COCREATORS expliciet nodig heeft
 
 - `type`
 - `active`
@@ -65,7 +65,7 @@ CRM mag alleen als exact worden doorgebouwd in deze volgorde:
 - `lost_reason_id`
 - meetings / activities / duplicates
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 Aanwezig:
 - type
@@ -96,7 +96,7 @@ Vanuit `convert_opportunity()` en `_handle_partner_assignment()`:
 - lead/contactvelden synchroniseren met partnercontext
 - partner assignment kan geforceerd worden
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - basis contact resolution aanwezig
 - nog geen echte wizardgestuurde partner action `create` / `exist`
@@ -115,7 +115,7 @@ Vanuit `_compute_probabilities()`, `_compute_is_automated_probability()`, `_comp
   - lost = inactive + probability 0
   - anders pending
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - huidige scoring is custom en dus niet acceptabel als eindstand
 - won/lost gedrag is deels aanwezig maar niet exact Odoo-computed
@@ -135,7 +135,7 @@ Vanuit `_get_lead_duplicates()` en tests:
   - won opportunities niet
   - leads blijven alleen actief
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - duplicate lookup aanwezig
 - nog geen normalized-email gedrag
@@ -154,7 +154,7 @@ Vanuit `crm.lead2opportunity.partner`:
 - assignment/team volgt wizardinput
 - `force_assignment` speelt mee
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - convert endpoint bestaat
 - maar is nog geen exacte wizardvertaling
@@ -176,7 +176,7 @@ Vanuit `_merge_opportunity()` en tests:
 - activities/messages/calendar events/followers worden verplaatst
 - team/user overrides uit wizard
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - merge bestaat
 - maar follower/message/calendar-event gedrag ontbreekt
@@ -193,7 +193,7 @@ Vanuit `_handle_salesmen_assignment()` en team assignment tests:
 - quota/opt-out tellen mee
 - dedupe tijdens assignment telt mee
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - huidige auto-assignment is custom en dus tijdelijk/fout
 - Odoo team/member assignment engine moet nog worden overgenomen
@@ -207,7 +207,7 @@ Vanuit CRM reports/views:
 - reporting zit in search/list/graph/pivot logica
 - forecast is niet alleen een losse custom API
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - forecast endpoint bestaat
 - maar is nog geen Odoo-exact report-vertaling
@@ -220,7 +220,7 @@ Vanuit CRM reports/views:
 - meetings hangen aan opportunity
 - scheduling/status/display fields horen bij recordgedrag
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - activity CRUD aanwezig
 - nog geen volwaardige chatter/timeline/message bridge
@@ -234,7 +234,7 @@ Vanuit CRM reports/views:
 - Sales quotations worden daarna vanuit opportunity-context gebruikt
 - geen losse shortcut als vervanging voor sales workflow
 
-### Huidige SOLARIF status
+### Huidige COCREATORS status
 
 - quotation endpoint bestaat
 - nog te custom als bridge

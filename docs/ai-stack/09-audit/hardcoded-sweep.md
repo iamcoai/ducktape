@@ -280,13 +280,13 @@ Waar `session.model` wordt gebruikt:
 
 ## Sweep 10: Embeddings / RAG
 
-**Bevinding**: SOLARIF gebruikt **geen embedding models**. Alle knowledge query gaat via BM25-inspired scoring:
+**Bevinding**: COCREATORS gebruikt **geen embedding models**. Alle knowledge query gaat via BM25-inspired scoring:
 
 - `lib/knowledge-query.ts:10-20` — scoring weights: keywords 4x, tags 3x, name 2x, abstract 1x, content 0.5x
 - `api/support/chat/route.ts:112-128` — identiek BM25 scoring voor support docs
 - `lib/page-index/` — PageIndex tree-based retrieval, ook zonder embeddings
 
-**Impact**: **geen embedding vendor lock-in**. Dit is een van de sterke punten van SOLARIF's agnostic architecture — de knowledge/RAG laag is volledig provider-agnostisch omdat het geen externe embedding service gebruikt.
+**Impact**: **geen embedding vendor lock-in**. Dit is een van de sterke punten van COCREATORS's agnostic architecture — de knowledge/RAG laag is volledig provider-agnostisch omdat het geen externe embedding service gebruikt.
 
 ## Samengevatte lock-in score per categorie
 

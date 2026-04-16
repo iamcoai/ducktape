@@ -4,7 +4,7 @@
 
 Als een nieuw gesprek begint met `continue`, dan is dit nu de actuele Paperclip-lijn:
 
-- de Paperclip takeover is niet langer alleen blueprint, maar al deels native in SOLARIF
+- de Paperclip takeover is niet langer alleen blueprint, maar al deels native in COCREATORS
 - Prisma heeft nu de basis control-plane modellen voor company scope, runtime state, task sessions, run events, budget incidents, company skills en execution workspaces
 - `/api/paperclip/*` is voor agents, stats, heartbeat, goals, approvals, heartbeat runs, company skills, execution workspaces en budget incidents nu native Prisma-backed
 - approvals hebben nu native approve, reject, revision request, resubmit en comments

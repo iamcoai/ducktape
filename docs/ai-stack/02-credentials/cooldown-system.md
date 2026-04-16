@@ -55,13 +55,13 @@ OpenClaw's cooldown schema (uit `docs/concepts/model-failover.md`):
 - 25 minuten
 - 1 uur (cap)
 
-**Verschil**: SOLARIF cap is 60 seconden, OpenClaw cap is 60 minuten. Factor 60× verschil.
+**Verschil**: COCREATORS cap is 60 seconden, OpenClaw cap is 60 minuten. Factor 60× verschil.
 
 **Praktische gevolgen**:
-- Bij echte rate limits (bv. OpenAI's "You have exceeded your rate limit, please retry after 60 seconds"), SOLARIF kruipt binnen 60 seconden alweer uit cooldown. Als de provider nog steeds throttled, krijgt SOLARIF weer een fout en gaat weer in cooldown. Dit is een **flapping** patroon dat onnodige API calls kost.
+- Bij echte rate limits (bv. OpenAI's "You have exceeded your rate limit, please retry after 60 seconds"), COCREATORS kruipt binnen 60 seconden alweer uit cooldown. Als de provider nog steeds throttled, krijgt COCREATORS weer een fout en gaat weer in cooldown. Dit is een **flapping** patroon dat onnodige API calls kost.
 - OpenClaw wacht veel langer en heeft dus een betere "circuit breaker" effect.
 
-**Billing errors**: OpenClaw onderscheidt billing errors ("insufficient credits") van rate limits met een aparte `disabledUntil` veld en langere backoff (5u → 24u). SOLARIF doet dit niet — alle errors gaan door dezelfde formule.
+**Billing errors**: OpenClaw onderscheidt billing errors ("insufficient credits") van rate limits met een aparte `disabledUntil` veld en langere backoff (5u → 24u). COCREATORS doet dit niet — alle errors gaan door dezelfde formule.
 
 ## Cooldown lifecycle
 

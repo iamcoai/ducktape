@@ -10,7 +10,7 @@ const hasStandaloneServer = fs.existsSync(path.join(APP, 'server.js'));
 module.exports = {
   apps: [
     {
-      name: 'solarif-web',
+      name: 'cocreators-web',
       script: hasStandaloneServer ? 'server.js' : 'node_modules/.bin/next',
       args: hasStandaloneServer ? '' : 'start',
       cwd: APP,

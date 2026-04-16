@@ -7,7 +7,7 @@ import { getOpenRouterApiKey } from '@/lib/openrouter-config';
 import { parseBody, SupportChatSchema } from '@/lib/validate';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
-const SUPPORT_SYSTEM_PROMPT = `Je bent de SOLARIF support assistent. \
+const SUPPORT_SYSTEM_PROMPT = `Je bent de COCREATORS support assistent. \
 Beantwoord vragen ALLEEN op basis van de meegeleverde documentatie. \
 Als je het antwoord niet weet of de documentatie het niet beschrijft, zeg dat eerlijk: "Dat weet ik niet op basis van de beschikbare documentatie." \
 Gebruik simpel Nederlands (B1 niveau). Geen technisch jargon. \

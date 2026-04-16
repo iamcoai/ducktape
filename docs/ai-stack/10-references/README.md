@@ -1,10 +1,10 @@
 # External References
 
-Externe projecten die relevant zijn voor SOLARIF's AI stack — voor inspiratie, vergelijking, of als steal-first bronnen.
+Externe projecten die relevant zijn voor COCREATORS's AI stack — voor inspiratie, vergelijking, of als steal-first bronnen.
 
 ## Waarom deze vergelijkingen
 
-Bij de AI agnostic audit (9 april 2026) zijn OpenClaw en Open-WebUI geanalyseerd omdat ze beide succesvolle **model-agnostic** implementaties zijn met verschillende architectuurkeuzes. De vraag was: wat kunnen we stelen om SOLARIF's gaps te vullen?
+Bij de AI agnostic audit (9 april 2026) zijn OpenClaw en Open-WebUI geanalyseerd omdat ze beide succesvolle **model-agnostic** implementaties zijn met verschillende architectuurkeuzes. De vraag was: wat kunnen we stelen om COCREATORS's gaps te vullen?
 
 ## De drie referenties
 
@@ -16,7 +16,7 @@ Bij de AI agnostic audit (9 april 2026) zijn OpenClaw en Open-WebUI geanalyseerd
 
 ## Vergelijking matrix
 
-| Aspect | SOLARIF | OpenClaw | Open-WebUI | pi-framework |
+| Aspect | COCREATORS | OpenClaw | Open-WebUI | pi-framework |
 |---|---|---|---|---|
 | **Taal** | TypeScript (Next.js) | TypeScript (Node CLI) | Python (FastAPI) + Svelte | TypeScript (NPM lib) |
 | **Architectuur** | Web app + aparte daemon | CLI + gateway daemon | Monolith web app | Library (embedded) |
@@ -27,9 +27,9 @@ Bij de AI agnostic audit (9 april 2026) zijn OpenClaw en Open-WebUI geanalyseerd
 | **Installatie** | git clone + installer.sh | `brew install` of `npm install -g` | Docker / pip | `npm install @mariozechner/pi-*` |
 | **Admin UI** | Next.js web (1891 regels) | ❌ CLI only | Svelte web | ❌ |
 
-## Hoe SOLARIF zich verhoudt
+## Hoe COCREATORS zich verhoudt
 
-**SOLARIF is een hybride**:
+**COCREATORS is een hybride**:
 - **Web architecture** zoals Open-WebUI (Next.js + DB + UI)
 - **CLI + daemon layer** zoals OpenClaw (cocreatie-cli + server.js)
 - **Pi-ai integration** uit pi-framework (Codex OAuth pad)

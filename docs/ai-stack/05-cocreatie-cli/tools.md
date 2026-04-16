@@ -26,14 +26,14 @@ const TOOLS = [
 
 ```javascript
 case 'read_file': {
-  const fullPath = path.resolve(SOLARIF_ROOT, input.path)
+  const fullPath = path.resolve(COCREATORS_ROOT, input.path)
   const content = fs.readFileSync(fullPath, 'utf8')
   return content.length > 10000 ? content.slice(0, 10000) + '\n...[truncated]' : content
 }
 ```
 
 **Parameters**:
-- `path: string` — relatief aan `SOLARIF_ROOT` (= `solarif/app/`)
+- `path: string` — relatief aan `COCREATORS_ROOT` (= `cocreators/app/`)
 
 **Gedrag**:
 - Leest file als UTF-8 text
@@ -41,14 +41,14 @@ case 'read_file': {
 - Geen binary file support — zal crashen of garbled output geven
 
 **Security**:
-- `path.resolve(SOLARIF_ROOT, input.path)` — absolute path na resolve
-- **Geen check dat resolved path binnen SOLARIF_ROOT blijft** — `../../etc/passwd` zou werken. Je kunt overal files lezen die de daemon user toegang toe heeft.
+- `path.resolve(COCREATORS_ROOT, input.path)` — absolute path na resolve
+- **Geen check dat resolved path binnen COCREATORS_ROOT blijft** — `../../etc/passwd` zou werken. Je kunt overal files lezen die de daemon user toegang toe heeft.
 
 ### 2. `write_file` (regel 200-206)
 
 ```javascript
 case 'write_file': {
-  const fullPath = path.resolve(SOLARIF_ROOT, input.path)
+  const fullPath = path.resolve(COCREATORS_ROOT, input.path)
   const dir = path.dirname(fullPath)
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(fullPath, input.content)
@@ -74,7 +74,7 @@ case 'write_file': {
 
 ```javascript
 case 'edit_file': {
-  const fullPath = path.resolve(SOLARIF_ROOT, input.path)
+  const fullPath = path.resolve(COCREATORS_ROOT, input.path)
   const content = fs.readFileSync(fullPath, 'utf8')
   if (!content.includes(input.oldString)) return `Error: string not found in ${input.path}`
   fs.writeFileSync(fullPath, content.replace(input.oldString, input.newString))
@@ -101,7 +101,7 @@ case 'edit_file': {
 
 ```javascript
 case 'bash': {
-  const output = execSync(input.command, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 })
+  const output = execSync(input.command, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 })
   return output.length > 5000 ? output.slice(0, 5000) + '\n...[truncated]' : output || '(no output)'
 }
 ```
@@ -110,7 +110,7 @@ case 'bash': {
 - `command: string` — arbitrary bash command
 
 **Gedrag**:
-- `execSync` in SOLARIF_ROOT cwd
+- `execSync` in COCREATORS_ROOT cwd
 - 30 seconde timeout
 - 1 MB max stdout buffer
 - Truncated bij 5000 chars in response
@@ -125,7 +125,7 @@ case 'bash': {
 
 ```javascript
 case 'glob_search': {
-  return execSync(`find . -path "./${input.pattern}" -type f | head -50`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No files found'
+  return execSync(`find . -path "./${input.pattern}" -type f | head -50`, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No files found'
 }
 ```
 
@@ -144,7 +144,7 @@ case 'glob_search': {
 ```javascript
 case 'grep_search': {
   const target = input.path || 'src/'
-  return execSync(`grep -rn "${input.pattern.replace(/"/g, '\\"')}" "${target}" --include="*.ts" --include="*.tsx" --include="*.js" | head -30`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No matches'
+  return execSync(`grep -rn "${input.pattern.replace(/"/g, '\\"')}" "${target}" --include="*.ts" --include="*.tsx" --include="*.js" | head -30`, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No matches'
 }
 ```
 
@@ -163,7 +163,7 @@ case 'grep_search': {
 
 ```javascript
 case 'listFiles': {
-  return execSync(`ls -la "${input.path || '.'}"`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 5000 })
+  return execSync(`ls -la "${input.path || '.'}"`, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 5000 })
 }
 ```
 
@@ -180,7 +180,7 @@ case 'listFiles': {
 
 ```javascript
 case 'dbQuery': {
-  const dbPath = path.join(SOLARIF_ROOT, 'prisma', 'dev.db')
+  const dbPath = path.join(COCREATORS_ROOT, 'prisma', 'dev.db')
   return execSync(`sqlite3 -json "${dbPath}" "${input.query.replace(/"/g, '\\"')}"`, { encoding: 'utf8', timeout: 10000 }) || '[]'
 }
 ```

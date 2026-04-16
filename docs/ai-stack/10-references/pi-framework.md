@@ -1,6 +1,6 @@
 # pi-framework
 
-De NPM library stack van Mario "badlogic" Zechner die de onderliggende infrastructuur biedt voor OpenClaw (en voor SOLARIF's pi-ai adapter).
+De NPM library stack van Mario "badlogic" Zechner die de onderliggende infrastructuur biedt voor OpenClaw (en voor COCREATORS's pi-ai adapter).
 
 ## De 4 packages
 
@@ -13,7 +13,7 @@ Uit OpenClaw's `package.json`:
 "@mariozechner/pi-tui": "0.64.0",
 ```
 
-| Package | Versie bij audit | Rol | SOLARIF gebruikt? |
+| Package | Versie bij audit | Rol | COCREATORS gebruikt? |
 |---|---|---|---|
 | `@mariozechner/pi-ai` | 0.64.0 | Transport abstractie + streaming | ✅ ja |
 | `@mariozechner/pi-agent-core` | 0.64.0 / 0.66.0 latest | Agent loop + state management | ❌ nee |
@@ -24,7 +24,7 @@ Uit OpenClaw's `package.json`:
 
 ```
 ┌──────────────────────────────────────┐
-│   Applicatie (OpenClaw of SOLARIF)   │
+│   Applicatie (OpenClaw of COCREATORS)   │
 └─────────────────┬────────────────────┘
                   │
                   │ Optioneel
@@ -35,7 +35,7 @@ Uit OpenClaw's `package.json`:
 │   keyboard handling)                  │
 │                                         │
 │   Gebruikt door OpenClaw TUI mode    │
-│   SOLARIF gebruikt dit NIET          │
+│   COCREATORS gebruikt dit NIET          │
 └──────────────────────────────────────┘
 
 ┌──────────────────────────────────────┐
@@ -43,7 +43,7 @@ Uit OpenClaw's `package.json`:
 │   CLI coding agent (Claude Code      │
 │   style). Read/Write/Edit/Bash tools.│
 │                                         │
-│   SOLARIF gebruikt dit NIET          │
+│   COCREATORS gebruikt dit NIET          │
 │   (de bundled claude-engine.js doet   │
 │    iets vergelijkbaars)              │
 └──────────────────────────────────────┘
@@ -59,7 +59,7 @@ Uit OpenClaw's `package.json`:
 │   Exports: agent, agent-loop, proxy,  │
 │            types                        │
 │                                         │
-│   SOLARIF gebruikt dit NIET          │
+│   COCREATORS gebruikt dit NIET          │
 └──────────────────────────────────────┘
 
 ┌──────────────────────────────────────┐
@@ -70,14 +70,14 @@ Uit OpenClaw's `package.json`:
 │   - OpenAI / Anthropic / Google /    │
 │     Codex responses                   │
 │                                         │
-│   SOLARIF gebruikt DIT:               │
+│   COCREATORS gebruikt DIT:               │
 │   - cocreatie-cli/server.js:16        │
 │   - app/src/lib/providers/            │
 │     pi-ai-adapter.ts:4                │
 └──────────────────────────────────────┘
 ```
 
-## `pi-ai` — wat SOLARIF gebruikt
+## `pi-ai` — wat COCREATORS gebruikt
 
 De low-level library. 246 KB unpacked. Tiny deps (alleen zichzelf).
 
@@ -115,7 +115,7 @@ interface Model {
 }
 ```
 
-**Alle velden verplicht**. Missend `cost` veld → crash bij streamSimple call. Dit is waarom SOLARIF's `createCodexModel()` en `server.js createPiAiModel()` altijd een complete object returnen.
+**Alle velden verplicht**. Missend `cost` veld → crash bij streamSimple call. Dit is waarom COCREATORS's `createCodexModel()` en `server.js createPiAiModel()` altijd een complete object returnen.
 
 ### Transport keuze
 
@@ -129,7 +129,7 @@ Per `api` field heeft pi-ai een andere transport:
 
 **Pi-ai doet de provider-specifieke wire format vertaling**. Caller hoeft zich geen zorgen te maken over OpenAI vs Anthropic message format verschillen.
 
-### SOLARIF's gebruik 1: `pi-ai-adapter.ts`
+### COCREATORS's gebruik 1: `pi-ai-adapter.ts`
 
 ```typescript
 // Alleen voor OpenAI Codex OAuth
@@ -149,7 +149,7 @@ export function streamCodexResponse(params) {
 
 **Waarom**: chatgpt.com/backend-api werkt niet met `@ai-sdk/openai`. Pi-ai heeft wel een `openai-codex-responses` transport die het werkt.
 
-### SOLARIF's gebruik 2: `cocreatie-cli/server.js`
+### COCREATORS's gebruik 2: `cocreatie-cli/server.js`
 
 ```javascript
 import { streamSimple } from '@mariozechner/pi-ai'
@@ -166,7 +166,7 @@ for await (const event of stream) {
 
 **Kritiek**: de daemon's `createPiAiModel` switch bouwt handmatig Model objecten voor elke provider, terwijl de web-side `pi-ai-adapter.ts` dit alleen voor Codex doet. **Dubbele model config logic**.
 
-## `pi-agent-core` — wat SOLARIF NIET gebruikt
+## `pi-agent-core` — wat COCREATORS NIET gebruikt
 
 246 KB unpacked (eerder vermeld in sessie). Bevat:
 - `agent.js` / `agent.d.ts`
@@ -183,21 +183,21 @@ In de praktijk:
 - Attachment support voor images/files
 - Tool dispatching
 
-**Waarom SOLARIF het niet gebruikt**: onze tool loop is handmatig geïmplementeerd in `cocreatie-cli/server.js` (die die logic zelf heeft). Voor de web-side is er geen tool loop (pure text streaming).
+**Waarom COCREATORS het niet gebruikt**: onze tool loop is handmatig geïmplementeerd in `cocreatie-cli/server.js` (die die logic zelf heeft). Voor de web-side is er geen tool loop (pure text streaming).
 
-**Kans**: als SOLARIF ooit een eigen CLI REPL wil bouwen zonder dependency op externe `claude` binary, zou `pi-agent-core` een goede foundation zijn.
+**Kans**: als COCREATORS ooit een eigen CLI REPL wil bouwen zonder dependency op externe `claude` binary, zou `pi-agent-core` een goede foundation zijn.
 
 **Nadeel**: net als pi-ai, vereist dat je pi-ai Model objecten bouwt die exact de juiste shape hebben. Tight coupling met pi-ai.
 
-## `pi-coding-agent` — wat SOLARIF NIET gebruikt
+## `pi-coding-agent` — wat COCREATORS NIET gebruikt
 
 Claude Code-achtige CLI. Gebruikt `pi-agent-core` + `pi-tui` voor een interactieve terminal agent met 40+ tools.
 
-**Waarom SOLARIF het niet gebruikt**: SOLARIF's bundled `claude-engine.js` (13 MB) doet iets vergelijkbaars — een fork van Claude Code met eigen tools. Er is dus al een alternatief.
+**Waarom COCREATORS het niet gebruikt**: COCREATORS's bundled `claude-engine.js` (13 MB) doet iets vergelijkbaars — een fork van Claude Code met eigen tools. Er is dus al een alternatief.
 
 **Als we pi-coding-agent zouden gebruiken**: zou kunnen vervangen worden voor `claude-engine.js`. Smaller bundle (~2 MB), actively maintained, zelfde transport layer als de rest van pi-framework.
 
-## `pi-tui` — wat SOLARIF NIET gebruikt
+## `pi-tui` — wat COCREATORS NIET gebruikt
 
 Terminal UI library. Wordt door pi-coding-agent gebruikt voor de interactive TUI mode.
 
@@ -208,11 +208,11 @@ Features:
 - Color support
 - Keyboard shortcuts
 
-**SOLARIF heeft dit niet nodig** omdat de primary interface de browser is. De CLI delegateert naar externe `claude` binary voor interactieve modus.
+**COCREATORS heeft dit niet nodig** omdat de primary interface de browser is. De CLI delegateert naar externe `claude` binary voor interactieve modus.
 
 ## Versie compat
 
-- SOLARIF heeft `@mariozechner/pi-ai ^0.64.0`
+- COCREATORS heeft `@mariozechner/pi-ai ^0.64.0`
 - OpenClaw (bij audit) had `0.64.0` exact voor alle 4 packages
 - Latest versie bij audit: `pi-agent-core 0.66.0` (5 uur geleden gepubliceerd op 9 april 2026)
 
@@ -220,7 +220,7 @@ Features:
 
 **Compatibility**: je moet alle 4 packages op dezelfde versie houden omdat ze intern elkaar importeren. Als je pi-ai naar 0.66 upgradet maar pi-agent-core op 0.64 laat, breekt het.
 
-**SOLARIF's huidige lock**: `pi-ai ^0.64.0` caret range. Zou kunnen ranger `0.64 - 0.99`. Voor de stabiliteit is het beter om exact te pinnen (`0.64.0`) en expliciet te upgraden.
+**COCREATORS's huidige lock**: `pi-ai ^0.64.0` caret range. Zou kunnen ranger `0.64 - 0.99`. Voor de stabiliteit is het beter om exact te pinnen (`0.64.0`) en expliciet te upgraden.
 
 ## pi-framework vs eigen adapter
 
@@ -230,13 +230,13 @@ Waarom niet gewoon `@ai-sdk/openai` + `@ai-sdk/anthropic` gebruiken (Vercel AI S
 
 **pi-ai sterke punt**: heeft een `openai-codex-responses` transport die de backend-api kan spreken.
 
-Dus SOLARIF gebruikt:
+Dus COCREATORS gebruikt:
 - **Vercel AI SDK** voor normale providers (OpenAI API key, Anthropic, Google, OpenRouter, etc.)
 - **pi-ai** alleen voor OpenAI Codex OAuth pad
 
 **Het daemon** gebruikt pi-ai voor alle 3 providers omdat het historisch geport is uit OpenClaw (die ook pi-ai voor alles gebruikt).
 
-## Zou SOLARIF meer pi-framework moeten gebruiken?
+## Zou COCREATORS meer pi-framework moeten gebruiken?
 
 **Pro's**:
 - Consistent transport layer (één adapter voor alle providers)
@@ -250,13 +250,13 @@ Dus SOLARIF gebruikt:
 - Vercel AI SDK is een meer volwassen ecosysteem
 - Next.js + Vercel AI SDK is natively geïntegreerd (streaming response, useChat hook)
 
-**Mijn advies**: **blijf bij Vercel AI SDK als primary**, pi-ai als secondary voor Codex-specifieke use cases. Dit is wat SOLARIF nu doet.
+**Mijn advies**: **blijf bij Vercel AI SDK als primary**, pi-ai als secondary voor Codex-specifieke use cases. Dit is wat COCREATORS nu doet.
 
 **Wel aanbevolen**: consolideer de pi-ai gebruik. Nu zijn er **twee** plekken (`pi-ai-adapter.ts` + `server.js`). Na daemon unificatie zou er **één** plek moeten zijn (`pi-ai-adapter.ts`).
 
 ## Als we pi-agent-core zouden gebruiken
 
-Scenario: SOLARIF bouwt een eigen CLI REPL (in plaats van delegeren naar externe `claude` binary).
+Scenario: COCREATORS bouwt een eigen CLI REPL (in plaats van delegeren naar externe `claude` binary).
 
 ```typescript
 // app/src/cli/repl.ts
@@ -293,7 +293,7 @@ Dit zou **Breuklijn** "cocreatie delegeert naar externe claude CLI" oplossen. Ni
 
 ## Cross-references
 
-- Hoe SOLARIF pi-ai gebruikt in de web app: `../01-provider-layer/pi-ai-adapter.md`
+- Hoe COCREATORS pi-ai gebruikt in de web app: `../01-provider-layer/pi-ai-adapter.md`
 - Hoe de daemon pi-ai gebruikt: `../05-cocreatie-cli/server-daemon.md`
 - OpenClaw als volledige pi-framework consumer: `openclaw.md`
 - De duplicatie van pi-ai integratie: `../09-audit/breuklijnen.md` Breuklijn 2

@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 const p = new PrismaClient()
-const hash = await bcrypt.hash('solarif2026', 10)
+const hash = await bcrypt.hash('cocreators2026', 10)
 const u = await p.user.update({
   where: { email: 'info@co-creatie.ai' },
   data: { passwordHash: hash },

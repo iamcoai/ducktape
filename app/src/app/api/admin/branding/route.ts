@@ -33,7 +33,7 @@ export async function POST(req: Request) {
         })
       : await prisma.brandConfig.create({
           data: {
-            companyName: data.companyName || 'SOLARIF',
+            companyName: data.companyName || 'COCREATORS',
             logo: data.logo,
             primaryColor: data.primaryColor || '#0066FF',
             secondaryColor: data.secondaryColor || '#1A1A2E',

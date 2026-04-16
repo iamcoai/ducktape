@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * MultiSelectBar — SOLARIF Fortnite Design System
+ * MultiSelectBar — COCREATORS Fortnite Design System
  *
  * Glass morphism floating pill with backdrop blur,
  * brand-colored accents, angled action buttons.

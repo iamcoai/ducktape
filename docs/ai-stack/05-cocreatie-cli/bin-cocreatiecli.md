@@ -17,8 +17,8 @@ while [ -L "$SOURCE" ]; do
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
-SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_DIR="$SOLARIF_ROOT/app"
+COCREATORS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$COCREATORS_ROOT/app"
 
 # True color ANSI codes (niet normale ANSI)
 R='\033[0m'; B='\033[1m'; DIM='\033[2m'
@@ -52,7 +52,7 @@ status_block() {
   [ -f "$APP_DIR/prisma/dev.db" ] && db_s="${C5}● connected${R}"
   echo -e "      ${C3}│${R}  ${C4}Dashboard${R}       $(echo -e "$web_s")"
   echo -e "      ${C3}│${R}  ${C4}Database${R}        $(echo -e "$db_s")"
-  echo -e "      ${C3}│${R}  ${C4}Project${R}         $(basename "$SOLARIF_ROOT")"
+  echo -e "      ${C3}│${R}  ${C4}Project${R}         $(basename "$COCREATORS_ROOT")"
   echo -e "      ${C3}│${R}  ${C4}Engine${R}          Claude Code v2.1.87"
   echo ""
   echo -e "      ${C3}────────────────────────────────────────────────────────────────────${R}"
@@ -100,14 +100,14 @@ esac
 
 ### 1. ASCII banner via `banner()` functie
 
-Grote SOLARIF ASCII art wordt getoond bij elke invocation. Visueel aanzienlijk meer "serieus/pro" gevoel dan `bin/cocreatie`'s simpele text.
+Grote COCREATORS ASCII art wordt getoond bij elke invocation. Visueel aanzienlijk meer "serieus/pro" gevoel dan `bin/cocreatie`'s simpele text.
 
 ### 2. Status block met meer context
 
 `status_block()` toont:
 - Dashboard URL (live of offline)
 - Database status (connected of no database)
-- Project naam (basename van SOLARIF_ROOT)
+- Project naam (basename van COCREATORS_ROOT)
 - Engine versie ("Claude Code v2.1.87")
 
 Wordt automatisch getoond bij `/status` én bij `/help` én bij no-args start.
@@ -166,12 +166,12 @@ Voor complexe commands (update, scrape, backup) delegeert `cocreatiecli` terug n
 
 `cocreatiecli` is **niet** in het `bin` veld. Dat betekent dat `npm link` het niet globaal installeert. Je moet het via volledig pad aanroepen:
 ```bash
-$ /Users/christianbleeker/Desktop/solarif/cocreatie-cli/bin/cocreatiecli
+$ /Users/christianbleeker/Desktop/cocreators/cocreatie-cli/bin/cocreatiecli
 ```
 
 Of manueel op PATH zetten:
 ```bash
-$ ln -s /Users/christianbleeker/Desktop/solarif/cocreatie-cli/bin/cocreatiecli /usr/local/bin/cocreatiecli
+$ ln -s /Users/christianbleeker/Desktop/cocreators/cocreatie-cli/bin/cocreatiecli /usr/local/bin/cocreatiecli
 ```
 
 Dit verklaart waarom `cocreatie` (niet `cocreatiecli`) in de docs en het installer als primary command wordt gebruikt.
@@ -242,7 +242,7 @@ $ cocreatie                  (via npm bin link)
 
 De twee binaries zijn ontstaan door onafgemaakte experimenten. Noch `cocreatie` noch `cocreatiecli` is volledig of zelf‑voldoende. Ze delen veel code maar beide hebben ook unique features.
 
-**Voor de visie (self-hosted SOLARIF) is** `cocreatiecli` **het juiste pad** (self-contained, no external deps), maar het is niet geofficialiseerd als de primary.
+**Voor de visie (self-hosted COCREATORS) is** `cocreatiecli` **het juiste pad** (self-contained, no external deps), maar het is niet geofficialiseerd als de primary.
 
 **Aanbeveling bij opruimen**:
 - Kies één: waarschijnlijk `cocreatie` omdat het in `package.json bin` staat

@@ -16,7 +16,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'SOLARIF — AI Native Workspace',
+  title: 'COCREATORS — AI Native Workspace',
   description: 'Your AI-powered workspace for teams. Chat, manage tasks, organize knowledge, and orchestrate AI agents.',
 };
 

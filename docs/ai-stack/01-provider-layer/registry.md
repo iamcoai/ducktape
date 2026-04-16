@@ -102,7 +102,7 @@ Volgorde zoals in `PROVIDERS` array, regel 347-519.
 
 **2. Anthropic** (`id: "anthropic"`, regel 369-379)
 - Name: "Anthropic"
-- Auth: `["api-key"]` alleen — geen OAuth ondersteund in SOLARIF
+- Auth: `["api-key"]` alleen — geen OAuth ondersteund in COCREATORS
 - baseUrl: `"https://api.anthropic.com"`
 - apiType: `"anthropic-messages"`
 - keyPrefix: `"sk-ant-"`

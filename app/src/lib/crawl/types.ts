@@ -2,6 +2,9 @@
 /*  Shared types for the deep website crawl engine                     */
 /* ------------------------------------------------------------------ */
 
+import type { SocialLinks, ContactInfo, ContentBlocks } from '@/lib/scrape/asset-discovery';
+import type { DownloadedAsset } from '@/lib/scrape/enhanced-scraper';
+
 export interface CrawledPage {
   id: string;
   url: string;
@@ -12,6 +15,9 @@ export interface CrawledPage {
   status: 'pending' | 'scraping' | 'done' | 'error';
   error?: string;
   selected: boolean;
+  socialLinks?: SocialLinks;
+  contactInfo?: ContactInfo;
+  contentBlocks?: ContentBlocks;
 }
 
 export type PageCategory =
@@ -35,6 +41,8 @@ export interface BrandingData {
   secondaryColor: string;
   allColors: string[];
   toneOfVoice: string;
+  socialLinks: SocialLinks;
+  contactInfo: ContactInfo;
 }
 
 /* ------------------------------------------------------------------ */
@@ -55,7 +63,7 @@ export type CrawlEvent =
   | { type: 'page-error'; url: string; error: string; index: number; total: number }
   | { type: 'phase'; phase: 'analysis'; progress: number; branding?: BrandingData }
   | { type: 'phase'; phase: 'structuring'; progress: number }
-  | { type: 'complete'; pages: CrawledPage[]; branding: BrandingData }
+  | { type: 'complete'; pages: CrawledPage[]; branding: BrandingData; contentBlocks?: ContentBlocks; downloadedAssets?: DownloadedAsset[] }
   | { type: 'error'; message: string };
 
 /* ------------------------------------------------------------------ */
@@ -65,6 +73,8 @@ export type CrawlEvent =
 export interface CreateKnowledgeRequest {
   pages: CrawledPage[];
   branding: BrandingData;
+  contentBlocks?: ContentBlocks;
+  downloadedAssets?: DownloadedAsset[];
 }
 
 export interface CreateKnowledgeResponse {

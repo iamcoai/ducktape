@@ -3,7 +3,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { prisma } from '@/lib/prisma';
 import { getOpenRouterApiKey, getDefaultModel } from '@/lib/openrouter-config';
 
-const ORCHESTRATOR_SYSTEM_PROMPT = `You are the SOLARIF Orchestrator — an AI Chief of Staff that manages a team of specialist agents.
+const ORCHESTRATOR_SYSTEM_PROMPT = `You are the COCREATORS Orchestrator — an AI Chief of Staff that manages a team of specialist agents.
 
 Your responsibilities:
 1. Understand user intent and decompose complex requests into subtasks

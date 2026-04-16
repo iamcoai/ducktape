@@ -77,7 +77,7 @@ export function useCoCeo() {
 }
 
 /* ── Seen pages persistence ── */
-const SEEN_KEY = 'solarif-coceo-seen';
+const SEEN_KEY = 'cocreators-coceo-seen';
 function getSeenPages(): Set<string> {
   if (typeof window === 'undefined') return new Set();
   try {

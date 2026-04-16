@@ -1,6 +1,6 @@
 # Runtime Model Discovery
 
-Hoe SOLARIF modellen ophaalt van providers op runtime (in plaats van hardcoded). **Alleen geïmplementeerd voor OpenRouter**. Directe providers gebruiken hardcoded catalogs.
+Hoe COCREATORS modellen ophaalt van providers op runtime (in plaats van hardcoded). **Alleen geïmplementeerd voor OpenRouter**. Directe providers gebruiken hardcoded catalogs.
 
 ## De uitzondering: OpenRouter
 
@@ -177,7 +177,7 @@ De implementatie is **specifiek voor OpenRouter**:
 GET https://api.anthropic.com/v1/models
 Authorization: x-api-key ${apiKey}
 ```
-En de response parsen naar SOLARIF's interne ModelDefinition format. Niet complex, maar moet per provider apart.
+En de response parsen naar COCREATORS's interne ModelDefinition format. Niet complex, maar moet per provider apart.
 
 **Gap**: voor de 13 directe providers (niet OpenRouter) wordt de `registry.ts` hardcoded lijst gebruikt. Nieuwe modellen verschijnen pas na een code push.
 

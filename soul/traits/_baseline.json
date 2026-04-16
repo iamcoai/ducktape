@@ -1,5 +1,5 @@
 {
-  "_description": "Professional baseline for SOLARIF AI team — 62 traits in Dutch naming. Each character JSON file in this folder is a full snapshot starting from these values with role-specific signature traits pushed to 16-18 and intentional weaknesses dropped to 6-10.",
+  "_description": "Professional baseline for COCREATORS AI team — 62 traits in Dutch naming. Each character JSON file in this folder is a full snapshot starting from these values with role-specific signature traits pushed to 16-18 and intentional weaknesses dropped to 6-10.",
   "_invariants": [
     "Ethiek, Integriteit, Eerlijkheid, Verantwoordelijkheid must stay >= 14 on every character (constitutional floor)",
     "Layer 1 Constraint Spine traits never drop below 10 on any character",

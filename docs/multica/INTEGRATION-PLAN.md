@@ -1,14 +1,14 @@
-# Multica → SOLARIF Master Integratie Plan
+# Multica → COCREATORS Master Integratie Plan
 
 > Resultaat van 4 parallelle deep-dive gap analyses op agent system, frontend/UX, backend/infra, en workflow integratie.
 
 ## Executieve Samenvatting
 
-Multica is een issue-tracker met daemon-based CLI agent execution. SOLARIF is een AI-native workspace met in-process chat-first agents, Soul System characters, en Odoo business apps. De twee overlappen op **agent task lifecycle** maar divergeren op execution model en interaction model.
+Multica is een issue-tracker met daemon-based CLI agent execution. COCREATORS is een AI-native workspace met in-process chat-first agents, Soul System characters, en Odoo business apps. De twee overlappen op **agent task lifecycle** maar divergeren op execution model en interaction model.
 
-**Wat Multica levert voor SOLARIF:** 5 concrete mechanismen die SOLARIF mist of zwak heeft — niet een architectuurmigratie.
+**Wat Multica levert voor COCREATORS:** 5 concrete mechanismen die COCREATORS mist of zwak heeft — niet een architectuurmigratie.
 
-**Wat SOLARIF al beter heeft:** Soul System (12 characters), multi-character team chat, function calling (16 tools), Co-CEO overlay, Human-in-the-Loop inbox, Company Wiki, CRM Attio spreadsheet, Odoo business apps, Fortnite design system.
+**Wat COCREATORS al beter heeft:** Soul System (12 characters), multi-character team chat, function calling (16 tools), Co-CEO overlay, Human-in-the-Loop inbox, Company Wiki, CRM Attio spreadsheet, Odoo business apps, Fortnite design system.
 
 ---
 
@@ -90,13 +90,13 @@ Plus partial unique index op `(agentId, kanbanTaskId)` WHERE status IN ('QUEUED'
 ### 5. Session Resumption
 **Nu:** `AgentTaskSession` model bestaat in schema maar wordt NOOIT gelezen/geschreven.
 **Fix:** Na heartbeat completion: upsert `AgentTaskSession` met `taskKey = agentId:kanbanTaskId`. Bij volgende run: inject vorige conversation history als context prefix.
-**Verschil met Multica:** Multica's `--resume` CLI flag → SOLARIF's in-memory message history injection.
+**Verschil met Multica:** Multica's `--resume` CLI flag → COCREATORS's in-memory message history injection.
 **Files:** `heartbeat-service.ts`, `agent-execute/route.ts`
 
 ### 6. Skills Systeem
 **Nu:** `CompanySkill` model bestaat maar ongebruikt. Agents hebben handgeschreven `systemPrompt`.
 **Fix:** Activeer `CompanySkill` als runtime-injected context blocks. Voeg skill content toe in `assembleSystemPrompt()`. Bouw skill CRUD UI in agents page. M2M junction `AgentSkill`.
-**Verschil met Multica:** Multica schrijft skills naar disk voor CLI. SOLARIF injecteert in-memory als system prompt sectie.
+**Verschil met Multica:** Multica schrijft skills naar disk voor CLI. COCREATORS injecteert in-memory als system prompt sectie.
 
 ### 7. Comment-Triggered Tasks
 **Nu:** Comments op kanban tasks zijn puur discussie. Agent wordt niet getriggerd.
@@ -158,19 +158,19 @@ Plus partial unique index op `(agentId, kanbanTaskId)` WHERE status IN ('QUEUED'
 
 | Multica Feature | Reden |
 |----------------|-------|
-| Go backend architectuur | SOLARIF is Next.js/Node.js — geen taal-switch |
-| Daemon polling model | SOLARIF's agents draaien in-process — sneller, geen CLI overhead |
-| Issue-centric workflow | SOLARIF is chat-first + kanban — rijker interaction model |
-| CLI-only agent tools | SOLARIF's function calling (16 tools) is sneller en veiliger |
+| Go backend architectuur | COCREATORS is Next.js/Node.js — geen taal-switch |
+| Daemon polling model | COCREATORS's agents draaien in-process — sneller, geen CLI overhead |
+| Issue-centric workflow | COCREATORS is chat-first + kanban — rijker interaction model |
+| CLI-only agent tools | COCREATORS's function calling (16 tools) is sneller en veiliger |
 | Multi-workspace tenancy | Bewuste single-tenant MKB keuze |
 | Desktop Electron app | Niet in scope |
-| Multica's generieke agent profielen | SOLARIF's Soul System (12 characters met CV's) is categorisch beter |
+| Multica's generieke agent profielen | COCREATORS's Soul System (12 characters met CV's) is categorisch beter |
 
 ---
 
-## Wat SOLARIF Al Beter Heeft
+## Wat COCREATORS Al Beter Heeft
 
-| Feature | SOLARIF | Multica |
+| Feature | COCREATORS | Multica |
 |---------|---------|--------|
 | Agent personality | 6-laags Soul System, 62 traits, CV's, expertise frameworks | Plain `instructions` tekstveld |
 | Team collaboration | Multi-character sequential responses, handoff protocol, team broadcast | Single agent per issue, geen samenwerking |
@@ -219,7 +219,7 @@ LATER
 
 ## Multica Reference Code Locaties
 
-| Pattern | Multica Broncode | SOLARIF Insert Point |
+| Pattern | Multica Broncode | COCREATORS Insert Point |
 |---------|-----------------|---------------------|
 | Secret redaction | `server/pkg/redact/redact.go` | `app/src/lib/security/redact.ts` (nieuw) |
 | Task sweeper | `server/cmd/server/runtime_sweeper.go` | `app/src/instrumentation.ts` (timer toevoegen) |

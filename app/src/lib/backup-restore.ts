@@ -35,7 +35,7 @@ const PLATFORM_VERSION = '0.1.0';
 
 function defaultBackupDir(): string {
   const home = homedir();
-  return join(home, '.solarif', 'backups');
+  return join(home, '.cocreators', 'backups');
 }
 
 async function ensureDir(dir: string): Promise<void> {
@@ -71,7 +71,7 @@ export async function createBackup(userId: string): Promise<BackupPayload> {
   const manifest: BackupManifest = {
     version: PLATFORM_VERSION,
     createdAt: new Date().toISOString(),
-    dbName: 'solarif',
+    dbName: 'cocreators',
     userId,
     modules: moduleMap,
     entityCounts: {
@@ -381,7 +381,7 @@ export async function saveBackupToDisk(
 
   const backup = await createBackup(userId);
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const filename = `solarif-backup-${timestamp}.json`;
+  const filename = `cocreators-backup-${timestamp}.json`;
   const filePath = join(dir, filename);
 
   await writeFile(filePath, JSON.stringify(backup, null, 2), 'utf-8');
@@ -425,7 +425,7 @@ export async function listBackups(
   }
 
   const backupFiles = files.filter(
-    (f) => f.startsWith('solarif-backup-') && f.endsWith('.json')
+    (f) => f.startsWith('cocreators-backup-') && f.endsWith('.json')
   );
 
   const results: Array<{ file: string; manifest: BackupManifest; size: number }> = [];
@@ -473,12 +473,12 @@ export async function autoBackup(userId: string): Promise<string | null> {
 
   const oneHourAgo = Date.now() - 60 * 60 * 1000;
   const recentBackup = files
-    .filter((f) => f.startsWith('solarif-backup-') && f.endsWith('.json'))
+    .filter((f) => f.startsWith('cocreators-backup-') && f.endsWith('.json'))
     .some((f) => {
       try {
-        // Extract timestamp from filename: solarif-backup-2026-04-05T12-00-00-000Z.json
+        // Extract timestamp from filename: cocreators-backup-2026-04-05T12-00-00-000Z.json
         const tsStr = f
-          .replace('solarif-backup-', '')
+          .replace('cocreators-backup-', '')
           .replace('.json', '')
           .replace(/-(\d{2})-(\d{2})-(\d{3})Z$/, ':$1:$2.$3Z')
           .replace(/T(\d{2})-/, 'T$1:');

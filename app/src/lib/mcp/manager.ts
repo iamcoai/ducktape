@@ -175,7 +175,7 @@ export class McpServerManager {
     const initParams: McpInitializeParams = {
       protocolVersion: '2024-11-05',
       capabilities: {},
-      clientInfo: { name: 'SOLARIF', version: '1.0.0' },
+      clientInfo: { name: 'COCREATORS', version: '1.0.0' },
     };
 
     const initResult = await this.sendRequest<McpInitializeResult>(

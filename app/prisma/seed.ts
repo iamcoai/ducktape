@@ -15,11 +15,11 @@ async function main() {
   // Create admin user
   const passwordHash = await bcrypt.hash('admin123', 12);
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@solarif.ai' },
+    where: { email: 'admin@cocreators.ai' },
     update: {},
     create: {
       name: 'Admin',
-      email: 'admin@solarif.ai',
+      email: 'admin@cocreators.ai',
       passwordHash,
       role: 'ADMIN',
     },
@@ -44,7 +44,7 @@ async function main() {
         name: 'Orchestrator',
         description: 'AI Chief of Staff — coordinates all specialist agents and delegates tasks',
         systemPrompt:
-          'You are the SOLARIF Orchestrator, an AI Chief of Staff. You manage specialist agents, decompose complex tasks into subtasks, and coordinate their execution. Always provide clear delegation and summarize results.',
+          'You are the COCREATORS Orchestrator, an AI Chief of Staff. You manage specialist agents, decompose complex tasks into subtasks, and coordinate their execution. Always provide clear delegation and summarize results.',
         model: 'openai/gpt-4o',
         userId: admin.id,
       },
@@ -97,7 +97,7 @@ async function main() {
   if (!brandExists) {
     await prisma.brandConfig.create({
       data: {
-        companyName: 'SOLARIF',
+        companyName: 'COCREATORS',
         primaryColor: '#0066FF',
         secondaryColor: '#1A1A2E',
         toneOfVoice: 'Professional, innovative, and approachable. Use clear language that empowers users.',
@@ -121,12 +121,12 @@ async function main() {
   if (!welcomeExists) {
     await prisma.knowledgeFile.create({
       data: {
-        name: 'Welcome to SOLARIF',
+        name: 'Welcome to COCREATORS',
         path: '/getting-started/welcome',
         type: 'FILE',
         parentId: rootFolder.id,
         content:
-          '# Welcome to SOLARIF\n\nSOLARIF is your AI Native Workspace. Here you can:\n\n- Chat with AI models via OpenRouter\n- Manage tasks on the Kanban board\n- Organize knowledge in the Knowledge Base\n- Create and orchestrate AI agents\n- Track usage and analytics\n\nGet started by exploring the sidebar navigation.',
+          '# Welcome to COCREATORS\n\nCOCREATORS is your AI Native Workspace. Here you can:\n\n- Chat with AI models via OpenRouter\n- Manage tasks on the Kanban board\n- Organize knowledge in the Knowledge Base\n- Create and orchestrate AI agents\n- Track usage and analytics\n\nGet started by exploring the sidebar navigation.',
         tags: 'welcome,guide',
       },
     });
@@ -229,7 +229,7 @@ async function main() {
   }
 
   console.log('Seed data created successfully');
-  console.log(`  Admin: admin@solarif.ai / admin123`);
+  console.log(`  Admin: admin@cocreators.ai / admin123`);
   console.log(`  Board: ${board.id}`);
   console.log(`  Departments: ${departments.length}`);
   console.log(`  Projects: ${projectCount} (MKT, SAL, OPS, ENG)`);

@@ -14,7 +14,7 @@ const FOUNDER_COLORS = {
 export function CoCeoHeaderIcon() {
   const { isOpen, toggleOpen, showIntro, founderId, hasAlerts } = useCoCeo();
   const color = FOUNDER_COLORS[founderId] || FOUNDER_COLORS.alex;
-  const image = `/team/${founderId}.png`;
+  const image = `/api/team-image/${founderId}`;
 
   return (
     <button

@@ -4,7 +4,7 @@
 
 ## Overzicht
 
-De CoCreatie CLI is het hart van het SOLARIF platform. Eén command — `/installeer` — zet alles op: database, dependencies, seeds, start de server met PM2, opent de browser, en de admin doorloopt de onboarding. Daarna draait alles 24/7 op de Mac Mini. De admin bestuurt het platform via twee kanalen: de terminal EN de browser chat interface. Beide praten met dezelfde daemon.
+De CoCreatie CLI is het hart van het COCREATORS platform. Eén command — `/installeer` — zet alles op: database, dependencies, seeds, start de server met PM2, opent de browser, en de admin doorloopt de onboarding. Daarna draait alles 24/7 op de Mac Mini. De admin bestuurt het platform via twee kanalen: de terminal EN de browser chat interface. Beide praten met dezelfde daemon.
 
 ---
 
@@ -16,7 +16,7 @@ cocreatie /installeer
 
 # Wat er gebeurt:
 # 1. Check Node.js, PM2, Chromium
-# 2. git clone / git pull SOLARIF repo
+# 2. git clone / git pull COCREATORS repo
 # 3. npm install
 # 4. npx prisma db push
 # 5. npm run build
@@ -49,7 +49,7 @@ cocreatie "voeg een dark mode toe"
 │  ┌─────────────────────────────────────────────────────┐  │
 │  │                                                     │  │
 │  │  ┌─────────────────┐    ┌────────────────────────┐  │  │
-│  │  │ solarif-web     │    │ cocreatie-daemon       │  │  │
+│  │  │ cocreators-web     │    │ cocreatie-daemon       │  │  │
 │  │  │ (Next.js :3000) │◄──►│ (WebSocket :18800)     │  │  │
 │  │  │                 │    │                        │  │  │
 │  │  │ • User chat     │    │ • claude-private proc  │  │  │
@@ -83,10 +83,10 @@ cocreatie "voeg een dark mode toe"
 module.exports = {
   apps: [
     {
-      name: 'solarif-web',
+      name: 'cocreators-web',
       script: 'node_modules/.bin/next',
       args: 'start',
-      cwd: '/Users/admin/solarif/app',
+      cwd: '/Users/admin/cocreators/app',
       env: {
         NODE_ENV: 'production',
         PORT: 3000,
@@ -99,12 +99,12 @@ module.exports = {
     {
       name: 'cocreatie-daemon',
       script: 'cocreatie-cli/daemon.js',
-      cwd: '/Users/admin/solarif',
+      cwd: '/Users/admin/cocreators',
       env: {
         NODE_ENV: 'production',
         DAEMON_PORT: 18800,
         ANTHROPIC_API_KEY: 'sk-ant-...',
-        SOLARIF_ROOT: '/Users/admin/solarif/app',
+        COCREATORS_ROOT: '/Users/admin/cocreators/app',
       },
       instances: 1,
       autorestart: true,
@@ -164,7 +164,7 @@ cocreatie /db-studio               # Open Prisma Studio
 #!/bin/bash
 # cocreatie /installeer
 
-echo "🚀 CoCreatie CLI — SOLARIF Installer"
+echo "🚀 CoCreatie CLI — COCREATORS Installer"
 echo ""
 
 # 1. Check prerequisites
@@ -181,15 +181,15 @@ echo "Installing Playwright Chromium..."
 npx playwright install chromium 2>/dev/null
 
 # 4. Setup project
-SOLARIF_ROOT="${SOLARIF_ROOT:-$HOME/solarif}"
-echo "Project root: $SOLARIF_ROOT"
+COCREATORS_ROOT="${COCREATORS_ROOT:-$HOME/cocreators}"
+echo "Project root: $COCREATORS_ROOT"
 
-if [ ! -d "$SOLARIF_ROOT/app" ]; then
-  echo "Cloning SOLARIF..."
-  git clone <repo-url> "$SOLARIF_ROOT"
+if [ ! -d "$COCREATORS_ROOT/app" ]; then
+  echo "Cloning COCREATORS..."
+  git clone <repo-url> "$COCREATORS_ROOT"
 fi
 
-cd "$SOLARIF_ROOT/app"
+cd "$COCREATORS_ROOT/app"
 
 # 5. Install dependencies
 echo "Installing dependencies..."
@@ -210,12 +210,12 @@ npx prisma db push
 npx prisma generate
 
 # 8. Build
-echo "Building SOLARIF..."
+echo "Building COCREATORS..."
 npm run build
 
 # 9. Start with PM2
 echo "Starting services with PM2..."
-cd "$SOLARIF_ROOT"
+cd "$COCREATORS_ROOT"
 pm2 start ecosystem.config.js
 pm2 save
 pm2 startup  # Auto-start after reboot
@@ -228,7 +228,7 @@ done
 
 # 11. Open browser
 echo ""
-echo "✅ SOLARIF is live op http://localhost:3000"
+echo "✅ COCREATORS is live op http://localhost:3000"
 echo ""
 echo "Opening browser voor onboarding..."
 open http://localhost:3000/setup
@@ -329,7 +329,7 @@ CoCreatie CLI:
 6. cd app && npm install
 7. npx prisma db push (als schema changed)
 8. npm run build
-9. pm2 reload solarif-web --update-env
+9. pm2 reload cocreators-web --update-env
 10. "✅ Update voltooid. Web server herstart, geen downtime."
 
 // Daemon herstart zichzelf:
@@ -431,7 +431,7 @@ else {
 ## File Structure
 
 ```
-solarif/
+cocreators/
 ├── app/                          # Next.js web applicatie (bestaand)
 ├── cocreatie-cli/
 │   ├── bin/
@@ -447,7 +447,7 @@ solarif/
 │   │   ├── scrape.ts             # Playwright website scrape
 │   │   ├── backup.ts             # Database backup
 │   │   └── update.ts             # Self-update
-│   ├── CLAUDE.md                 # System prompt — kent heel SOLARIF
+│   ├── CLAUDE.md                 # System prompt — kent heel COCREATORS
 │   └── package.json
 ├── ecosystem.config.js           # PM2 process config
 ├── claude-private                # Binary (niet in git, geïnstalleerd bij /installeer)

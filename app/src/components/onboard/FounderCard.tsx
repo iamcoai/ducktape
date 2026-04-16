@@ -69,8 +69,8 @@ export function FounderCard({
           {founder.video ? (
             <video
               ref={videoRef}
-              src={founder.video}
-              poster={founder.image}
+              src={`/api/team-clip/${founder.id}`}
+              poster={`/api/team-image/${founder.id}`}
               muted
               playsInline
               preload="auto"
@@ -84,7 +84,7 @@ export function FounderCard({
             />
           ) : (
             <Image
-              src={founder.image}
+              src={`/api/team-image/${founder.id}`}
               alt={founder.name}
               fill
               sizes="(max-width: 768px) 100vw, 45vw"

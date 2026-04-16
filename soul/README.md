@@ -1,12 +1,12 @@
-# SOLARIF Soul System — Build Instructions voor Bob
+# COCREATORS Soul System — Build Instructions voor Bob
 
-> **Voor wie dit leest**: Bob, je bouwt de identiteit-laag voor het SOLARIF AI team. Dit document legt uit wat er in deze folder staat, waarom het zo is opgebouwd, en wat jij precies moet bouwen eromheen. Alles wat je nodig hebt om te beginnen staat hier. Als iets onduidelijk is — vraag Chris.
+> **Voor wie dit leest**: Bob, je bouwt de identiteit-laag voor het COCREATORS AI team. Dit document legt uit wat er in deze folder staat, waarom het zo is opgebouwd, en wat jij precies moet bouwen eromheen. Alles wat je nodig hebt om te beginnen staat hier. Als iets onduidelijk is — vraag Chris.
 
 ---
 
 ## 1. Het Grote Plaatje — Wat bouwen we?
 
-SOLARIF is een **AI-native workspace**. Na onboarding krijgt elke klant een team van **12 AI-medewerkers** die:
+COCREATORS is een **AI-native workspace**. Na onboarding krijgt elke klant een team van **12 AI-medewerkers** die:
 
 1. **Elk een eigen persoonlijkheid hebben** — niet 12 skins op dezelfde chatbot, maar 12 mensen met eigen karakter, stem, trait-profiel en expertise
 2. **Elk een Nederlandse CV hebben** — beste NL-studie + 4 stints bij top Nederlandse bedrijven (Booking.com, Adyen, Mollie, ASML, TU Delft, Erasmus, etc.)
@@ -101,7 +101,7 @@ Met andere woorden: **elke character.md is 90% klaar**. Het enige wat jouw runti
 ## 4. Wat er in deze folder staat
 
 ```
-/Users/christianbleeker/Desktop/solarif/soul/
+/Users/christianbleeker/Desktop/cocreators/soul/
 ├── README.md                    ← dit bestand
 │
 ├── traits/                      ← 13 JSON files: 62-trait scores per character
@@ -271,8 +271,8 @@ CREATE TABLE user_contexts (
 -- Company context: waar werken ze allemaal? (uit webscraping)
 CREATE TABLE company_contexts (
   user_id UUID PRIMARY KEY REFERENCES users(id),
-  name TEXT NOT NULL,              -- "Solarif"
-  website TEXT NOT NULL,           -- "https://solarif.nl"
+  name TEXT NOT NULL,              -- "Cocreators"
+  website TEXT NOT NULL,           -- "https://cocreators.nl"
   industry TEXT,                   -- "Zonne-energie verzekeringen"
   products JSONB DEFAULT '[]',     -- array van product-beschrijvingen
   value_proposition TEXT,          -- 1-2 zin positioning
@@ -510,13 +510,13 @@ Zorg dat de chat UI:
 - Voor elke message de `character_id` gebruikt om avatar + naam + kleur op te halen uit `team.ts`
 - Handoff-replies visueel markeert (bv. inset + "@max vroeg aan @jess")
 - Multi-character threads als één doorlopend gesprek rendert (niet als losse threads)
-- De kleur-palette van elke character respecteert (zie `solarif-avatar-design` skill)
+- De kleur-palette van elke character respecteert (zie `cocreators-avatar-design` skill)
 
 ---
 
 ## 6. Hoe het werkt in de praktijk — voorbeeld flow
 
-**Situatie**: Chris (founder van Solarif) chat met Max (sales). Chris vraagt: *"Max, een prospect vroeg net of onze API event-driven is en HMAC-SHA256 signing ondersteunt. Hoe antwoord ik?"*
+**Situatie**: Chris (founder van Cocreators) chat met Max (sales). Chris vraagt: *"Max, een prospect vroeg net of onze API event-driven is en HMAC-SHA256 signing ondersteunt. Hoe antwoord ik?"*
 
 **Wat er gebeurt**:
 
@@ -524,22 +524,22 @@ Zorg dat de chat UI:
 2. `assembleSystemPrompt('max', 'chris')` wordt aangeroepen:
    - Laadt `characters/max.md` uit cache
    - Haalt UserContext op (`name: "Chris Bleeker"`, `role: "Founder"`, `language: "nl"`)
-   - Haalt CompanyContext op (`name: "Solarif"`, `industry: "Zonne-energie verzekeringen"`, ...)
+   - Haalt CompanyContext op (`name: "Cocreators"`, `industry: "Zonne-energie verzekeringen"`, ...)
    - Vult alle placeholders in
 3. Full prompt gaat naar de LLM, samen met conversatiegeschiedenis
 4. Max antwoordt: *"Goeie vraag — dat zit buiten mijn veld, laat me het even aan Jess vragen."* gevolgd door:
    ```
    >>> @jess
-   Prospect van Solarif vraagt of onze API event-driven is en HMAC-SHA256 signing ondersteunt.
+   Prospect van Cocreators vraagt of onze API event-driven is en HMAC-SHA256 signing ondersteunt.
    Ik heb dat niet paraat. Chris voert morgen de deal-call, dus hij heeft vandaag het antwoord nodig.
-   Kun jij het technisch correcte antwoord geven, in 2-3 zinnen, in Solarif's tone-of-voice?
+   Kun jij het technisch correcte antwoord geven, in 2-3 zinnen, in Cocreators's tone-of-voice?
    >>> end
    ```
 5. Backend detecteert de `>>> @jess ... >>> end` block
 6. `assembleSystemPrompt('jess', 'chris')` wordt aangeroepen:
    - Laadt `characters/jess.md`
-   - Injecteert dezelfde UserContext + CompanyContext (Jess werkt bij hetzelfde Solarif en praat met dezelfde Chris)
-7. Jess ontvangt de conversatiegeschiedenis + Max's handoff block en antwoordt technisch precies — in Solarif's tone-of-voice, als insider.
+   - Injecteert dezelfde UserContext + CompanyContext (Jess werkt bij hetzelfde Cocreators en praat met dezelfde Chris)
+7. Jess ontvangt de conversatiegeschiedenis + Max's handoff block en antwoordt technisch precies — in Cocreators's tone-of-voice, als insider.
 8. Beide messages (Max's + Jess's) worden opgeslagen in `chat_messages`. Chris ziet in de UI:
    - Max (teal avatar) met zijn bericht en de `>>> @jess` handoff
    - Jess (cyberpunk purple avatar) met haar technische antwoord
@@ -574,7 +574,7 @@ Zorg dat de chat UI:
 ### Fase 2 — Assembly function (½ dag)
 - [ ] Schrijf `assembleSystemPrompt(characterId, userId)` zoals in sectie 5.3
 - [ ] Voeg een dev-only endpoint toe: `GET /api/test-soul?character=max&user=test-user-id` dat de volledig geassembleerde prompt terug geeft als text
-- [ ] Test met mock UserContext + CompanyContext data voor Solarif
+- [ ] Test met mock UserContext + CompanyContext data voor Cocreators
 - [ ] **Review bij Chris** voordat je verder gaat — hij moet de prompt lezen en goedkeuren
 
 ### Fase 3 — Database & Onboarding (1 dag)
@@ -679,22 +679,22 @@ A: Ja, voeg toe aan de "Primary frameworks" sectie in de `.md`. Geen code-change
 A: Vraag het endpoint `/api/test-soul?character={id}&user={userId}` aan om de volledige assembled prompt te zien. Check of placeholders goed zijn ingevuld. Check de trait values in `traits/{id}.json` — klopt het archetype met het gedrag dat je ziet? Als de prompt goed is maar de output niet, is het een model-level probleem (verhoog temperature, probeer een ander model).
 
 **Q: Waarom Dutch? Wat als een klant Engels wil?**
-A: Default is Dutch omdat SOLARIF's Nederlands-eerst is. Als de gebruiker in zijn UserContext `language: 'en'` zet, **en** in de conversatie Engels schrijft, switcht de character automatisch (dat staat in de Response Rules). De character **content zelf** (wie ik ben, CV, frameworks) blijft Dutch — dat is de bron-identiteit. De delivery taal is per gesprek.
+A: Default is Dutch omdat COCREATORS's Nederlands-eerst is. Als de gebruiker in zijn UserContext `language: 'en'` zet, **en** in de conversatie Engels schrijft, switcht de character automatisch (dat staat in de Response Rules). De character **content zelf** (wie ik ben, CV, frameworks) blijft Dutch — dat is de bron-identiteit. De delivery taal is per gesprek.
 
 **Q: Wat als Chris wil dat een character "anders" klinkt?**
 A: Open de `characters/{id}.md`, edit de `WIE IK BEN` / `WAT MIJ VORMT` / `HOE IK COMMUNICEER` / `SIGNATURE MOVES` secties. Die drijven de stem. Trait scores zijn secundair — de tekstuele identiteit is krachtiger.
 
 ---
 
-## 11. Relatie met andere SOLARIF systemen
+## 11. Relatie met andere COCREATORS systemen
 
-### `solarif-avatar-design` skill
+### `cocreators-avatar-design` skill
 Eigenaar van visuele identiteit: HEX kleuren, portretten, videos, animatie-regels. **Raak NIET aan**. Import alleen wat je nodig hebt voor rendering in de chat UI.
 
-### `solarif-development-workflow` skill
+### `cocreators-development-workflow` skill
 De methodiek hoe jij werkt (reference repos, nooit improviseren). Dit soul systeem volgt dezelfde principes: de `HUB Co-framework` en de `SoulEngine template` zijn de reference.
 
-### `solarif-chat-architecture` skill
+### `cocreators-chat-architecture` skill
 Beschrijft hoe de bestaande chat werkt (Vercel AI SDK, providers, streaming). Jouw soul systeem sluit hierop aan — de `/api/chat` endpoint roept `assembleSystemPrompt()` aan VOORDAT het naar de provider stuurt.
 
 ### `team.ts` (in `app/src/lib/onboard/team.ts`)
@@ -731,7 +731,7 @@ Alles boven de dynamic context laag is al geschreven. Jij bouwt de runtime eromh
 
 ---
 
-*Document voor: Bob (SOLARIF AI developer)*
+*Document voor: Bob (COCREATORS AI developer)*
 *Auteur: Chris Bleeker (via Claude)*
 *Architectuur gebaseerd op: HUB Co-framework + SoulEngine template (Co-Creators.ai)*
-*Locatie van de 25 bestanden: `~/Desktop/solarif/soul/`*
+*Locatie van de 25 bestanden: `~/Desktop/cocreators/soul/`*

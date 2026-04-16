@@ -1,6 +1,6 @@
 # AI Agnostic Audit — Bevindingen
 
-Op 9 april 2026 is een diepgaande audit uitgevoerd op SOLARIF's AI agnostic claims. Deze sectie bevat de resultaten: score, top bottlenecks, hardcoded references sweep, en structurele breuklijnen.
+Op 9 april 2026 is een diepgaande audit uitgevoerd op COCREATORS's AI agnostic claims. Deze sectie bevat de resultaten: score, top bottlenecks, hardcoded references sweep, en structurele breuklijnen.
 
 **Methodologie**: parallelle code walkthrough door twee Explore agents van de provider abstractie laag, hardcoded references sweep (127+ hits gecategoriseerd), en vergelijking met OpenClaw en Open-WebUI reference implementaties.
 
@@ -15,7 +15,7 @@ Op 9 april 2026 is een diepgaande audit uitgevoerd op SOLARIF's AI agnostic clai
 
 ## Verdict in één zin
 
-**SOLARIF is 6/10 agnostic**: structureel agnostic via Vercel AI SDK + OpenAI-compatible pattern (14 providers technisch bereikbaar), maar operationeel gekoppeld aan 3 providers (OpenAI / Anthropic / Google) door defaults, pricing tables, daemon, OAuth whitelist en Codex mapping die allemaal op die drie gericht zijn.
+**COCREATORS is 6/10 agnostic**: structureel agnostic via Vercel AI SDK + OpenAI-compatible pattern (14 providers technisch bereikbaar), maar operationeel gekoppeld aan 3 providers (OpenAI / Anthropic / Google) door defaults, pricing tables, daemon, OAuth whitelist en Codex mapping die allemaal op die drie gericht zijn.
 
 ## Snelste fix = meeste impact
 

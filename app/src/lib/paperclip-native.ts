@@ -53,7 +53,7 @@ export async function resolveNativePaperclipCompany() {
 
   return prisma.company.create({
     data: {
-      name: 'SOLARIF',
+      name: 'COCREATORS',
       description: 'Native orchestration company',
       issuePrefix: 'SOL',
     },

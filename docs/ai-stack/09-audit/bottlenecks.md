@@ -279,7 +279,7 @@ Elke nieuwe chat sessie en elke nieuwe agent start met `openai/gpt-4o` als model
 **Fix**: gebruik provider registry voor lookup i.p.v. prefix match.
 
 ### Geen cross-model fallback chain
-SOLARIF heeft alleen intra-provider credential rotation, geen `primary → fallback1 → fallback2` model chain.
+COCREATORS heeft alleen intra-provider credential rotation, geen `primary → fallback1 → fallback2` model chain.
 
 **Fix**: `streamWithRetry` heeft dit al, maar wordt niet veel actief gebruikt. Grootschalige adoption in plaats van `getModelForUser` + inline `streamText`.
 

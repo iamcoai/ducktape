@@ -42,7 +42,7 @@ export const useChatStore = create<ChatStore>()(
         })),
     }),
     {
-      name: 'solarif-chat',
+      name: 'cocreators-chat',
       // Only persist selectedModel — sessions come from the server
       partialize: (state) => ({ selectedModel: state.selectedModel }),
     }

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * FileItem — SOLARIF Fortnite Design System
+ * FileItem — COCREATORS Fortnite Design System
  *
  * Angled glass card with diagonal cut, sweep flash on hover,
  * file-extension color accent line, sf-* typography.

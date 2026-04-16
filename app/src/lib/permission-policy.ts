@@ -1,5 +1,5 @@
 /**
- * SOLARIF Permission Policy
+ * COCREATORS Permission Policy
  *
  * Gebaseerd op claw-code-main/rust/crates/runtime/src/permissions.rs
  *
@@ -119,11 +119,11 @@ export class PermissionPolicy {
 }
 
 // ---------------------------------------------------------------------------
-// SOLARIF default tool requirements
+// COCREATORS default tool requirements
 // Elke API-operatie wordt hier geregistreerd met zijn minimum vereiste mode.
 // ---------------------------------------------------------------------------
 
-export const SOLARIF_TOOL_REQUIREMENTS: Record<string, PermissionMode> = {
+export const COCREATORS_TOOL_REQUIREMENTS: Record<string, PermissionMode> = {
   // Admin routes — alleen ADMIN (DangerFullAccess)
   'admin:users':           PermissionMode.DangerFullAccess,
   'admin:branding':        PermissionMode.DangerFullAccess,
@@ -196,7 +196,7 @@ export function policyForRole(
   }
 
   // Laad default tool requirements
-  for (const [tool, mode] of Object.entries(SOLARIF_TOOL_REQUIREMENTS)) {
+  for (const [tool, mode] of Object.entries(COCREATORS_TOOL_REQUIREMENTS)) {
     policy = policy.withToolRequirement(tool, mode);
   }
 
@@ -235,7 +235,7 @@ export function policyForAgent(allowedToolsJson: string | null | undefined): Per
   }
 
   // Standaard tool requirements toepassen als fallback
-  for (const [tool, mode] of Object.entries(SOLARIF_TOOL_REQUIREMENTS)) {
+  for (const [tool, mode] of Object.entries(COCREATORS_TOOL_REQUIREMENTS)) {
     if (!allowedTools.includes(tool)) {
       policy = policy.withToolRequirement(tool, mode);
     }

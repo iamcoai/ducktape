@@ -23,7 +23,7 @@ import { execSync } from 'child_process';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = process.env.DAEMON_PORT || 18800;
-const SOLARIF_ROOT = process.env.SOLARIF_ROOT || path.join(__dirname, '..', 'app');
+const COCREATORS_ROOT = process.env.COCREATORS_ROOT || path.join(__dirname, '..', 'app');
 
 const app = express();
 const server = http.createServer(app);
@@ -36,8 +36,8 @@ app.use(express.json());
 // ═══════════════════════════════════════════════════
 
 function decrypt(ciphertext) {
-  const secret = process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production';
-  const salt = Buffer.from('solarif-static-salt-v1');
+  const secret = process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production';
+  const salt = Buffer.from('cocreators-static-salt-v1');
   const key = crypto.scryptSync(secret, salt, 32);
   const parts = ciphertext.split(':');
   if (parts.length !== 3) return null;
@@ -56,7 +56,7 @@ function decrypt(ciphertext) {
 
 function getProviderConnection() {
   try {
-    const dbPath = path.join(SOLARIF_ROOT, 'prisma', 'dev.db');
+    const dbPath = path.join(COCREATORS_ROOT, 'prisma', 'dev.db');
     if (!fs.existsSync(dbPath)) return null;
     const result = execSync(
       `sqlite3 "${dbPath}" "SELECT provider, accessToken FROM ProviderConnection WHERE isActive = 1 LIMIT 1"`,
@@ -193,40 +193,40 @@ function executeToolCall(name, input) {
   try {
     switch (canonical) {
       case 'read_file': {
-        const fullPath = path.resolve(SOLARIF_ROOT, input.path);
+        const fullPath = path.resolve(COCREATORS_ROOT, input.path);
         const content = fs.readFileSync(fullPath, 'utf8');
         return content.length > 10000 ? content.slice(0, 10000) + '\n...[truncated]' : content;
       }
       case 'write_file': {
-        const fullPath = path.resolve(SOLARIF_ROOT, input.path);
+        const fullPath = path.resolve(COCREATORS_ROOT, input.path);
         const dir = path.dirname(fullPath);
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(fullPath, input.content);
         return `Written: ${input.path} (${input.content.length} chars)`;
       }
       case 'edit_file': {
-        const fullPath = path.resolve(SOLARIF_ROOT, input.path);
+        const fullPath = path.resolve(COCREATORS_ROOT, input.path);
         const content = fs.readFileSync(fullPath, 'utf8');
         if (!content.includes(input.oldString)) return `Error: string not found in ${input.path}`;
         fs.writeFileSync(fullPath, content.replace(input.oldString, input.newString));
         return `Edited: ${input.path}`;
       }
       case 'bash': {
-        const output = execSync(input.command, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 });
+        const output = execSync(input.command, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 });
         return output.length > 5000 ? output.slice(0, 5000) + '\n...[truncated]' : output || '(no output)';
       }
       case 'glob_search': {
-        return execSync(`find . -path "./${input.pattern}" -type f | head -50`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No files found';
+        return execSync(`find . -path "./${input.pattern}" -type f | head -50`, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No files found';
       }
       case 'grep_search': {
         const target = input.path || 'src/';
-        return execSync(`grep -rn "${input.pattern.replace(/"/g, '\\"')}" "${target}" --include="*.ts" --include="*.tsx" --include="*.js" | head -30`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No matches';
+        return execSync(`grep -rn "${input.pattern.replace(/"/g, '\\"')}" "${target}" --include="*.ts" --include="*.tsx" --include="*.js" | head -30`, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 10000 }) || 'No matches';
       }
       case 'listFiles': {
-        return execSync(`ls -la "${input.path || '.'}"`, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 5000 });
+        return execSync(`ls -la "${input.path || '.'}"`, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 5000 });
       }
       case 'dbQuery': {
-        const dbPath = path.join(SOLARIF_ROOT, 'prisma', 'dev.db');
+        const dbPath = path.join(COCREATORS_ROOT, 'prisma', 'dev.db');
         return execSync(`sqlite3 -json "${dbPath}" "${input.query.replace(/"/g, '\\"')}"`, { encoding: 'utf8', timeout: 10000 }) || '[]';
       }
       default:
@@ -257,7 +257,7 @@ const TOOLS = [
 
 function queryDb(sql) {
   try {
-    const dbPath = path.join(SOLARIF_ROOT, 'prisma', 'dev.db');
+    const dbPath = path.join(COCREATORS_ROOT, 'prisma', 'dev.db');
     if (!fs.existsSync(dbPath)) return [];
     const raw = execSync(`sqlite3 -json "${dbPath}" "${sql.replace(/"/g, '\\"')}"`, { encoding: 'utf8', timeout: 5000 }).trim();
     return raw ? JSON.parse(raw) : [];
@@ -313,13 +313,13 @@ function buildPlatformContext() {
 //  System Prompt
 // ═══════════════════════════════════════════════════
 
-const SYSTEM_PROMPT_BASE = `You are Admin Chat, de AI workspace assistent van het SOLARIF platform.
+const SYSTEM_PROMPT_BASE = `You are Admin Chat, de AI workspace assistent van het COCREATORS platform.
 Je hebt volledige toegang tot projectbestanden, terminal en database via tools.
-Projectroot: ${SOLARIF_ROOT}
+Projectroot: ${COCREATORS_ROOT}
 Framework: Next.js 15, TypeScript, Tailwind, Prisma (SQLite)
 Leg altijd uit wat je doet. Gebruik tools om taken uit te voeren.
 
-## SOLARIF Beheer — Beschikbare Acties
+## COCREATORS Beheer — Beschikbare Acties
 
 Gebruik dbQuery voor lezen (en eenvoudige schrijfacties), bash voor complexere operaties.
 De webserver draait op http://localhost:3000.
@@ -373,7 +373,7 @@ const COMMAND_REGISTRY = new Map([
   ['help',        { description: 'Toon alle beschikbare commands',             category: 'core' }],
   ['clear',       { description: 'Wis de conversatie',                         category: 'session' }],
   ['exit',        { description: 'Sluit de Admin Chat',                        category: 'session' }],
-  ['version',     { description: 'SOLARIF versie informatie',                  category: 'info' }],
+  ['version',     { description: 'COCREATORS versie informatie',                  category: 'info' }],
   ['status',      { description: 'Platform status (agents, taken, server)',    category: 'monitor' }],
   ['cost',        { description: 'Token kosten per model/dag',                 category: 'monitor' }],
   ['usage',       { description: 'Gebruik statistieken',                       category: 'monitor' }],
@@ -430,7 +430,7 @@ function executeSlashCommand(name, args) {
       return lines.join('\n');
     }
     case 'version':
-      return '**SOLARIF Platform**\n- Version: 1.0.0\n- Daemon: Admin Chat (pi-ai)\n- Framework: Next.js 15 + Prisma';
+      return '**COCREATORS Platform**\n- Version: 1.0.0\n- Daemon: Admin Chat (pi-ai)\n- Framework: Next.js 15 + Prisma';
     case 'clear':
       return '__CLEAR_CONVERSATION__';
     case 'status': {
@@ -529,8 +529,8 @@ function executeSlashCommand(name, args) {
         return `## AI Model\n\n**Actieve provider:** ${conn.provider}\n\nWissel via Admin dashboard → AI Provider.`;
       } catch (e) { return `Model fout: ${e.message}`; }
     }
-    case 'memory': return `## Agent Geheugen\n\nAgent memory is opgeslagen in CLAUDE.md bestanden.\n\n**Locaties:**\n- \`${SOLARIF_ROOT}/cocreatie-cli/CLAUDE.md\`\n- \`.claude/\` directory`;
-    case 'skills': return '## Beschikbare Skills\n\n- solarif-development-workflow\n- solarif-chat-architecture\n- solarif-self-testing\n- gstack-qa, gstack-browse, gstack-review, gstack-ship\n\nSkills staan in `.claude/skills/`.';
+    case 'memory': return `## Agent Geheugen\n\nAgent memory is opgeslagen in CLAUDE.md bestanden.\n\n**Locaties:**\n- \`${COCREATORS_ROOT}/cocreatie-cli/CLAUDE.md\`\n- \`.claude/\` directory`;
+    case 'skills': return '## Beschikbare Skills\n\n- cocreators-development-workflow\n- cocreators-chat-architecture\n- cocreators-self-testing\n- gstack-qa, gstack-browse, gstack-review, gstack-ship\n\nSkills staan in `.claude/skills/`.';
     case 'permissions': return '## Tool Permissions\n\n**Huidige tools (volledige toegang):**\n- read_file, write_file, edit_file\n- bash, glob_search, grep_search, listFiles\n- dbQuery\n\nPermission policies via `.claude/settings.json`.';
     case 'mcp': return '## MCP Servers\n\nMCP integratie is gepland in Fase 2 (PRD-16).\n\nVia MCP kun je externe tools koppelen.';
     case 'plugin': return '## Plugin Systeem\n\nPlugin marketplace is gepland in Fase 3 (PRD-16).';
@@ -791,7 +791,7 @@ io.on('connection', (socket) => {
 
 app.get('/api/cocreatie/health', (_req, res) => {
   const conn = getProviderConnection();
-  res.json({ status: 'ok', uptime: process.uptime(), provider: conn?.provider || 'none', tools: TOOLS.length, commands: COMMAND_REGISTRY.size, cwd: SOLARIF_ROOT });
+  res.json({ status: 'ok', uptime: process.uptime(), provider: conn?.provider || 'none', tools: TOOLS.length, commands: COMMAND_REGISTRY.size, cwd: COCREATORS_ROOT });
 });
 
 app.get('/api/cocreatie/commands', (_req, res) => {
@@ -808,6 +808,6 @@ server.listen(PORT, () => {
   console.log(`  ├── Socket.IO: ws://localhost:${PORT}`);
   console.log(`  ├── Provider:  ${conn?.provider || 'none'} (${conn ? 'OAuth token from DB' : 'not configured'})`);
   console.log(`  ├── Tools:     ${TOOLS.length} loaded`);
-  console.log(`  └── CWD:       ${SOLARIF_ROOT}`);
+  console.log(`  └── CWD:       ${COCREATORS_ROOT}`);
   console.log('');
 });

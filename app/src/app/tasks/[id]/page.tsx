@@ -1235,7 +1235,7 @@ export default function IssueDetailPage() {
             projectId={issue.projectId}
             issueStatus={issue.status}
             agentMap={agentMap}
-            draftKey={`solarif:issue-comment-draft:${issue.id}`}
+            draftKey={`cocreators:issue-comment-draft:${issue.id}`}
             enableReassign
             reassignOptions={commentReassignOptions}
             currentAssigneeValue={actualAssigneeValue}

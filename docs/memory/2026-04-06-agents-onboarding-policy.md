@@ -4,7 +4,7 @@
 
 Als een nieuw gesprek begint met `continue`, dan is dit de context:
 
-- SOLARIF is het product; donor repos zijn alleen donorcode en referentie
+- COCREATORS is het product; donor repos zijn alleen donorcode en referentie
 - de repo is een merge van business stack, workspace stack, agent/orchestration stack en admin/runtime stack
 - de primaire architectuurvolgorde blijft: actor core -> workspace flows -> business flows -> deeper automation/policies
 - `/agents` is nu de centrale source of truth voor agentbeheer
@@ -17,10 +17,10 @@ Als een nieuw gesprek begint met `continue`, dan is dit de context:
 
 ## Context
 
-We hebben de agentlaag van SOLARIF hard rechtgetrokken.
+We hebben de agentlaag van COCREATORS hard rechtgetrokken.
 
 De kernarchitectuur is nu:
-- SOLARIF is de container/workspace, niet een skin op een donor repo
+- COCREATORS is de container/workspace, niet een skin op een donor repo
 - donor repos zijn alleen bronnen voor bewezen logica, flows, UI-patronen en runtime-mechanieken
 - `User` = primaire platformidentiteit
 - `Employee` = interne operationele actor
@@ -69,7 +69,7 @@ Belangrijke feitelijke omvang van de huidige productrepo:
 
 ## Belangrijkste subsystemen
 
-Wat er nu aantoonbaar in SOLARIF zit:
+Wat er nu aantoonbaar in COCREATORS zit:
 
 - AI Chat + Admin Chat
 - knowledge base + documentverwerking
@@ -133,7 +133,7 @@ Dit is de gewenste werkstijl tussen Chris en Bob:
 
 Als een nieuw gesprek start, moet Bob niet alleen de laatste taak kennen, maar ook:
 
-- wat SOLARIF als product is
+- wat COCREATORS als product is
 - welke subsystemen al bestaan
 - welke architectuurregels hard zijn
 - wat de huidige prioriteit is
@@ -350,7 +350,7 @@ Daarna:
 
 ## Huidige waarheid
 
-- SOLARIF is het product; donor repos zijn alleen reference/donorcode
+- COCREATORS is het product; donor repos zijn alleen reference/donorcode
 - de actor core is: `User`, `Employee`, `Contact`, `Agent`
 - `/agents` is leidend
 - `/agents` is leidend

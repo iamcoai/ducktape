@@ -10,7 +10,7 @@ import type { CreateKnowledgeRequest, CreateKnowledgeResponse } from '@/lib/craw
  * - Root folder = company name
  * - Category folders (Services, Blog, About, Contact, etc.)
  * - Subfolders based on URL path structure
- * - Files with real page titles (not "Solarif")
+ * - Files with real page titles (not "Cocreators")
  * - Smart tagging: abstract, keywords, category per document
  */
 export async function POST(request: NextRequest) {
@@ -303,9 +303,9 @@ function getCleanTitle(title: string, url: string, companyName: string): string 
   let clean = title;
 
   // Remove common site name patterns from title
-  // "Solar Insurance - Solarif" → "Solar Insurance"
-  // "Solarif | About Us" → "About Us"
-  // "Solarif - Solar Insurance" → "Solar Insurance"
+  // "Solar Insurance - Cocreators" → "Solar Insurance"
+  // "Cocreators | About Us" → "About Us"
+  // "Cocreators - Solar Insurance" → "Solar Insurance"
   const separators = [' - ', ' | ', ' — ', ' · ', ' :: '];
   for (const sep of separators) {
     if (clean.includes(sep)) {

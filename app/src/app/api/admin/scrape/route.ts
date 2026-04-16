@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     const response = await fetch(targetUrl, {
       headers: {
         'User-Agent':
-          'Mozilla/5.0 (compatible; SOLARIFBot/1.0; +https://solarif.io)',
+          'Mozilla/5.0 (compatible; COCREATORSBot/1.0; +https://cocreators.io)',
         Accept: 'text/html,application/xhtml+xml',
       },
       signal: AbortSignal.timeout(15_000),

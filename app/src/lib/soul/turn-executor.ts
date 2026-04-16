@@ -36,8 +36,33 @@ import type { CharacterId, PlannedTurn, TurnPlan, TurnReason } from './types';
 
 const interruptedSessions = new Set<string>();
 
+/** Per-session live abort controllers. Wanneer een stop-signal binnenkomt,
+ *  aborten we ALLE actieve streamText-calls van die sessie direct — geen
+ *  polling meer. Dit is het patroon dat OpenWebUI gebruikt. */
+const activeAbortControllers = new Map<string, Set<AbortController>>();
+
+export function registerAbortController(sessionId: string, ctrl: AbortController): () => void {
+  const set = activeAbortControllers.get(sessionId) ?? new Set<AbortController>();
+  set.add(ctrl);
+  activeAbortControllers.set(sessionId, set);
+  return () => {
+    set.delete(ctrl);
+    if (set.size === 0) activeAbortControllers.delete(sessionId);
+  };
+}
+
 export function markSessionInterrupted(sessionId: string): void {
   interruptedSessions.add(sessionId);
+  // Fire-abort ALLE actieve controllers — onmiddellijk, geen polling.
+  const set = activeAbortControllers.get(sessionId);
+  if (set) {
+    for (const ctrl of set) {
+      if (!ctrl.signal.aborted) {
+        try { ctrl.abort(); } catch { /* ignore */ }
+      }
+    }
+  }
+  console.log(`[turn-executor] interrupted ${sessionId} — aborted ${set?.size ?? 0} active streams`);
 }
 
 export function clearSessionInterrupt(sessionId: string): void {
@@ -243,6 +268,14 @@ async function runSingleTurn(params: RunSingleTurnParams): Promise<void> {
   const messageId = genMessageId();
   let fullContent = '';
 
+  // AbortController — geregistreerd in de activeAbortControllers-registry zodat
+  // `markSessionInterrupted` direct kan aborten zonder polling. Bij een Stop-klik
+  // wordt deze signal binnen milliseconden afgevuurd.
+  const abortCtrl = new AbortController();
+  const unregisterAbort = registerAbortController(sessionId, abortCtrl);
+  // Safety: als de sessie al geïnterrupteerd is bij aanvang, abort direct.
+  if (isInterrupted(sessionId)) abortCtrl.abort();
+
   const result = streamText({
     model: route.model,
     system: systemPrompt,
@@ -250,6 +283,7 @@ async function runSingleTurn(params: RunSingleTurnParams): Promise<void> {
       ...history,
       { role: 'user' as const, content: userPrompt },
     ],
+    abortSignal: abortCtrl.signal,
   });
 
   try {
@@ -472,6 +506,7 @@ async function runSingleTurn(params: RunSingleTurnParams): Promise<void> {
       model: route.model,
       system: systemPrompt,
       messages: loopMessages,
+      abortSignal: abortCtrl.signal,
     });
 
     fullContent = '';
@@ -592,6 +627,9 @@ async function runSingleTurn(params: RunSingleTurnParams): Promise<void> {
     where: { id: sessionId },
     data: { updatedAt: new Date() },
   });
+
+  // Housekeeping — abort registry opruimen
+  unregisterAbort();
 }
 
 /**

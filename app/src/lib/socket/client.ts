@@ -1,5 +1,5 @@
 /**
- * Socket.IO client singleton for SOLARIF real-time chat.
+ * Socket.IO client singleton for COCREATORS real-time chat.
  *
  * Auto-connects to the same origin (Next.js custom server).
  * Uses WebSocket transport with polling fallback.

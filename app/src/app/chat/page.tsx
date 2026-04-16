@@ -194,7 +194,7 @@ export default function ChatPage() {
                     {/* Portrait */}
                     <div className="relative h-[10rem] overflow-hidden">
                       <img
-                        src={char.image}
+                        src={`/api/team-image/${char.id}`}
                         alt={char.name}
                         className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.05]"
                         style={{ transform: 'skewX(3deg) scale(1.06)' }}

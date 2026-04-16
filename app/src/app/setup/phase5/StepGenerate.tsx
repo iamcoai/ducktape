@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Loader2, Sparkles, FileText, AlertCircle } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Sparkles, FileText, AlertCircle, SkipForward, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSetupStore } from '@/lib/stores/setup-store';
 
@@ -22,12 +22,25 @@ interface GenerationStep {
 }
 
 interface WikiDoc {
-  sectionKey: string;
+  specialistId: string;
+  sectionKey?: string;  // legacy, for old SSE events
   title: string;
   specialist: string;
-  status: 'pending' | 'generating' | 'done' | 'error';
+  status: 'pending' | 'generating' | 'done' | 'error' | 'skipped-insufficient-data';
   wordCount?: number;
+  round?: number;
+  skipReason?: string;
 }
+
+interface ActivityLogEntry {
+  id: string;
+  ts: number;
+  kind: 'info' | 'start' | 'success' | 'warn' | 'error';
+  message: string;
+}
+
+/** Fallback timer threshold: als er >30s geen events komen, toon "geef ons ~10 min" hint */
+const STREAM_STALL_MS = 30_000;
 
 const INITIAL_STEPS: GenerationStep[] = [
   { id: 'branding', label: 'Branding opzetten', status: 'pending' },
@@ -40,9 +53,16 @@ const INITIAL_STEPS: GenerationStep[] = [
 ];
 
 const SPECIALIST_NAMES: Record<string, string> = {
+  // By specialistId (new)
+  alex: 'Alex', lisa: 'Lisa', sanne: 'Sanne', sophie: 'Sophie',
+  max: 'Max', tom: 'Tom', mark: 'Mark', victor: 'Victor',
+  // By sectionKey (legacy)
   identity: 'Alex', brand: 'Lisa', customers: 'Sanne', customerSuccess: 'Sophie',
   sales: 'Max', product: 'Tom', operations: 'Mark', growth: 'Victor',
 };
+
+// Ordered list of 8 specialists for display
+const SPECIALIST_ORDER_IDS = ['alex', 'lisa', 'sanne', 'sophie', 'tom', 'max', 'mark', 'victor'];
 
 export function StepGenerate({ onNext }: { onNext: () => void }) {
   const { companyIntelligence, selectedAgents, selectedCoCeo, setGenerationStatus } = useSetupStore();
@@ -53,7 +73,31 @@ export function StepGenerate({ onNext }: { onNext: () => void }) {
   const [status, setStatus] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [totalWords, setTotalWords] = useState(0);
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([]);
+  const [streamStalled, setStreamStalled] = useState(false);
+  const lastEventAtRef = useRef<number>(Date.now());
   const startedRef = useRef(false);
+
+  // Append to activity log + bump last-event-timestamp for stall detection
+  function log(kind: ActivityLogEntry['kind'], message: string) {
+    lastEventAtRef.current = Date.now();
+    setStreamStalled(false);
+    setActivityLog((prev) => [
+      ...prev,
+      { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, ts: Date.now(), kind, message },
+    ].slice(-60)); // keep last 60 entries
+  }
+
+  // Stream-stall detection — toon fallback timer als >30s geen events
+  useEffect(() => {
+    if (status !== 'running') return;
+    const interval = setInterval(() => {
+      if (Date.now() - lastEventAtRef.current > STREAM_STALL_MS) {
+        setStreamStalled(true);
+      }
+    }, 5_000);
+    return () => clearInterval(interval);
+  }, [status]);
 
   // Auto-start generation
   useEffect(() => {
@@ -130,108 +174,36 @@ export function StepGenerate({ onNext }: { onNext: () => void }) {
         // Continue to wiki anyway
       }
 
-      // ── STAGE 2: Wiki document synthesis (SSE) ──
-      setPhase('wiki');
-      setProgress(50);
+      // ── STAGE 2: Wiki synthesis — fire-and-forget op de achtergrond ──
+      // De user hoeft niet te wachten op de specialists. We starten de
+      // background synthese, zetten de flow op "done" en laten een
+      // dashboard-widget de rest pollen.
+      setProgress(75);
+      log('info', 'Workspace klaar — AI team werkt in de achtergrond aan je kennisbank');
 
       try {
-        const res = await fetch('/api/onboarding/seed-documents', { method: 'POST' });
-
-        if (res.ok && res.body) {
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = '';
-
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n\n');
-            buffer = lines.pop() || '';
-
-            for (const line of lines) {
-              if (!line.startsWith('data: ')) continue;
-              try {
-                const event = JSON.parse(line.slice(6));
-
-                if (event.type === 'start') {
-                  // Initialize wiki doc list
-                  const docs: WikiDoc[] = [];
-                  for (const [key, name] of Object.entries(SPECIALIST_NAMES)) {
-                    docs.push({ sectionKey: key, title: '', specialist: name, status: 'pending' });
-                  }
-                  setWikiDocs(docs);
-
-                  // If all docs were already generated (idempotent re-run), show info
-                  if (event.toGenerate === 0 && event.existing > 0) {
-                    console.log(`[onboarding] All ${event.existing} docs already exist — skipping LLM calls`);
-                  }
-                }
-
-                // Already generated docs (≥800 words in DB) → show as done immediately
-                else if (event.type === 'skipped') {
-                  setWikiDocs((prev) => prev.map((d) =>
-                    d.sectionKey === event.sectionKey
-                      ? { ...d, title: event.title, specialist: event.specialist, status: 'done', wordCount: event.wordCount }
-                      : d
-                  ));
-                  setTotalWords((prev) => prev + (event.wordCount ?? 0));
-                  const wikiProgress = 50 + (((event.index + 1) / event.total) * 50);
-                  setProgress(Math.round(wikiProgress));
-                }
-
-                else if (event.type === 'generating') {
-                  setWikiDocs((prev) => prev.map((d) =>
-                    d.sectionKey === event.sectionKey
-                      ? { ...d, title: event.title, specialist: event.specialist, status: 'generating' }
-                      : d
-                  ));
-                  const wikiProgress = 50 + ((event.index / event.total) * 50);
-                  setProgress(Math.round(wikiProgress));
-                }
-
-                else if (event.type === 'done') {
-                  setWikiDocs((prev) => prev.map((d) =>
-                    d.sectionKey === event.sectionKey
-                      ? { ...d, status: 'done', wordCount: event.wordCount }
-                      : d
-                  ));
-                  setTotalWords((prev) => prev + (event.wordCount ?? 0));
-                  const wikiProgress = 50 + (((event.index + 1) / event.total) * 50);
-                  setProgress(Math.round(wikiProgress));
-                }
-
-                else if (event.type === 'error') {
-                  setWikiDocs((prev) => prev.map((d) =>
-                    d.sectionKey === event.sectionKey ? { ...d, status: 'error' } : d
-                  ));
-                }
-
-                else if (event.type === 'complete') {
-                  setProgress(100);
-                  setTotalWords(event.totalWords ?? 0);
-                }
-              } catch { /* skip */ }
-            }
-          }
-        }
+        await fetch('/api/onboarding/seed-documents/background', { method: 'POST' });
+        log('success', 'Je kennisbank wordt op de achtergrond opgebouwd (zichtbaar op je dashboard)');
       } catch (err) {
-        console.error('[generate] Wiki seeding failed:', err);
-        setErrorMsg('Wiki documenten konden niet worden gegenereerd');
+        console.warn('[generate] background trigger failed:', err);
       }
 
-      // ── DONE ──
+      // Direct door naar first-action — geen SSE wachttijd meer.
+      setProgress(100);
       setPhase('done');
       setStatus('done');
       setGenerationStatus('done');
-      setProgress(100);
       fetch('/api/onboarding/complete', { method: 'POST' }).catch(() => {});
+
+      return;
+
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const isDone = status === 'done';
   const docsCompleted = wikiDocs.filter((d) => d.status === 'done').length;
+  const docsSkippedNoData = wikiDocs.filter((d) => d.status === 'skipped-insufficient-data').length;
   const docsTotal = wikiDocs.length;
 
   return (
@@ -303,40 +275,103 @@ export function StepGenerate({ onNext }: { onNext: () => void }) {
                     ? 'bg-emerald-50'
                     : doc.status === 'generating'
                       ? 'bg-[var(--brand-primary-5)]'
-                      : ''
+                      : doc.status === 'skipped-insufficient-data'
+                        ? 'bg-amber-50'
+                        : doc.status === 'error'
+                          ? 'bg-red-50'
+                          : ''
                 }`}
+                title={doc.skipReason || undefined}
               >
                 {/* Status icon */}
                 <div className="flex h-[1.25rem] w-[1.25rem] shrink-0 items-center justify-center">
                   {doc.status === 'done' && <Check className="h-[0.875rem] w-[0.875rem] text-emerald-500" />}
                   {doc.status === 'generating' && <Loader2 className="h-[0.875rem] w-[0.875rem] animate-spin text-[var(--brand-primary)]" />}
                   {doc.status === 'pending' && <div className="h-[0.5rem] w-[0.5rem] rounded-full bg-zinc-300" />}
+                  {doc.status === 'skipped-insufficient-data' && <SkipForward className="h-[0.875rem] w-[0.875rem] text-amber-600" />}
                   {doc.status === 'error' && <AlertCircle className="h-[0.875rem] w-[0.875rem] text-red-500" />}
                 </div>
 
                 {/* Specialist + title */}
                 <div className="min-w-0 flex-1">
-                  <span className={`${doc.status === 'done' ? 'text-emerald-700' : doc.status === 'generating' ? 'font-medium text-zinc-900' : 'text-zinc-500'}`}>
+                  <span className={
+                    doc.status === 'done' ? 'text-emerald-700'
+                    : doc.status === 'generating' ? 'font-medium text-zinc-900'
+                    : doc.status === 'skipped-insufficient-data' ? 'text-amber-800'
+                    : doc.status === 'error' ? 'text-red-700'
+                    : 'text-zinc-500'
+                  }>
                     {doc.title || doc.specialist}
                   </span>
-                  {doc.status !== 'done' && doc.specialist && doc.title && (
+                  {doc.specialist && doc.title && doc.status !== 'done' && (
                     <span className="ml-[0.375rem] text-[0.6875rem] text-zinc-400">
                       ({doc.specialist})
                     </span>
                   )}
                 </div>
 
-                {/* Word count */}
+                {/* Status sub-label right */}
                 {doc.status === 'done' && doc.wordCount && (
                   <span className="sf-mono shrink-0 text-[0.6875rem] text-emerald-600">
                     {doc.wordCount.toLocaleString('nl-NL')} woorden
                   </span>
                 )}
                 {doc.status === 'generating' && (
-                  <span className="shrink-0 text-[0.6875rem] text-zinc-400">
-                    Schrijven...
-                  </span>
+                  <span className="shrink-0 text-[0.6875rem] text-zinc-400">Schrijven...</span>
                 )}
+                {doc.status === 'skipped-insufficient-data' && (
+                  <span className="shrink-0 text-[0.6875rem] text-amber-700">geen bruikbare data</span>
+                )}
+                {doc.status === 'error' && (
+                  <span className="shrink-0 text-[0.6875rem] text-red-600">handover</span>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {docsSkippedNoData > 0 && (
+            <div className="mt-[0.75rem] flex items-start gap-[0.5rem] rounded-[0.375rem] bg-amber-50 px-[0.75rem] py-[0.5rem] text-[0.75rem] text-amber-800">
+              <SkipForward className="mt-[0.125rem] h-[0.875rem] w-[0.875rem] shrink-0 text-amber-600" />
+              <span>
+                {docsSkippedNoData} specialist{docsSkippedNoData === 1 ? '' : 'en'} vond onvoldoende data op je website en heeft geen document geschreven. Je kunt deze later zelf aanvullen in de kennisbank.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stream-stall fallback */}
+      {streamStalled && !isDone && (
+        <div className="mt-[1rem] flex items-start gap-[0.5rem] rounded-[0.375rem] border border-amber-200 bg-amber-50 px-[0.75rem] py-[0.5rem] text-[0.75rem] text-amber-800">
+          <Clock className="mt-[0.125rem] h-[0.875rem] w-[0.875rem] shrink-0 text-amber-600" />
+          <span>
+            Het AI team heeft even tijd nodig om je website diep te analyseren. Geef ons nog ongeveer 10 minuten — niet sluiten, het werkt door op de achtergrond.
+          </span>
+        </div>
+      )}
+
+      {/* Activity log */}
+      {activityLog.length > 0 && (
+        <div className="mt-[1rem]">
+          <div className="mb-[0.375rem] flex items-center gap-[0.5rem]">
+            <Clock className="h-[0.875rem] w-[0.875rem] text-zinc-400" />
+            <span className="sf-label text-[0.6875rem]">Activiteit</span>
+          </div>
+          <div className="max-h-[12rem] overflow-y-auto rounded-[0.375rem] border border-zinc-200 bg-zinc-50 px-[0.75rem] py-[0.5rem]">
+            {activityLog.slice().reverse().map((e) => (
+              <div key={e.id} className="flex items-start gap-[0.5rem] py-[0.125rem] text-[0.7rem] leading-[1.4]">
+                <span className="sf-mono shrink-0 text-zinc-400">
+                  {new Date(e.ts).toLocaleTimeString('nl-NL', { hour12: false })}
+                </span>
+                <span className={
+                  e.kind === 'success' ? 'text-emerald-700'
+                  : e.kind === 'error' ? 'text-red-700'
+                  : e.kind === 'warn' ? 'text-amber-700'
+                  : e.kind === 'start' ? 'font-medium text-zinc-900'
+                  : 'text-zinc-600'
+                }>
+                  {e.message}
+                </span>
               </div>
             ))}
           </div>

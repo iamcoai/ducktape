@@ -4,9 +4,9 @@ Laatste update: 6 april 2026
 
 ## Doel
 
-SOLARIF bouwt de Odoo business stack niet door "ongeveer hetzelfde" te maken.
+COCREATORS bouwt de Odoo business stack niet door "ongeveer hetzelfde" te maken.
 
-SOLARIF steelt de bewezen Odoo-aanpak en bouwt die in het eigen platform.
+COCREATORS steelt de bewezen Odoo-aanpak en bouwt die in het eigen platform.
 
 Dat betekent:
 - niet improviseren als Odoo het al heeft opgelost
@@ -21,7 +21,7 @@ Voor elk Odoo-domein geldt voortaan:
 1. Vind exact hoe Odoo het doet in `odoo-reference/`
 2. Bepaal welke modellen, flows, business rules en relaties essentieel zijn
 3. Neem die aanpak zo letterlijk mogelijk over
-4. Vertaal alleen wat technisch nodig is voor SOLARIF
+4. Vertaal alleen wat technisch nodig is voor COCREATORS
 5. Koppel daarna pas de AI-native laag eraan
 
 Kort:
@@ -63,7 +63,7 @@ Vanaf nu is dit expliciet niet toegestaan:
 Bij elk werk aan een Odoo-domein:
 
 1. Reference check in `odoo-reference/`
-2. Exacte mapping van Odoo -> SOLARIF
+2. Exacte mapping van Odoo -> COCREATORS
 3. Gap vaststellen
 4. Odoo-patroon overnemen
 5. Integreren in Prisma / Next.js / API / UI
@@ -89,13 +89,13 @@ Bij elk werk aan een Odoo-domein:
 - `fleet.*` -> Wagenpark
 - `ir.module_module` en aanverwante patronen -> Modules / customization
 
-## Alleen aanpassen waar SOLARIF technisch afwijkt
+## Alleen aanpassen waar COCREATORS technisch afwijkt
 
 Toegestane aanpassingen:
 - vertaling naar Prisma in plaats van Odoo ORM
 - vertaling naar Next.js routes/pages/components
 - vertaling naar TypeScript
-- integratie met SOLARIF auth, permissions, audit, agents en knowledge
+- integratie met COCREATORS auth, permissions, audit, agents en knowledge
 - vereenvoudiging alleen als het expliciet een bewuste productbeslissing is en niet uit gemak
 
 Niet toegestaan:
@@ -117,7 +117,7 @@ Dus:
 
 ## Definition Of Done
 
-Een Odoo-feature is in SOLARIF pas af als:
+Een Odoo-feature is in COCREATORS pas af als:
 - de Odoo-kernlogica echt is overgenomen
 - de feature geïntegreerd is met andere apps
 - de feature auditbaar is
@@ -127,8 +127,8 @@ Een Odoo-feature is in SOLARIF pas af als:
 
 ## Samenvatting
 
-SOLARIF kopieert Odoo niet half.
-SOLARIF jat de business stack volledig en bouwt die in het platform.
+COCREATORS kopieert Odoo niet half.
+COCREATORS jat de business stack volledig en bouwt die in het platform.
 
 De standaard vanaf nu is:
 - steal first

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Knowledge / Drive page — SOLARIF Fortnite Design System
+ * Knowledge / Drive page — COCREATORS Fortnite Design System
  *
  * Complete redesign: sf-* glass morphism, angled cards, gradient mesh,
  * Fortnite sidebar nav, stagger animations, branded empty states.

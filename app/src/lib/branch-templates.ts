@@ -1,5 +1,5 @@
 /**
- * Branch Templates — SOLARIF Smart Onboarding
+ * Branch Templates — COCREATORS Smart Onboarding
  *
  * 25 branche-definitietemplates voor automatische werkruimte-inrichting.
  * Elke branche bevat universele + branche-specifieke documenten, assistenten,

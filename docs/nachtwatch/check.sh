@@ -1,7 +1,7 @@
 #!/bin/bash
 # Nachtwatch check script — called by Claude every 30 min
 COMPANY_ID="0b6d2565-145c-4c46-b85a-f9fdb84fc5eb"
-LOGDIR="/Users/christianbleeker/Desktop/solarif/docs/nachtwatch"
+LOGDIR="/Users/christianbleeker/Desktop/cocreators/docs/nachtwatch"
 TIMESTAMP=$(date +"%Y-%m-%d_%H-%M")
 LOGFILE="$LOGDIR/$TIMESTAMP.md"
 
@@ -42,7 +42,7 @@ echo "" >> "$LOGFILE"
 
 # Git changes since last commit
 echo "## Git Changes" >> "$LOGFILE"
-cd /Users/christianbleeker/Desktop/solarif
+cd /Users/christianbleeker/Desktop/cocreators
 CHANGED=$(git diff --stat HEAD 2>/dev/null | tail -1)
 if [ -z "$CHANGED" ]; then
     echo "Geen wijzigingen sinds laatste commit" >> "$LOGFILE"
@@ -56,7 +56,7 @@ echo "" >> "$LOGFILE"
 
 # Build check
 echo "## Build Status" >> "$LOGFILE"
-cd /Users/christianbleeker/Desktop/solarif/app
+cd /Users/christianbleeker/Desktop/cocreators/app
 TSC_OUTPUT=$(npx tsc --noEmit 2>&1)
 if [ $? -eq 0 ]; then
     echo "TypeScript: 0 errors" >> "$LOGFILE"

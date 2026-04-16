@@ -1,6 +1,6 @@
-# SOLARIF AI Stack — Documentatie
+# COCREATORS AI Stack — Documentatie
 
-Dit is de complete documentatie van SOLARIF's AI stack: provider routing, model management, credential handling, chat paden, de `cocreatie-cli` daemon en installer, onboarding, en het admin UI. Alles wat te maken heeft met "hoe komt een user prompt bij een AI model" en "hoe wordt die keuze beheerd".
+Dit is de complete documentatie van COCREATORS's AI stack: provider routing, model management, credential handling, chat paden, de `cocreatie-cli` daemon en installer, onboarding, en het admin UI. Alles wat te maken heeft met "hoe komt een user prompt bij een AI model" en "hoe wordt die keuze beheerd".
 
 **Bedoeld voor**: Bob (CTO agent), Chris (founder), en elke toekomstige engineer die de AI laag moet begrijpen of wijzigen.
 
@@ -67,7 +67,7 @@ De "Wanneer updaten" regel sluit aan op CLAUDE.md's onderhoudsplicht: Bob update
 
 ## Bronnen voor dit document
 
-Alle inhoud komt uit directe lezing van de SOLARIF codebase (9 april 2026):
+Alle inhoud komt uit directe lezing van de COCREATORS codebase (9 april 2026):
 - `app/src/lib/providers/` — alle files
 - `app/src/lib/provider-routing.ts`
 - `app/prisma/schema.prisma`

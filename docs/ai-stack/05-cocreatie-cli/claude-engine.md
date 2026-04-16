@@ -7,7 +7,7 @@
 Per `cocreatie-cli/CLAUDE.md` en code comments:
 
 - **Versie**: Claude Code v2.1.87 (base)
-- **Fork reden**: custom tools + integratie met SOLARIF
+- **Fork reden**: custom tools + integratie met COCREATORS
 - **Gebruikt door**: alleen `bin/cocreatiecli` (niet door `bin/cocreatie`, niet door de daemon)
 - **Distributie**: gecommit naar de repo als gebundeld JS file (niet via npm dependency)
 
@@ -123,14 +123,14 @@ De bundle leest configuratie uit standaard Claude Code locations:
 - Project-level `CLAUDE.md`
 - `.claude/skills/` voor skills
 
-Dus als je `cocreatiecli` draait in de SOLARIF directory, pickt het de SOLARIF CLAUDE.md op + de skills in `.claude/skills/` (waarvan er 13 geïnstalleerd staan volgens de hoofd CLAUDE.md).
+Dus als je `cocreatiecli` draait in de COCREATORS directory, pickt het de COCREATORS CLAUDE.md op + de skills in `.claude/skills/` (waarvan er 13 geïnstalleerd staan volgens de hoofd CLAUDE.md).
 
 ## Waarom gebundeld?
 
 Mogelijke redenen:
 1. **Self-contained distributie** — user hoeft geen externe `claude` CLI te installeren
 2. **Fixed versie** — iedereen draait dezelfde engine, geen version drift
-3. **Custom tools** — er kunnen SOLARIF-specifieke tools in zitten die niet in upstream Claude Code zijn
+3. **Custom tools** — er kunnen COCREATORS-specifieke tools in zitten die niet in upstream Claude Code zijn
 4. **Avoiding npm** — npm packages kunnen breken bij upgrades; bundled is gelocked
 
 ## Waarom niet gebundeld (nadelen)?

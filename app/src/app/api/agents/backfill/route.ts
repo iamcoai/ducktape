@@ -67,6 +67,8 @@ export async function POST() {
         brand.secondaryColor || '#1A1A2E',
       ],
       toneOfVoice: brand.toneOfVoice || '',
+      socialLinks: {},
+      contactInfo: { emails: [], phones: [], addresses: [], kvk: '', btw: '' },
     };
 
     const branchKey = matchBranchKey(businessProfile.branche);

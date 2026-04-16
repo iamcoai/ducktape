@@ -1,6 +1,6 @@
 # OpenClaw
 
-Het referentieproject waar SOLARIF veel patterns van heeft (of zou moeten) overnemen. Multi-channel AI gateway gebouwd op pi-framework.
+Het referentieproject waar COCREATORS veel patterns van heeft (of zou moeten) overnemen. Multi-channel AI gateway gebouwd op pi-framework.
 
 ## Feitelijke info
 
@@ -54,7 +54,7 @@ Uit `package.json`:
 }
 ```
 
-**Pi-framework**: 4 packages (pi-ai, pi-agent-core, pi-coding-agent, pi-tui). SOLARIF gebruikt alleen `pi-ai`.
+**Pi-framework**: 4 packages (pi-ai, pi-agent-core, pi-coding-agent, pi-tui). COCREATORS gebruikt alleen `pi-ai`.
 
 ## CLI command surface
 
@@ -103,7 +103,7 @@ update *             Update OpenClaw
 webhooks *           Webhook helpers and integrations
 ```
 
-**Totaal**: 37+ top-level commands, elk met meerdere subcommands. Functioneel **rijker** dan SOLARIF's cocreatie-cli (13 commands).
+**Totaal**: 37+ top-level commands, elk met meerdere subcommands. Functioneel **rijker** dan COCREATORS's cocreatie-cli (13 commands).
 
 ## Skills folder
 
@@ -141,7 +141,7 @@ Skills zijn **markdown-based behaviors** die gedetailleerde instructies aan de A
 - `security`
 - `start` (getting started)
 
-**Dit is een complete documentation suite** — veel rijker dan wat SOLARIF momenteel heeft.
+**Dit is een complete documentation suite** — veel rijker dan wat COCREATORS momenteel heeft.
 
 ## Het plugin SDK — 23 provider hooks
 
@@ -186,7 +186,7 @@ Plugin: bijvoorbeeld Anthropic plugin implementeert refreshOAuth anders dan Open
 
 **Gevolg**: nieuwe provider toevoegen = plugin file schrijven, geen core changes.
 
-**SOLARIF heeft dit niet**. Hoogste "steal target" voor een future refactor.
+**COCREATORS heeft dit niet**. Hoogste "steal target" voor een future refactor.
 
 ## Auth profiles pattern
 
@@ -210,12 +210,12 @@ Default order:
 - Secondary key: lastUsed (oldest first, round-robin)
 ```
 
-**SOLARIF heeft dit 1:1 geport** naar `auth-profiles.ts`. Zie `../01-provider-layer/auth-profiles.md` — de code commenten expliciet "Ported from OpenClaw".
+**COCREATORS heeft dit 1:1 geport** naar `auth-profiles.ts`. Zie `../01-provider-layer/auth-profiles.md` — de code commenten expliciet "Ported from OpenClaw".
 
 Wat nog **niet** geport is:
 - Session stickiness (pin choice per session voor cache warming)
 - Billing vs rate-limit differentiatie (5u-24u billing backoff)
-- Longer cooldown caps (1h vs SOLARIF's 60s)
+- Longer cooldown caps (1h vs COCREATORS's 60s)
 
 ## Model failover chain
 
@@ -239,7 +239,7 @@ Uit `docs/concepts/model-failover.md:137-149`:
 
 **Cross-model fallback**: als primary faalt → probeer `lmstudio/my-local-model` → dan `claude-opus-4-6`. Kan zelfs tussen providers wisselen.
 
-**SOLARIF heeft `fallbackModels[]`** in `streamWithRetry` maar die wrapper wordt niet veel gebruikt. De meeste chat routes gebruiken `getModelForUser` + inline `streamText` wat **geen cross-model fallback** heeft.
+**COCREATORS heeft `fallbackModels[]`** in `streamWithRetry` maar die wrapper wordt niet veel gebruikt. De meeste chat routes gebruiken `getModelForUser` + inline `streamText` wat **geen cross-model fallback** heeft.
 
 ## Local models support
 
@@ -278,7 +278,7 @@ En `docs/gateway/local-models.md` voor LM Studio / vLLM:
 
 **Hybrid config**: hosted primary, local fallback, of omgekeerd.
 
-**SOLARIF heeft dit niet**. Breuklijn #7.
+**COCREATORS heeft dit niet**. Breuklijn #7.
 
 ## Doctor command
 
@@ -302,7 +302,7 @@ Quick fixes die het kan suggesten:
 - Network issues → diagnosis
 - Config errors → show fix commands
 
-**SOLARIF heeft een `/status` command** in zowel `bin/cocreatie` als de daemon, maar **geen `doctor` met fix suggesties**. Dit is een gewaardeerd patroon om te stelen.
+**COCREATORS heeft een `/status` command** in zowel `bin/cocreatie` als de daemon, maar **geen `doctor` met fix suggesties**. Dit is een gewaardeerd patroon om te stelen.
 
 ## Models subcommands
 
@@ -316,7 +316,7 @@ Quick fixes die het kan suggesten:
 - `image-fallbacks` — image model fallbacks
 - `status` — configured model state
 
-**SOLARIF**: deze commands zijn er niet. Model beheer gaat alleen via de browser admin UI.
+**COCREATORS**: deze commands zijn er niet. Model beheer gaat alleen via de browser admin UI.
 
 ## API key rotation via env vars
 
@@ -341,7 +341,7 @@ OPENAI_API_KEY_2="sk-specific2"
 - Retry alleen op rate limit (429, quota, resource exhausted)
 - Non-rate-limit failures fail immediately
 
-**SOLARIF heeft multi-credential via DB** maar geen env-var-based config. OpenClaw's pattern is handiger voor dev/CI scenarios.
+**COCREATORS heeft multi-credential via DB** maar geen env-var-based config. OpenClaw's pattern is handiger voor dev/CI scenarios.
 
 ## API type abstraction
 
@@ -355,16 +355,16 @@ Uit `docs/concepts/model-providers.md:47-50`:
 - ...23 hooks totaal
 ```
 
-**Provider owns zijn eigen behavior**. Core code is generic. Dit is **het grootste architecturale verschil** met SOLARIF's hardcoded switch.
+**Provider owns zijn eigen behavior**. Core code is generic. Dit is **het grootste architecturale verschil** met COCREATORS's hardcoded switch.
 
-## Wat SOLARIF heeft gestolen
+## Wat COCREATORS heeft gestolen
 
 ✅ **Auth profiles pattern** — `lib/providers/auth-profiles.ts:1-3` commenten "Ported from OpenClaw"
 ✅ **Streaming retry pattern** — `lib/providers/streaming.ts:2-3` commenten "Ported from OpenClaw: pi-embedded-runner/run/attempt.ts"
 ✅ **Pi-ai library gebruik** — via `pi-ai-adapter.ts` + daemon
 ✅ **`openai-codex-responses` apiType** voor Codex OAuth
 
-## Wat SOLARIF nog zou moeten stelen
+## Wat COCREATORS nog zou moeten stelen
 
 ❌ **Plugin SDK** — 23 hooks pattern (grootste win)
 ❌ **Doctor command** met fix suggesties
@@ -377,7 +377,7 @@ Uit `docs/concepts/model-providers.md:47-50`:
 
 ## OpenClaw als runtime gebruiken (in plaats van stelen)?
 
-Eerder in de sessie bekeken als optie: SOLARIF kan `openclaw gateway` runnen als sidecar op port 18789 en de Next.js app kan er via HTTP naar praten via `openai-http-api`.
+Eerder in de sessie bekeken als optie: COCREATORS kan `openclaw gateway` runnen als sidecar op port 18789 en de Next.js app kan er via HTTP naar praten via `openai-http-api`.
 
 **Voordelen**:
 - Geen eigen provider routing onderhouden
@@ -388,7 +388,7 @@ Eerder in de sessie bekeken als optie: SOLARIF kan `openclaw gateway` runnen als
 
 **Nadelen**:
 - Extra proces draaien
-- OpenClaw state split van SOLARIF state (`~/.openclaw/` vs Prisma DB)
+- OpenClaw state split van COCREATORS state (`~/.openclaw/` vs Prisma DB)
 - Minder control over het exact gedrag
 - Credential migratie van `ProviderConnection` naar `~/.openclaw/agents/<id>/agent/auth-profiles.json`
 

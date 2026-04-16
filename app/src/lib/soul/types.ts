@@ -1,7 +1,7 @@
 /**
  * Soul System — shared types
  *
- * The soul layer is SOLARIF's identity substrate. Each of the 12 AI medewerkers
+ * The soul layer is COCREATORS's identity substrate. Each of the 12 AI medewerkers
  * is assembled at runtime from a character template (`/soul/characters/{id}.md`)
  * + dynamic user/company context injected from the database.
  *

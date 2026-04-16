@@ -47,7 +47,7 @@ export function SpotlightModal({
         {/* Image column */}
         <div className="relative aspect-square md:aspect-auto">
           <Image
-            src={spec.image}
+            src={`/api/team-image/${spec.id}`}
             alt={spec.name}
             fill
             sizes="(max-width: 768px) 100vw, 30rem"

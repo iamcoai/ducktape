@@ -1,7 +1,7 @@
 # 2026-04-07-paperclip-issue-flow
 
 ## context
-- Verder gegaan met de Paperclip issue-detail integratie in Solarif.
+- Verder gegaan met de Paperclip issue-detail integratie in Cocreators.
 - Focus: ontbrekende API routes, documenten/attachments/comments/labels/approvals, live runs, en lokale opslag.
 - Prisma schema uitgebreid om issue-approval links + document/attachment relaties correct te modelleren.
 
@@ -13,7 +13,7 @@
 - Prisma schema gefikst met relation names + new `IssueApprovalLink`.
 - DB sync + Prisma client regenerate uitgevoerd (`npx prisma db push`).
 - Typecheck geslaagd (`npx tsc --noEmit`).
-- Password reset voor `info@co-creatie.ai` naar `Solarif-Testing-2026!`.
+- Password reset voor `info@co-creatie.ai` naar `Cocreators-Testing-2026!`.
 
 ## wat nog open staat
 - Eventuele verdere Paperclip flows (issue approvals linken/ontlinken, activity logs aanmaken) zijn nog minimalistisch.

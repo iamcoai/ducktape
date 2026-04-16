@@ -81,7 +81,7 @@ export function CoCeoSpotlight() {
           {/* Alex avatar + message */}
           <div className="flex gap-[0.75rem]">
             <img
-              src="/team/alex.png"
+              src="/api/team-image/alex"
               alt="Alex"
               className="w-[2.5rem] h-[2.5rem] rounded-[0.5rem] object-cover object-top shrink-0"
               style={{ border: '2px solid #3BA7E0' }}

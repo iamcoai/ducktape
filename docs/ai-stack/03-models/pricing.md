@@ -1,6 +1,6 @@
 # Pricing Tables — De 3 Gedupliceerde Bronnen
 
-Een van de meest specifieke audit findings (bottleneck #1): SOLARIF heeft **drie verschillende pricing tables** voor dezelfde modellen, in verschillende files, die uit sync kunnen raken.
+Een van de meest specifieke audit findings (bottleneck #1): COCREATORS heeft **drie verschillende pricing tables** voor dezelfde modellen, in verschillende files, die uit sync kunnen raken.
 
 ## Bron 1: `registry.ts` ModelDefinition cost objects
 

@@ -49,7 +49,7 @@ export function CharacterApprovalCard({
 
   const primaryMeta = targetMeta || ceoMeta;
   const primaryColor = primaryMeta?.colorDominant || '#3BA7E0';
-  const primaryImage = primaryMeta?.image || ceoMeta?.image || '/team/alex.png';
+  const primaryImage = primaryMeta?.image || ceoMeta?.image || '/api/team-image/alex';
   const primaryName = targetMeta?.characterName || ceoMeta?.characterName || 'Alex';
 
   const isDispatch = type === 'agent_dispatch';

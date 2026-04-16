@@ -11,7 +11,7 @@
 import { localBackend } from './local-backend';
 import type { IStorageBackend } from './types';
 
-const BACKEND = process.env.SOLARIF_STORAGE_BACKEND ?? 'local';
+const BACKEND = process.env.COCREATORS_STORAGE_BACKEND ?? 'local';
 
 export function getStorageBackend(name?: string): IStorageBackend {
   const target = (name ?? BACKEND).toLowerCase();

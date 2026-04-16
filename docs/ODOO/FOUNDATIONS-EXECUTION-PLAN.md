@@ -4,7 +4,7 @@ Laatste update: 6 april 2026
 
 ## Doel
 
-Voordat SOLARIF de Odoo-domeinen volledig kan integreren, moeten de gedeelde foundations hard worden gemaakt.
+Voordat COCREATORS de Odoo-domeinen volledig kan integreren, moeten de gedeelde foundations hard worden gemaakt.
 
 Deze foundations zorgen ervoor dat alle gestolen businessfunctionaliteit niet alleen bestaat, maar ook bruikbaar is voor:
 - admins
@@ -22,7 +22,7 @@ Elke kernfunctionaliteit moet actor-breed inzetbaar zijn binnen de juiste rechte
 
 ## Merge-Realiteit
 
-SOLARIF gebruikt niet één bronarchitectuur maar een merge van meerdere reference repos.
+COCREATORS gebruikt niet één bronarchitectuur maar een merge van meerdere reference repos.
 
 Daarom geldt voor de actorlaag:
 - `User` komt primair uit de platform/auth/team/permission laag
@@ -97,7 +97,7 @@ Odoo-functionaliteit wordt anders nooit echt gedeeld over de hele workspace.
 - elk belangrijk business record kan tonen welke actor handelde
 - users, employees en agents zijn niet langer losse eilanden
 - actorinfo is bruikbaar in UI, API en agent tooling
-- de actorlaag volgt de SOLARIF merge-realiteit in plaats van losse silo's
+- de actorlaag volgt de COCREATORS merge-realiteit in plaats van losse silo's
 
 ## Workstream 2: Uniforme Auditlaag
 

@@ -65,7 +65,7 @@ export function TeamBadge({
               className="relative h-[1.25rem] w-[1.25rem] overflow-hidden rounded-full border-[1.5px] border-white"
               style={{ boxShadow: `0 0 0 1px ${char.color.dominant}` }}
             >
-              <Image src={char.image} alt={char.name} fill sizes="1.5rem" className="object-cover object-top" />
+              <Image src={`/api/team-image/${char.id}`} alt={char.name} fill sizes="1.5rem" className="object-cover object-top" />
             </div>
           ))}
         </div>
@@ -99,7 +99,7 @@ export function TeamBadge({
                       className="relative h-[1.75rem] w-[1.75rem] shrink-0 overflow-hidden rounded-full border-[1.5px]"
                       style={{ borderColor: char.color.dominant }}
                     >
-                      <Image src={char.image} alt={char.name} fill sizes="2rem" className="object-cover object-top" />
+                      <Image src={`/api/team-image/${char.id}`} alt={char.name} fill sizes="2rem" className="object-cover object-top" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-[0.8125rem] font-semibold text-zinc-800 truncate">{char.name}</div>
@@ -125,7 +125,7 @@ export function TeamBadge({
                     <div
                       className="relative h-[1.75rem] w-[1.75rem] shrink-0 overflow-hidden rounded-full border-[1.5px] border-zinc-200"
                     >
-                      <Image src={char.image} alt={char.name} fill sizes="2rem" className="object-cover object-top opacity-60" />
+                      <Image src={`/api/team-image/${char.id}`} alt={char.name} fill sizes="2rem" className="object-cover object-top opacity-60" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-[0.8125rem] font-medium text-zinc-700 truncate">{char.name}</div>

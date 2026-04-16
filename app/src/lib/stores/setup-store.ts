@@ -14,7 +14,8 @@ export type SetupStep =
   | 'choose-ceo'
   | 'team-intro'
   | 'scrape'
-  | `specialist:${SpecialistId}`
+  | 'review'                                // NEW: read-only overview (replaces per-specialist form steps)
+  | `specialist:${SpecialistId}`            // legacy, kept for backwards compat with persisted state
   | 'validate'
   | 'team-select'
   | 'generate'
@@ -249,7 +250,7 @@ export const useSetupStore = create<SetupState>()(
       reset: () => set(initialState),
     }),
     {
-      name: 'solarif-setup',
+      name: 'cocreators-setup',
       version: 1,
     },
   ),

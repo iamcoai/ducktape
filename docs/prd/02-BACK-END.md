@@ -1,7 +1,7 @@
-# BACK-END PRD — SOLARIF AI Native Workspace
+# BACK-END PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
-The SOLARIF backend is built on Next.js API Routes (App Router) with a Socket.IO server for real-time communication. It serves as the orchestration layer between the frontend, AI providers (via OpenRouter), and persistent storage.
+The COCREATORS backend is built on Next.js API Routes (App Router) with a Socket.IO server for real-time communication. It serves as the orchestration layer between the frontend, AI providers (via OpenRouter), and persistent storage.
 
 ## 2. Tech Stack
 | Layer | Technology |

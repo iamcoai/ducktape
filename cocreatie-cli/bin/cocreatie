@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-#  CoCreatie CLI — SOLARIF AI Admin
+#  CoCreatie CLI — COCREATORS AI Admin
 #  Jouw AI-powered terminal voor het hele platform
 # ============================================================
 
@@ -12,11 +12,11 @@ while [ -L "$SOURCE" ]; do
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
-SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_DIR="$SOLARIF_ROOT/app"
+COCREATORS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$COCREATORS_ROOT/app"
 
 # Logging
-LOG_DIR="$SOLARIF_ROOT/logs"
+LOG_DIR="$COCREATORS_ROOT/logs"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/cocreatie-$(date +%Y%m%d).log"
 
@@ -69,7 +69,7 @@ case "${1:-}" in
   /update)
     echo -e "${BLUE}${BOLD}⚡ Platform Update${NC}"
     echo ""
-    cd "$SOLARIF_ROOT"
+    cd "$COCREATORS_ROOT"
 
     # Check for updates
     git fetch origin main 2>/dev/null
@@ -109,8 +109,8 @@ case "${1:-}" in
     if npm run build 2>&1 | tail -3; then
       echo ""
       echo -e "${GREEN}✓${NC} Build succesvol"
-      cd "$SOLARIF_ROOT"
-      pm2 reload solarif-web --update-env
+      cd "$COCREATORS_ROOT"
+      pm2 reload cocreators-web --update-env
       echo -e "${GREEN}✓${NC} Web server herstart (zero downtime)"
       pm2 reload cocreatie-daemon --update-env 2>/dev/null || true
       echo -e "${GREEN}✓${NC} Daemon herstart"
@@ -121,7 +121,7 @@ case "${1:-}" in
       echo -e "${RED}✗ Build gefaald! Rollback...${NC}"
       git checkout HEAD~1
       npm run build 2>/dev/null
-      pm2 reload solarif-web --update-env
+      pm2 reload cocreators-web --update-env
       echo -e "${YELLOW}⚠ Rollback naar vorige versie${NC}"
     fi
     ;;
@@ -162,11 +162,11 @@ case "${1:-}" in
     ;;
 
   /backup)
-    BACKUP_DIR="$SOLARIF_ROOT/backups"
+    BACKUP_DIR="$COCREATORS_ROOT/backups"
     mkdir -p "$BACKUP_DIR"
     TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-    cp "$APP_DIR/prisma/dev.db" "$BACKUP_DIR/solarif_$TIMESTAMP.db" 2>/dev/null && \
-      echo -e "${GREEN}✓${NC} Backup: $BACKUP_DIR/solarif_$TIMESTAMP.db" || \
+    cp "$APP_DIR/prisma/dev.db" "$BACKUP_DIR/cocreators_$TIMESTAMP.db" 2>/dev/null && \
+      echo -e "${GREEN}✓${NC} Backup: $BACKUP_DIR/cocreators_$TIMESTAMP.db" || \
       echo -e "${RED}✗${NC} Geen SQLite database gevonden"
     ;;
 
@@ -177,7 +177,7 @@ case "${1:-}" in
 
   /help|--help|-h)
     echo ""
-    echo -e "${BLUE}${BOLD}⚡ CoCreatie CLI — SOLARIF AI Admin${NC}"
+    echo -e "${BLUE}${BOLD}⚡ CoCreatie CLI — COCREATORS AI Admin${NC}"
     echo ""
     echo -e "${BOLD}Setup:${NC}"
     echo "  cocreatie /installeer          Installeer alles + start onboarding"
@@ -203,7 +203,7 @@ case "${1:-}" in
   "")
     # Interactieve modus — voor nu doorsturen naar claude-private
     echo -e "${BLUE}${BOLD}⚡ CoCreatie CLI — Interactieve Modus${NC}"
-    echo -e "  Platform: SOLARIF @ $(hostname)"
+    echo -e "  Platform: COCREATORS @ $(hostname)"
     echo -e "  Web:      http://localhost:3000"
     echo ""
 

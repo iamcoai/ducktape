@@ -1,5 +1,5 @@
 /**
- * SOLARIF Sandbox Enforcer
+ * COCREATORS Sandbox Enforcer
  *
  * Per-client sandbox enforcement.
  * Every resource-creating API call checks the client's ClientSandboxConfig limits

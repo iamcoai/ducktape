@@ -14,8 +14,8 @@ const KEY_LENGTH = 32
 const IV_LENGTH = 16
 
 function getEncryptionKey(): Buffer {
-  const secret = process.env.NEXTAUTH_SECRET || 'solarif-default-encryption-key'
-  const salt = Buffer.from('solarif-static-salt-v1')
+  const secret = process.env.NEXTAUTH_SECRET || 'cocreators-default-encryption-key'
+  const salt = Buffer.from('cocreators-static-salt-v1')
   return scryptSync(secret, salt, KEY_LENGTH)
 }
 
@@ -62,19 +62,19 @@ export function maskApiKey(key: string): string {
 ## Key derivation
 
 ```typescript
-const secret = process.env.NEXTAUTH_SECRET || 'solarif-default-encryption-key'
-const salt = Buffer.from('solarif-static-salt-v1')
+const secret = process.env.NEXTAUTH_SECRET || 'cocreators-default-encryption-key'
+const salt = Buffer.from('cocreators-static-salt-v1')
 return scryptSync(secret, salt, KEY_LENGTH)
 ```
 
 **Inputs**:
-- **Secret**: `NEXTAUTH_SECRET` env var, OR fallback `'solarif-default-encryption-key'`. Deze env var wordt gegenereerd door `installer.sh:154` als random 32-byte hex string.
-- **Salt**: statisch `'solarif-static-salt-v1'`. Niet random per installation.
+- **Secret**: `NEXTAUTH_SECRET` env var, OR fallback `'cocreators-default-encryption-key'`. Deze env var wordt gegenereerd door `installer.sh:154` als random 32-byte hex string.
+- **Salt**: statisch `'cocreators-static-salt-v1'`. Niet random per installation.
 - **scryptSync**: Node.js built-in KDF (scrypt). Standaard parameters, 32-byte output.
 
-**Zwakheid van de static salt**: de salt is hetzelfde in elke SOLARIF installatie. Dit betekent dat twee SOLARIF installaties met dezelfde `NEXTAUTH_SECRET` dezelfde encryption key hebben. In de praktijk geen probleem (elke installation heeft een andere secret), maar een random per-install salt zou betere isolation geven.
+**Zwakheid van de static salt**: de salt is hetzelfde in elke COCREATORS installatie. Dit betekent dat twee COCREATORS installaties met dezelfde `NEXTAUTH_SECRET` dezelfde encryption key hebben. In de praktijk geen probleem (elke installation heeft een andere secret), maar een random per-install salt zou betere isolation geven.
 
-**Belangrijke caveat**: als de gebruiker vergeet `NEXTAUTH_SECRET` in te stellen, wordt de fallback `'solarif-default-encryption-key'` gebruikt. Dit is de string uit de broncode — iedereen met toegang tot de codebase weet de key. In production **moet** deze env var gezet zijn via `installer.sh` of handmatig.
+**Belangrijke caveat**: als de gebruiker vergeet `NEXTAUTH_SECRET` in te stellen, wordt de fallback `'cocreators-default-encryption-key'` gebruikt. Dit is de string uit de broncode — iedereen met toegang tot de codebase weet de key. In production **moet** deze env var gezet zijn via `installer.sh` of handmatig.
 
 ## Encrypt flow
 
@@ -159,8 +159,8 @@ Gebruikt in `api/admin/providers/connections/route.ts:30` voor het weergeven van
 
 ```javascript
 function decrypt(ciphertext) {
-  const secret = process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production'
-  const salt = Buffer.from('solarif-static-salt-v1')
+  const secret = process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production'
+  const salt = Buffer.from('cocreators-static-salt-v1')
   const key = crypto.scryptSync(secret, salt, 32)
   const parts = ciphertext.split(':')
   if (parts.length !== 3) return null
@@ -179,22 +179,22 @@ function decrypt(ciphertext) {
 | Aspect | `lib/encryption.ts` | `cocreatie-cli/server.js:38-51` |
 |---|---|---|
 | Functie signature | TypeScript typed | Plain JavaScript |
-| Fallback secret | `'solarif-default-encryption-key'` | `'solarif-dev-secret-change-in-production'` ← **verschilt** |
+| Fallback secret | `'cocreators-default-encryption-key'` | `'cocreators-dev-secret-change-in-production'` ← **verschilt** |
 | Error handling | `throw new Error('Invalid encrypted format')` | `return null` ← stilzwijgend |
 | Encrypt functie | ✅ aanwezig | ❌ alleen decrypt |
 | maskApiKey | ✅ | ❌ |
 
 **Kritieke bug potentie**: de twee fallback secrets zijn verschillend. In development, als `NEXTAUTH_SECRET` niet gezet is:
-- Web app gebruikt `'solarif-default-encryption-key'`
-- Daemon gebruikt `'solarif-dev-secret-change-in-production'`
+- Web app gebruikt `'cocreators-default-encryption-key'`
+- Daemon gebruikt `'cocreators-dev-secret-change-in-production'`
 
 Dit betekent dat in development zonder expliciete `NEXTAUTH_SECRET`, de web app en daemon **verschillende keys** genereren en elkaars credentials niet kunnen decrypten. Dit is een latente bug die alleen wordt verborgen doordat `ecosystem.config.js` en `installer.sh` de env var altijd zetten in de configured flows.
 
 Zie `ecosystem.config.js:37` die de fallback pass-through doet:
 ```javascript
-NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production'
+NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production'
 ```
-Deze fallback op daemon-niveau matches de daemon's eigen fallback, maar wederom niet de web app's fallback (`'solarif-default-encryption-key'` in `lib/encryption.ts:8`).
+Deze fallback op daemon-niveau matches de daemon's eigen fallback, maar wederom niet de web app's fallback (`'cocreators-default-encryption-key'` in `lib/encryption.ts:8`).
 
 ## Audit observaties
 
@@ -202,7 +202,7 @@ Deze fallback op daemon-niveau matches de daemon's eigen fallback, maar wederom 
 
 2. **Twee implementaties**: consolideren zou een clean refactor zijn. Opties:
    - (a) Daemon imports vanuit `app/src/lib/encryption.ts` (vereist shared build)
-   - (b) Extract naar een `@solarif/encryption` shared package (NPM workspace)
+   - (b) Extract naar een `@cocreators/encryption` shared package (NPM workspace)
    - (c) Daemon ruggengraat verhuizen naar Next.js API route (de vision uit `11-vision/`)
 
 3. **Inconsistente fallback secrets**: bug latent, zou moeten synchroniseren naar één enkele fallback of beter: error out als secret niet gezet.

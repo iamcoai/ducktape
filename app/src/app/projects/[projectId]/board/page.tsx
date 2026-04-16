@@ -269,7 +269,7 @@ function TaskCard({
                 title={`${character.name} · ${character.role}`}
               >
                 <Image
-                  src={character.image}
+                  src={`/api/team-image/${character.id}`}
                   alt={character.name}
                   fill
                   className="object-cover object-[center_15%]"

@@ -1,6 +1,6 @@
 # Structurele Breuklijnen
 
-De fundamentele architectuur keuzes die SOLARIF's AI stack minder agnostic maken dan hij zou kunnen zijn. Geen specifieke code bugs — dit zijn **ontwerp keuzes** die uitgegroeid zijn tot technische schuld.
+De fundamentele architectuur keuzes die COCREATORS's AI stack minder agnostic maken dan hij zou kunnen zijn. Geen specifieke code bugs — dit zijn **ontwerp keuzes** die uitgegroeid zijn tot technische schuld.
 
 ## Breuklijn 1: Daemon en Web gescheiden codebases
 
@@ -16,7 +16,7 @@ De fundamentele architectuur keuzes die SOLARIF's AI stack minder agnostic maken
 
 ### Historische context
 
-Het pattern komt uit **OpenClaw**: een Node.js CLI die via een aparte daemon met de frontend praat. Toen SOLARIF geport werd uit OpenClaw, is de daemon meegenomen zonder te integreren met de Next.js web layer.
+Het pattern komt uit **OpenClaw**: een Node.js CLI die via een aparte daemon met de frontend praat. Toen COCREATORS geport werd uit OpenClaw, is de daemon meegenomen zonder te integreren met de Next.js web layer.
 
 ### Impact
 
@@ -99,7 +99,7 @@ Zie bottleneck #1. Drie tables voor dezelfde modellen, met subtiele verschillen 
 
 ### Het probleem
 
-Om een nieuwe provider toe te voegen aan SOLARIF moet een developer:
+Om een nieuwe provider toe te voegen aan COCREATORS moet een developer:
 
 1. Edit `registry.ts` — voeg `ProviderDefinition` toe
 2. Edit `provider-routing.ts:66-79` — voeg case toe aan apiType switch (als nieuwe apiType)
@@ -131,7 +131,7 @@ OpenClaw heeft een plugin SDK met 23 hooks:
 
 Een provider is een **plugin** dat zijn eigen behavior registreert via deze hooks. Nieuwe provider = nieuwe plugin file, geen edits aan core code.
 
-### Impact in SOLARIF
+### Impact in COCREATORS
 
 - Elke provider toevoegen is werk
 - Dus er worden weinig providers toegevoegd
@@ -184,7 +184,7 @@ registerProvider({
 
 Zie bottleneck #7. `ChatSession.model @default("openai/gpt-4o")` en `Agent.model @default("openai/gpt-4o")` in het Prisma schema zelf.
 
-**Historische context**: OpenAI was waarschijnlijk de eerste/primaire provider bij SOLARIF's ontwikkeling. Defaults werden gezet op het toen logische keuze.
+**Historische context**: OpenAI was waarschijnlijk de eerste/primaire provider bij COCREATORS's ontwikkeling. Defaults werden gezet op het toen logische keuze.
 
 **Impact**: elke nieuwe chat sessie en agent start met OpenAI, ongeacht gebruikers configuratie. In Anthropic-only workspace: elke eerste chat faalt.
 
@@ -202,7 +202,7 @@ Voor directe providers (OpenAI, Anthropic, Google, etc.) is er **geen** vergelij
 
 - Nieuwe Anthropic model (bv. `claude-opus-4.7`) verschijnt pas na een code push
 - Admins weten niet of een model bestaat totdat hij in de UI staat
-- Model metadata (context window, cost, capabilities) is gefrozen op de release van SOLARIF code
+- Model metadata (context window, cost, capabilities) is gefrozen op de release van COCREATORS code
 
 ### Vergelijking
 
@@ -210,7 +210,7 @@ Voor directe providers (OpenAI, Anthropic, Google, etc.) is er **geen** vergelij
 
 **OpenClaw** heeft `augmentModelCatalog` hook per provider die kan runtime discovery doen.
 
-**SOLARIF**: alleen OpenRouter.
+**COCREATORS**: alleen OpenRouter.
 
 ### Oplossingen
 
@@ -251,11 +251,11 @@ Met een parser per apiType die het response format naar `ModelDefinition[]` mapt
 
 ### Het probleem
 
-SOLARIF's registry heeft geen Ollama, LM Studio, vLLM, of generic local endpoint als first-class provider. Er is wel `custom-openai` en `custom-anthropic` maar die vereisen expliciete base URL invoer en zijn verstopt in de "Custom" group.
+COCREATORS's registry heeft geen Ollama, LM Studio, vLLM, of generic local endpoint als first-class provider. Er is wel `custom-openai` en `custom-anthropic` maar die vereisen expliciete base URL invoer en zijn verstopt in de "Custom" group.
 
 ### Impact
 
-- User met Ollama draaiend op hun Mac Mini kan niet makkelijk SOLARIF daarop richten
+- User met Ollama draaiend op hun Mac Mini kan niet makkelijk COCREATORS daarop richten
 - Geen model discovery voor local instances
 - Geen UI hint dat "Custom" voor Ollama gebruikt kan worden
 - Geen load balancing tussen meerdere local instances
@@ -266,7 +266,7 @@ SOLARIF's registry heeft geen Ollama, LM Studio, vLLM, of generic local endpoint
 
 **OpenClaw**: `openclaw onboard` heeft een Ollama optie in de provider picker. Auto-discovery.
 
-**SOLARIF**: niks van dit alles zonder code change.
+**COCREATORS**: niks van dit alles zonder code change.
 
 ### Oplossingen
 

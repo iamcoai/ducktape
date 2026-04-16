@@ -4,7 +4,7 @@
 
 ## Doel
 
-Alle SOLARIF modules verbinden tot één integraal systeem. Momenteel zijn Chat, Agents, Knowledge Base, Kanban en Analytics losstaande eilanden. Dit PRD beschrijft hoe ze verbonden worden, welke code uit welke referentie-repo komt, en in welke volgorde het gebouwd moet worden.
+Alle COCREATORS modules verbinden tot één integraal systeem. Momenteel zijn Chat, Agents, Knowledge Base, Kanban en Analytics losstaande eilanden. Dit PRD beschrijft hoe ze verbonden worden, welke code uit welke referentie-repo komt, en in welke volgorde het gebouwd moet worden.
 
 ---
 
@@ -23,7 +23,7 @@ Alle SOLARIF modules verbinden tot één integraal systeem. Momenteel zijn Chat,
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        SOLARIF                               │
+│                        COCREATORS                               │
 │                                                              │
 │  ┌──────────┐    ┌──────────────┐    ┌───────────────────┐  │
 │  │   CHAT   │───▶│  ORCHESTRATOR │───▶│  SPECIALIST AGENTS │  │
@@ -168,7 +168,7 @@ Elk document wordt vóór opslag geanalyseerd. Geen LLM nodig — pure text anal
 // - Context-Hub frontmatter.js: parse YAML frontmatter
 // - Context-Hub bm25.js: tokenize + field extraction
 // - OpenViking memory_extractor.py: categorisatie
-// - SOLARIF categorizer.ts (bestaand): URL-based categorisatie
+// - COCREATORS categorizer.ts (bestaand): URL-based categorisatie
 
 export interface DocumentMetadata {
   abstract: string;     // Eerste zin of heading van het document
@@ -437,7 +437,7 @@ Wanneer een user in de chat typt, moet het systeem herkennen of de vraag naar ee
 
 **OpenClaw patroon:** `resolve-route.ts` regels 1-101 — matcht inbound messages tegen agent bindings.
 
-**SOLARIF implementatie:** Eenvoudiger dan OpenClaw (geen multi-channel routing nodig).
+**COCREATORS implementatie:** Eenvoudiger dan OpenClaw (geen multi-channel routing nodig).
 
 **Maak:** `src/lib/agent-dispatch.ts`
 

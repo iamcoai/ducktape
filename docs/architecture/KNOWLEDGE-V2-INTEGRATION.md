@@ -18,7 +18,7 @@ Drie reference repos geanalyseerd voor de Kennisbank uitbreiding:
 
 Bron paden zijn relatief vanaf `mydrive-reference/`.
 
-| myDrive bron | SOLARIF doel | Vorm |
+| myDrive bron | COCREATORS doel | Vorm |
 |---|---|---|
 | `backend/services/chunk-service/actions/file-system-actions.ts` | `app/src/lib/storage/local-actions.ts` | TS port (interface-based storage) |
 | `backend/services/chunk-service/actions/S3-actions.ts` | `app/src/lib/storage/s3-actions.ts` (later) | TS port, deferred |
@@ -36,7 +36,7 @@ Bron paden zijn relatief vanaf `mydrive-reference/`.
 
 Bron paden relatief vanaf `pageindex-reference/`.
 
-| PageIndex bron | SOLARIF doel | Vorm |
+| PageIndex bron | COCREATORS doel | Vorm |
 |---|---|---|
 | `pageindex/page_index_md.py` (markdown tree builder) | `app/src/lib/page-index/build-md.ts` | Algoritme port |
 | `pageindex/page_index.py` (PDF tree builder, deferred) | `app/src/lib/page-index/build-pdf.ts` | Cycle 2, gebruikt `pdf-parse` |

@@ -140,7 +140,7 @@ export default function SettingsPage() {
       document.documentElement.classList.toggle('dark', prefersDark);
     }
     // Persist theme preference
-    try { window.localStorage.setItem('solarif-theme', newTheme); } catch { /* noop */ }
+    try { window.localStorage.setItem('cocreators-theme', newTheme); } catch { /* noop */ }
   }
 
   async function handleDeleteAccount() {

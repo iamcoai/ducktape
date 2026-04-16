@@ -4,7 +4,7 @@
 
 De Co-CEO Overlay is de **primaire interface** tussen de gebruiker en het AI Native bedrijf. Alex (of Linn) is niet alleen een chatbot — hij is de **orchestrator** die het hele platform aanstuurt. De gebruiker praat met Alex; Alex bestuurt de 12 AI medewerkers, beheert taken, bewaakt budgetten, en begeleidt de gebruiker door het platform.
 
-Dit is de kern van SOLARIF: je hebt een AI Co-Founder die je bedrijf runt.
+Dit is de kern van COCREATORS: je hebt een AI Co-Founder die je bedrijf runt.
 
 ## Huidige Staat (gebouwd)
 
@@ -159,7 +159,7 @@ Alex's system prompt krijgt deze snapshot als context, zodat hij altijd up-to-da
 5. Stap 4: "Bekijk je projecten" → Spotlight op sidebar "Projecten"
 6. Compleet: Alex: "Je workspace is klaar. Ik ben hier als je me nodig hebt."
 
-**Tracking**: `localStorage` key `solarif-onboarding-complete: boolean` + per-stap completion
+**Tracking**: `localStorage` key `cocreators-onboarding-complete: boolean` + per-stap completion
 
 **Bestanden**:
 - Create: `app/src/lib/co-ceo/onboarding-flow.ts` — stappen definitie + state

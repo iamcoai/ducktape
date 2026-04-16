@@ -27,7 +27,7 @@ import type { CharacterId, UserContext, CompanyContext } from './types';
 // exclusively from process.cwd() and an env override. Dev CWD is usually
 // the app/ directory; prod may vary per deployment.
 const SOUL_DIR_CANDIDATES = [
-  process.env.SOLARIF_SOUL_DIR,                     // explicit override (prod, tests)
+  process.env.COCREATORS_SOUL_DIR,                     // explicit override (prod, tests)
   resolve(process.cwd(), '..', 'soul'),             // dev: app/ → ../soul
   resolve(process.cwd(), 'soul'),                   // symlinked into app/
   resolve(process.cwd(), '..', '..', 'soul'),       // compiled/edge runners

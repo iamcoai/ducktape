@@ -6,7 +6,7 @@
  *
  * Differences:
  *   - ShadCN Dialog instead of custom popup
- *   - Three share types (link / one-time / user) backed by SOLARIF's
+ *   - Three share types (link / one-time / user) backed by COCREATORS's
  *     /api/knowledge/files/[id]/share endpoint
  *   - Uses fetch + native state instead of Redux + react-toastify
  */

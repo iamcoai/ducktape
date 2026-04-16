@@ -1,4 +1,4 @@
-# SOLARIF Growth OS — Page Index + Org Preset
+# COCREATORS Growth OS — Page Index + Org Preset
 
 Last updated: 2026-04-07
 

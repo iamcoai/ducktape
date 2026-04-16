@@ -2,8 +2,8 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
 
-const STORAGE_ROOT = process.env.SOLARIF_ATTACHMENT_STORAGE_PATH
-  ? path.resolve(process.env.SOLARIF_ATTACHMENT_STORAGE_PATH)
+const STORAGE_ROOT = process.env.COCREATORS_ATTACHMENT_STORAGE_PATH
+  ? path.resolve(process.env.COCREATORS_ATTACHMENT_STORAGE_PATH)
   : path.join(process.cwd(), 'storage', 'issue-attachments');
 
 function sanitizeFilename(input: string | null | undefined) {

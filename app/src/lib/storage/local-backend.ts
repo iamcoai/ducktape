@@ -21,7 +21,7 @@ import type {
 } from './types';
 
 const STORAGE_ROOT =
-  process.env.SOLARIF_STORAGE_ROOT ??
+  process.env.COCREATORS_STORAGE_ROOT ??
   path.join(process.cwd(), 'storage', 'knowledge');
 
 const FILES_DIR = path.join(STORAGE_ROOT, 'files');

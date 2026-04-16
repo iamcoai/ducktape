@@ -1,4 +1,4 @@
-# USAGE ANALYTICS PRD — SOLARIF AI Native Workspace
+# USAGE ANALYTICS PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
 Comprehensive analytics tracking for all AI interactions, agent activity, and system usage. Provides both real-time and historical insights.

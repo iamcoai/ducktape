@@ -1,6 +1,6 @@
 # Master Organogram — Complete AI Stack
 
-Dit is het bird's‑eye overzicht van de hele SOLARIF AI stack zoals hij nu daadwerkelijk staat (9 april 2026). Elke laag wordt apart beschreven in de andere docs; dit is de kaart om te zien waar elk stuk past.
+Dit is het bird's‑eye overzicht van de hele COCREATORS AI stack zoals hij nu daadwerkelijk staat (9 april 2026). Elke laag wordt apart beschreven in de andere docs; dit is de kaart om te zien waar elk stuk past.
 
 ## Het hele plaatje
 
@@ -62,7 +62,7 @@ Dit is het bird's‑eye overzicht van de hele SOLARIF AI stack zoals hij nu daad
  ║                       PM2 Process Manager                                  ║
  ║                                                                             ║
  ║  ┌──────────────────────────────┐   ┌──────────────────────────────┐      ║
- ║  │   solarif-web  (PM2)          │   │  cocreatie-daemon  (PM2)     │      ║
+ ║  │   cocreators-web  (PM2)          │   │  cocreatie-daemon  (PM2)     │      ║
  ║  │   Next.js 15 @ :3000          │   │  server.js @ :18800           │      ║
  ║  │                               │   │                               │      ║
  ║  │  ┌──────────────────────┐    │   │  Express + Socket.IO          │      ║
@@ -146,7 +146,7 @@ Dit is het bird's‑eye overzicht van de hele SOLARIF AI stack zoals hij nu daad
   ┌────────────────────────────────────────────────────────────────────────┐
   │                   EXTERNE AI PROVIDERS                                  │
   │                                                                          │
-  │  solarif-web (Next.js) →                                                │
+  │  cocreators-web (Next.js) →                                                │
   │    chatgpt.com/backend-api          via pi-ai-adapter OAuth Codex       │
   │    api.openai.com/v1                via @ai-sdk/openai API key          │
   │    api.anthropic.com/v1             via @ai-sdk/anthropic               │
@@ -169,12 +169,12 @@ De diagram heeft 4 horizontale lagen van boven naar beneden:
 
 1. **End User** — mensen, twee ingangen (terminal + browser)
 2. **CLI orchestration** — `bin/cocreatie` en `installer.sh`, alleen terminal‑zijde
-3. **PM2 Process Manager** — de twee daadwerkelijke draaiende processen (`solarif-web` + `cocreatie-daemon`)
+3. **PM2 Process Manager** — de twee daadwerkelijke draaiende processen (`cocreators-web` + `cocreatie-daemon`)
 4. **SQLite database** — gedeelde staat tussen web en daemon, maar met **verschillende toegangspaden**
 5. **Externe AI providers** — uitgaand verkeer
 
 En twee kolommen binnen het PM2 blok:
-- **Links**: `solarif-web` — Next.js, volledige provider routing, 19 providers, encryptie, Prisma
+- **Links**: `cocreators-web` — Next.js, volledige provider routing, 19 providers, encryptie, Prisma
 - **Rechts**: `cocreatie-daemon` — aparte Node process, hardcoded 3 providers, shell uit naar `sqlite3` CLI
 
 ## Kritieke observaties

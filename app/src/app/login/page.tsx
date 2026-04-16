@@ -66,7 +66,7 @@ export default function LoginPage() {
           <div className="mb-[0.5rem] flex h-[3rem] w-[3rem] items-center justify-center rounded-[var(--radius)] bg-primary">
             <Zap className="h-[1.5rem] w-[1.5rem] text-primary-foreground" />
           </div>
-          <CardTitle className="text-[1.5rem]">SOLARIF</CardTitle>
+          <CardTitle className="text-[1.5rem]">COCREATORS</CardTitle>
           <p className="text-[0.875rem] text-muted-foreground">
             Inloggen op je werkruimte
           </p>

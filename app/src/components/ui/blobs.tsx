@@ -5,7 +5,7 @@ import type React from "react"
 /**
  * Exact replica of the original AnimatedBlobs — 4 blobs, same speeds,
  * same border-radius, same mask, same blur, same spin.
- * Only the colors are swapped to SOLARIF AI character palettes.
+ * Only the colors are swapped to COCREATORS AI character palettes.
  */
 export function AnimatedBlobs({ title = "Co-Creators", dark = true }: { title?: string; dark?: boolean }) {
   const blobStyle = {

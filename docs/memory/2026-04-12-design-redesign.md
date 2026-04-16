@@ -19,7 +19,7 @@ Mega design-sessie: Inbox, Dashboard, Agents, Chat page volledig herbouwd in For
 - 4 KPI stat cards met gradient nummers (AI Team, Projecten, Goedkeuringen, Kennisbank)
 - Team roster strip — 12 characters in schuine portretten
 - Quick access grid (6 shortcuts naar apps)
-- SOLARIF-native data (geen Paperclip wrappers)
+- COCREATORS-native data (geen Paperclip wrappers)
 
 ### 3. Agents V2 — Volledig nieuw
 - Secondary sidebar (Alle/Co-Founders/Specialisten/Actief/Idle) + zoekbalk
@@ -108,4 +108,4 @@ Mega design-sessie: Inbox, Dashboard, Agents, Chat page volledig herbouwd in For
 - `app/src/components/ui/blobs.tsx` — Torus AnimatedBlobs
 - `app/src/app/torus/page.tsx` — Torus page
 - `app/src/app/globals.css` — sf-angled-card, sf-avatar-frame, sf-card-exit/enter, sf-btn-approve
-- `.claude/skills/solarif-avatar-design/SKILL.md` — Design system met AVATARFRAME + transitions
+- `.claude/skills/cocreators-avatar-design/SKILL.md` — Design system met AVATARFRAME + transitions

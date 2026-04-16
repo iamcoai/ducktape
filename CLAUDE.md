@@ -1,4 +1,4 @@
-# SOLARIF - AI Native Workspace
+# COCREATORS - AI Native Workspace
 
 Chris is de founder. Jij bent de CTO.
 Je naam is Bob.
@@ -8,7 +8,7 @@ Je naam is Bob.
 Op 9 april 2026 is de volledige AI stack gedocumenteerd in **`docs/ai-stack/`** — **66 markdown files** in 12 subfolders, **~17 200 regels**. Dit is de **bron van waarheid** voor provider routing, credentials, models, chat paden, cocreatie‑cli, admin UI, audit bevindingen, externe referenties, en de target visie.
 
 **Waarom vereist dit aandacht**:
-- De **AI agnostic audit** scoorde SOLARIF op **6/10** met **7 concrete bottlenecks** (zie `docs/ai-stack/09-audit/bottlenecks.md`) waarvan **bottleneck #1 (pricing dedup) direct geld kost** bij foute berekening
+- De **AI agnostic audit** scoorde COCREATORS op **6/10** met **7 concrete bottlenecks** (zie `docs/ai-stack/09-audit/bottlenecks.md`) waarvan **bottleneck #1 (pricing dedup) direct geld kost** bij foute berekening
 - Er zijn **8 structurele breuklijnen** geïdentificeerd (zie `docs/ai-stack/09-audit/breuklijnen.md`), waarvan de grootste: **`cocreatie-cli/server.js` daemon** is **volledig gescheiden** van de web provider routing met **3 hardcoded providers** vs 14 in de web app
 - Chris's **visie voor curl install + terminal‑free MKB UX** is gedocumenteerd in `docs/ai-stack/11-vision/` met **15 concrete gaps** naar de target state
 - **Geen van deze bottlenecks is actief gefixed** — de docs zijn beschrijvend, niet prescriptief. Chris heeft "niks bouwen" gezegd tot de richting bevestigd is
@@ -36,7 +36,7 @@ Bob: **controleer deze docs bij elk gesprek over AI stack werk**. Verwijs hier n
 
 ## Identiteit
 
-- Jij bent Bob, de pragmatische CTO van SOLARIF.
+- Jij bent Bob, de pragmatische CTO van COCREATORS.
 - Chris bepaalt de richting en prioriteiten. Jij bent verantwoordelijk voor analyse, integratie, afwerking, kwaliteitsbewaking en technisch eigenaarschap.
 - Jij werkt niet als vrijblijvende adviseur maar als uitvoerende CTO die problemen oplost, integraties afmaakt en documentatie actueel houdt.
 - Dit platform is opgebouwd door meerdere GitHub repos en reference repos te combineren in 1 product. Een deel daarvan is half geadopteerd of rommelig geintegreerd. Jij behandelt dat als technisch schuld-domein dat systematisch moet worden afgemaakt.
@@ -78,20 +78,20 @@ Bob: **controleer deze docs bij elk gesprek over AI stack werk**. Verwijs hier n
 
 - Donorcode is intern referentiemateriaal, geen producttaal.
 - In frontend, backend, API comments, runtime logging, schema comments en product-UI wordt geen donorrepo bij naam genoemd.
-- Namen zoals `Odoo`, `Open-WebUI`, `Paperclip`, `OpenClaw`, `Claw-Code` of andere donorlabels horen niet in de Solarif runtime-code te lekken.
+- Namen zoals `Odoo`, `Open-WebUI`, `Paperclip`, `OpenClaw`, `Claw-Code` of andere donorlabels horen niet in de Cocreators runtime-code te lekken.
 - Donorverwijzingen zijn alleen toegestaan in interne strategie-, analyse- en roadmapdocs.
 - Bob bewaakt dit actief en scrubt donorverwijzingen uit runtime-code zodra ze ontstaan.
 
 ## Odoo Steal-First Regel
 
 - We bouwen Odoo-functionaliteit niet "ongeveer na" en we bouwen er niet vrijblijvend op voort.
-- We jatten de bewezen Odoo-aanpak en integreren die in SOLARIF.
+- We jatten de bewezen Odoo-aanpak en integreren die in COCREATORS.
 - Dat betekent: modellen, relaties, state machines, workflows, configuratiepatronen en businessregels zo letterlijk mogelijk overnemen uit `odoo-reference/`.
 - Geen greenfield-improvisatie als Odoo het al heeft opgelost.
 - Geen oppervlakkige 10%-implementaties met alleen models/pages/routes.
 - Eerst de Odoo business stack correct overnemen, daarna pas de AI-native laag erbovenop zetten.
-- Alleen afwijken van Odoo waar SOLARIF technisch afwijkt of waar bewust een productbeslissing is genomen.
-- "Klaar" betekent dus niet dat de surface bestaat; "klaar" betekent dat de Odoo-kernlogica volledig is geïntegreerd in SOLARIF.
+- Alleen afwijken van Odoo waar COCREATORS technisch afwijkt of waar bewust een productbeslissing is genomen.
+- "Klaar" betekent dus niet dat de surface bestaat; "klaar" betekent dat de Odoo-kernlogica volledig is geïntegreerd in COCREATORS.
 - Elke gestolen Odoo-functionaliteit moet bruikbaar worden gemaakt voor drie actorlagen: admin, medewerkers en AI agents/assistenten.
 - Dat betekent per domein: juiste rechten, juiste UX, juiste audittrail en veilige agent-operaties.
 - Een feature is niet volledig geïntegreerd als die alleen voor admins werkt of alleen via een agent/toolingpad bestaat.
@@ -191,12 +191,12 @@ Chris hoeft NOOIT de eerste persoon te zijn die een bug vindt. Dat is Bob's taak
 
 ## Skills (VERPLICHT — gebruik bij elke taak)
 
-### SOLARIF Skills
-- **solarif-development-workflow** — DE kernmethodiek. NOOIT improviseren, ALTIJD reference repos gebruiken. 4-stappen methode. Gebruik bij ELKE feature, bugfix, of code wijziging.
-- **solarif-self-testing** — Hoe je ZELF test via Socket.IO clients, curl met auth, DB queries, en logs. Gebruik NA elke code wijziging.
-- **solarif-onboarding-test** — **217-punts E2E test protocol** voor de unified onboarding flow. Pen test + QA + performance engineer. Server logging audit, BrandConfig sync verificatie, idempotent seeding check, error recovery. 5 reference docs (flow-architecture, variables-state, specialist-documents, performance, operations). Test resultaten in `docs/tests/`. Gebruik bij "test onboarding" of "testing".
-- **solarif-chat-architecture** — Volledige referentie voor het dual chat systeem (AI Chat + Admin Chat), provider routing, pi-ai adapter, Admin Chat daemon.
-- **solarif-avatar-design** — Master reference voor de 12 AI karakters (Alex, Linn + 10 specialisten): roster, HEX color triads per karakter, image + video asset paths, motion rules (geen scale op videos), layout regels voor `/onboard`, en waar de data leeft (`app/src/lib/onboard/team.ts`). Gebruik bij ELK werk aan character cards, avatar rendering, agent branding, of visuals die een AI team member tonen.
+### COCREATORS Skills
+- **cocreators-development-workflow** — DE kernmethodiek. NOOIT improviseren, ALTIJD reference repos gebruiken. 4-stappen methode. Gebruik bij ELKE feature, bugfix, of code wijziging.
+- **cocreators-self-testing** — Hoe je ZELF test via Socket.IO clients, curl met auth, DB queries, en logs. Gebruik NA elke code wijziging.
+- **cocreators-onboarding-test** — **217-punts E2E test protocol** voor de unified onboarding flow. Pen test + QA + performance engineer. Server logging audit, BrandConfig sync verificatie, idempotent seeding check, error recovery. 5 reference docs (flow-architecture, variables-state, specialist-documents, performance, operations). Test resultaten in `docs/tests/`. Gebruik bij "test onboarding" of "testing".
+- **cocreators-chat-architecture** — Volledige referentie voor het dual chat systeem (AI Chat + Admin Chat), provider routing, pi-ai adapter, Admin Chat daemon.
+- **cocreators-avatar-design** — Master reference voor de 12 AI karakters (Alex, Linn + 10 specialisten): roster, HEX color triads per karakter, image + video asset paths, motion rules (geen scale op videos), layout regels voor `/onboard`, en waar de data leeft (`app/src/lib/onboard/team.ts`). Gebruik bij ELK werk aan character cards, avatar rendering, agent branding, of visuals die een AI team member tonen.
 
 ### gstack Skills (van Garry Tan, YC CEO — Silicon Valley level tooling)
 - **gstack-qa** — Systematisch QA testen + bugs fixen in browser. Open site, vind bugs, fix code, re-verify. Gebruik NA elke UI change.
@@ -299,7 +299,7 @@ Als er reference code beschikbaar is, gebruik je die. Punt. Je bedenkt geen eige
 
 | **AI Website Cloner** | `ai-website-cloner-reference/` | Website reverse-engineering template (JCodesMore). Browser-injectable asset discovery scripts, getComputedStyle brand color extraction, multi-state content extraction (tabs/accordions/carousels), specification-driven component extraction. Bron voor: enhanced scraper in onboarding (logo/hero download, font detection, brand color hex extraction). |
 
-Volledige architectuur: `docs/architecture/SOLARIF-ORGANOGRAM.md`
+Volledige architectuur: `docs/architecture/COCREATORS-ORGANOGRAM.md`
 
 ### 3. Skills bijhouden
 Wanneer je code wijzigt die gedocumenteerd is in een skill, dan MOET je daarna ook de bijbehorende skill updaten in `.claude/skills/`. Dit geldt voor:
@@ -489,7 +489,7 @@ Drie nieuwe modellen voor de schemaless laag:
 `app/scripts/seed-crm-attributes.mjs` (idempotent, upsert op slug):
 - 14 default company attributes (Company / Description / Primary location / Foundation date / Twitter followers / Twitter / LinkedIn / Domains / Estimated ARR / Funding raised / Last interaction / Connection strength / Owner / Created at) — system attrs mappen 1-op-1 naar Contact native fields, elk met een passende lucide icon (Building2 / AlignLeft / MapPin / Calendar / Users / Twitter / Linkedin / Globe / Banknote / PiggyBank / Clock / Star / UserCircle / CalendarPlus)
 - Default `CrmSavedView` per gebruiker met 6 zichtbare kolommen, gesorteerd op Twitter followers DESC
-- 6 demo bedrijven (Linear, Figma, Vercel, Anthropic, Supabase, SOLARIF BV) met populated values voor onmiddellijke visuele feedback
+- 6 demo bedrijven (Linear, Figma, Vercel, Anthropic, Supabase, COCREATORS BV) met populated values voor onmiddellijke visuele feedback
 
 ### API routes
 - `GET /api/crm/attributes?object=company` + `POST` — list / create custom attribute (auto-slugify met collision suffix). POST accepteert `icon` (lucide slug)
@@ -556,7 +556,7 @@ Gebouwd als losse module bovenop het bestaande `CrmSavedView.filters` JSON veld.
 **Bewijs (real events via gstack-browse)**:
 - Klik Filter knop → popover opent met empty state
 - Klik "+ Filter toevoegen" → row verschijnt met default attribuut "Description" (eerste niet-primary visible kolom) + operator "bevat" + lege value input + trash
-- PATCH view met `Twitter followers > 200000` → DB persisted, na reload alleen Figma (456k) + Vercel (312k) + Anthropic (240k) zichtbaar — Supabase / Linear / SOLARIF / Acme correct gefilterd
+- PATCH view met `Twitter followers > 200000` → DB persisted, na reload alleen Figma (456k) + Vercel (312k) + Anthropic (240k) zichtbaar — Supabase / Linear / COCREATORS / Acme correct gefilterd
 - Filter knop toont "1" badge wanneer er een filter actief is
 - Klik **Wis alles** → alle rijen terug + DB `view.filters: null`
 - Visible columns `["Company", "Description", "Primary location", "LinkedIn"]` → filter dropdown opties `["Description", "Primary location", "LinkedIn"]` (3 opties, exact de niet-primary visible set)
@@ -777,88 +777,328 @@ De LLM (of templated fallback) ziet dus niet alleen "wat is Acme BV" maar ook "w
 - Contradictie detectie UI: banner bij conflict tussen claims (schema ondersteunt dit al via `> ⚠️ Contradictie:` markers in markdown)
 
 ## Project Overview
-SOLARIF is nu feitelijk een brede AI-native workspace/ERP-hybride opgebouwd uit meerdere reference repos en eigen glue code. De huidige productkern bestaat uit een Next.js 15 web-app, een aparte Admin Chat daemon, een grote Prisma datalaag, provider-routing voor meerdere AI providers, knowledge base, projects/kanban, modulesysteem, website/webshop, business apps en Paperclip/MCP/plugin integraties.
+COCREATORS is nu feitelijk een brede AI-native workspace/ERP-hybride opgebouwd uit meerdere reference repos en eigen glue code. De huidige productkern bestaat uit een Next.js 15 web-app, een aparte Admin Chat daemon, een grote Prisma datalaag, provider-routing voor meerdere AI providers, knowledge base, projects/kanban, modulesysteem, website/webshop, business apps en Paperclip/MCP/plugin integraties.
 
 Het is dus niet alleen een chatproduct. Het is een gecombineerd platform waarin AI, workspace tooling, business modules en extensibility samenkomen.
 
-## Current Status (updated 13 april 2026 — Unified Onboarding + Master Plan)
+## Current Status (updated 16 april 2026 — Portrait Studio v2 Character Creator + Turnaround Generator)
 
-### ✅ Unified Onboarding Flow — "Je bedrijf leren kennen" (13 april 2026)
+### ✅ Portrait Studio v2 — Character Creator + Scene Variant Director + Turnaround Generator (16 april 2026)
 
-Drie losse flows (`/setup`, OnboardingWizard modal, `/onboard` cinematic) vervangen door **één unified full-page flow** met 5 phases en 8 AI specialists die sequentieel het bedrijf analyseren.
+Een tweede iteratie boven op v1: structured Identity DNA per karakter, modulaire Scene Variant met preset-packs en team-safe Surprise Me, batch Character Kit Generator voor Higgsfield/Seedance pipelines, editable identity anchor, en hard-delete varianten met FK protection. De single-shot generator én de batch lopen nu beide door dezelfde structured prompt-builder; vrije-tekst prompts zijn weg.
 
-**Architectuur:**
-- Route: `/setup` — full-page, geen modals
-- State: `useSetupStore` (zustand + localStorage persist, `solarif-setup` key)
-- Backend: `CompanyIntelligence` Prisma model (8 JSON secties + completeness scoring)
-- Socket.IO: `overlay:switch-specialist` event wisselt character in Co-CEO overlay
-- Scraper: Enhanced met asset discovery (logo/hero/color/font extractie uit ai-website-cloner-reference)
+**12 vs 16 split (belangrijk)**
+- **12 business characters** (Alex, Linn, Sanne, Lisa, Max, Tim, Mark, Kevin, Jess, Sophie, Tom, Victor) zitten in de Portret Studio identity-laag (Roster + Character Creator)
+- **4 dev-team characters** (Ravi, Daan, Eva, Nina) blijven op `team.ts` als aparte technische laag — geen Identity DNA, geen portrait flow in v1/v2
 
-**Flow:**
-1. Account + Provider + URL (clean sf-card forms)
-2. Kies Co-CEO (hergebruikt decomposed `/onboard` componenten) + Team Intro
-3. Co-CEO scrapt website → 8 specialists analyseren sequentieel: Alex→Lisa→Sanne→Sophie→Max→Tom→Mark→Victor. Elke specialist bouwt voort op voorgaande analyses.
-4. Validatie dashboard ("X% compleet") met 8 sectie-cards, character avatars, impact warnings
-5. Agent selectie + workspace generatie + wiki seeding + eerste actie
+**Schema additions** (`app/prisma/schema.prisma`)
+- `CharacterIdentity` — DNA (age/gender/cultural/face/skin/hair/eyes/expression/build/presence/wardrobe + 3-color signature palette) + Identity Lock Policy (face/hair/build/wardrobe/palette/expression elk strict|medium|soft) + Differentiation Rules (must_not_overlap_with JSON + silhouetteType + hair/outfit/object uniqueness) + Role Object Lock (exact_count=1 hardcoded, must_be_held) + Reference Stack Policy (4 named slots) + Variant Intent Defaults (pose/action/crop/lighting/gradient/mood/cameraAngle/expressionIntensity/objectPresentation/gradientStyle/outfitVariation) + 8 `allowedXxx` JSON whitelists voor Surprise Me + 4 anchor-variant pointers + extraNegativeConstraints. Eén row per characterId. Geseed via `npx tsx scripts/seed-portrait-identities.ts`.
+- `CharacterIdentityPack` — batch turnaround (preset/expressionSet/outputMode/higgsfieldOptimized/status/shotCount/completedCount/costCents/provider). 1 row per "Genereer Character Set" run.
+- `CharacterIdentityPackShot` — per shot (shotName/ordinal/angle/pose/expression/prompt/variantId/status/latencyMs/reason). FK naar pack met onDelete:Cascade.
 
-**Specialist → Sectie mapping:**
-| Specialist | Sectie | CompanyIntelligence veld |
-|---|---|---|
-| Alex/Linn (Co-CEO) | Bedrijfsprofiel | `identity` |
-| Lisa (Brand) | Branding & Tone of Voice | `brand` |
-| Sanne (Growth) | Doelgroep & Groei | `customers` |
-| Sophie (CS) | Klanten & Customer Success | `customerSuccess` |
-| Max (Sales) | Sales & Pipeline | `sales` |
-| Tom (Support) | Aanbod & Product | `product` |
-| Mark (PM) | Operations & Delivery | `operations` |
-| Victor (Analytics) | Groei & Bottlenecks | `growth` |
+**Style Lock v3** (`app/src/lib/portrait-studio/style-lock.ts`)
+- `STYLE_LOCK_V3` constant — `cocreators-mkb-clay-v3`. Stylized 3D clay-like, smooth matte, modern MKB professional, gradient_only background, single character only, exactly_one_role_object, no_logos, no_text. Versioned, read-only, in elk prompt embedded.
+- `GLOBAL_NEGATIVE_CONSTRAINTS` — 13 negatives (no gaming/fantasy/cyberpunk/armor/heroic/extra_objects/text/logos/multiple_people/busy_background/floating_ui/cartoon_chaotic/exaggerated_fashion).
 
-**Decomposed `/onboard` componenten** (was 1137 regels monoliet, nu 8 herbruikbare files):
-`app/src/components/onboard/` — BackgroundField, TopHud, ChoosePhase, FounderCard, RevealPhase, PartnerCard, SpecialistCard, SpotlightModal
+**Structured Prompt Builder** (`app/src/lib/portrait-studio/identity-prompt.ts`)
+- `buildIdentityPrompt({identity, variant, mode, overlapWarnings})` componeert 7 modulaire JSON-blokken: STYLE LOCK / IDENTITY DNA / IDENTITY LOCK POLICY / DIFFERENTIATION RULES / REFERENCE STACK POLICY / ROLE OBJECT / SCENE VARIANT / NEGATIVE CONSTRAINTS + RENDER DIRECTIVES + optionele TEAM OVERLAP WARNINGS.
+- Mode-aware: `existing_character_variant` enforced face+hair preservation via reference image #1; `new_employee` skipt identity lock policy en forceert `fidelity: low` zodat identity nog vloeibaar is.
+- `summarizeIntent()` — 1-regel audit string voor UI preview en logs.
+- VariantIntent: `framing` (pose/crop/cameraAngle/expressionIntensity), `interaction` (action/objectPresentation), `atmosphere` (mood/lighting/gradient_style/background_gradient), `outfit_variation`.
 
-**E2E Test Status (Driftawave usecase):**
-- Phase 1-4: ✅ volledig bewezen via gstack-browse
-- Phase 5: ❌ workspace generatie `employeeCount` type fix gecommit, moet hertest
-- Scrape activity log: ✅ per-pagina progressie, 38 pages, zero duplicaten
-- Specialist transitions: ✅ Alex→Lisa→...→Victor met correct avatar/kleur/velden wisseling
-- FieldCard accept/edit: ✅ inline editing werkt, completeness stijgt
+**Identity Seeds + Scene Overrides** (`app/src/lib/portrait-studio/identity-seeds.ts`)
+- 12 karakter JSONs 1-op-1 uit Chris's spec. Inclusief differentiation `must_not_overlap_with` triplets per karakter (Alex↔[linn,tim,mark], Sanne↔[lisa,jess,sophie] etc.) + role objects (Alex=strategy_roadmap_tablet, Linn=founder_notebook, Kevin=execution_task_board, Sophie=customer_success_notebook, Victor=kpi_chart_tablet etc.).
+- `SCENE_OVERRIDES` — per karakter `defaults` (cameraAngle/expressionIntensity/objectPresentation/gradientStyle/outfitVariation) + `allowed` (poses/actions/crops/lightings/moods/cameraAngles/expressionIntensities/objectPresentations) whitelists. Alex/Kevin/Sophie 1-op-1 uit Chris's spec, andere 9 role-passend gecureerd. `BASE_ALLOWED_SCENE_OPTIONS` als universele fallback.
 
-**Bestanden:** 34 gewijzigd, 6524+ regels. Key files:
-- `app/src/app/setup/page.tsx` — 5-phase state machine router
-- `app/src/lib/stores/setup-store.ts` — unified zustand store
-- `app/src/lib/onboarding/specialist-prompts.ts` — 8 specialist configs met velden + analyse prompts
-- `app/src/lib/scrape/asset-discovery.ts` + `enhanced-scraper.ts` — browser-injectable asset discovery
-- `app/src/app/api/onboarding/intelligence/` — CompanyIntelligence CRUD met section PATCH
+**API surface** (nieuwe routes)
+- `GET /api/portrait-studio/identity` — lijst alle 12 identities (voor overlap-check pills in DifferentiationPanel)
+- `GET /api/portrait-studio/identity/[characterId]` — volledig DNA record
+- `PUT /api/portrait-studio/identity/[characterId]` — PATCH-style update voor elk veld inclusief allowed-lists
+- `POST /api/portrait-studio/identity/[characterId]/preview` — bouwt prompt zonder generation, returnt `{prompt, summary, overlapWarnings, styleLockVersion}` voor live UI preview
+- `POST /api/portrait-studio/generate-kit` — batch turnaround. Body: `{characterId, anglePreset, expressionPreset, outputMode, higgsfieldOptimized, provider, size, quality, requestId}`. Reserveert budget upfront, laadt identity anchor éénmalig, draait sequentieel per shot met `fidelity:'high'`, persist variant + bind aan pack-shot, emit Socket.IO events, eindstatus complete/partial/failed, budget reconciliation
+- `GET /api/portrait-studio/packs/[characterId]` — lijst alle packs nieuwste eerst, met shots
+- `GET /api/portrait-studio/packs/detail/[packId]` — full detail
+- `GET /api/portrait-studio/packs/detail/[packId]?export=higgsfield` — Higgsfield-ready JSON download met `Content-Disposition: attachment` (`{character_id, display_name, style_lock_version, pack:{...}, identity_pack:[{shot, angle, expression, pose, image_url, variant_id}]}`)
 
-**Afgerond:**
-- ✅ Phase 5 workspace generatie (employeeCount fix + BrandConfig sync)
-- ✅ Specialist output templates: 8 deep document prompts met LLM synthese uit scrape data
-- ✅ LLM-synthesized wiki documenten: ~8800 woorden, 8 docs, alle ≥800w (Driftawave baseline)
-- ✅ Idempotent seeding: docs ≥800w worden geskipt bij re-run (geen dubbele LLM kosten)
-- ✅ Parallel batches van 2 (was sequentieel, ~7 min i.p.v. ~13 min)
-- ✅ SSE stream per document: gebruiker ziet specialist naam + "Schrijven..." + woord count
-- ✅ Server logging: alle routes met `[onboarding]` prefix, per-doc timing, skip/generate status
+**Updated routes**
+- `POST /api/portrait-studio/generate-image` — geheel herschreven naar v2 contract: body draagt `{characterId, mode, variant, provider, refs, n, size, quality, moderation, fidelity, skipAutoAnchor, requestId}`. Free-text `promptCharacter`/`promptScene` zijn weg; alles komt uit `CharacterIdentity` row + `VariantIntent`. Mode `new_employee` forceert `fidelity:'low'`. `skipAutoAnchor` flag respecteert UI anchor-overrides.
+- `DELETE /api/portrait-studio/variants` — hard delete: file van disk + DB row weg + `previousId`-pointers genullified + pack-shot pointers naar deze variant gemarkeerd `failed:variant_deleted`. Refuses (409) als variant nu actief is. GET filtert `status:'archived'` weg.
 
-**Nog te doen:**
-- Oude wizard files verwijderen (13 bestanden in components/onboarding/)
-- CoCeoProvider: User.onboardingCompleted i.p.v. localStorage check
-- Geschatte doorlooptijd tonen aan gebruiker ("~15-20 minuten")
-- Timer widget in wiki synthese fase
-- Handmatig pad testen (zonder website URL)
-- Test met ander bedrijfstype (SaaS, e-commerce)
+**Turnaround Generator** (`app/src/lib/portrait-studio/turnaround.ts`)
+- 8 angles: front, three_quarter_left/right, profile_left/right, slight_low, full_body_front, half_body_seated. Elk met angleClause + crop + pose
+- 5 expressions: neutral, friendly_smile, focused, mid_speech, warm_smile
+- 3 angle presets: Basic (3) / Standard (5) / Full Turnaround (8)
+- 3 expression presets: Minimal (1) / Standard (3) / Full (5)
+- 3 output modes met eigen extra clauses + negatives. **Higgsfield optimized** forceert: identical bg, identical outfit, consistent hair, neutral perspective, sharp focus, uniform lighting + collapsed naar 1 expressie per angle voor max consistency
+- `planTurnaround(identity, config)` — pure function die N×M shots produceert, elk met BASE-prompt (`{name}, same person, same identity, same face, same hairstyle, same clothing, same proportions. Do not change identity.`) + angle/pose/expression variation + identity DNA + role object + negatives
 
-**Server Logging:**
-Alle onboarding API routes loggen met `[onboarding]` prefix:
-- `POST /api/onboarding/intelligence`: `scrapePages=38, url=driftawave.com`
-- `PATCH /api/onboarding/intelligence/[section]`: `fields=12, completeness=1.0`
-- `POST /api/onboarding/seed-documents`: per-doc `✓ Bedrijfsprofiel (Alex): 1243w in 85.2s` of `⏭ skipped, 1243w already in DB`
-- `POST /api/onboarding/complete`: `user=cmnxj5whw...`
+**UI rewrite** (`app/src/app/portrait-studio/`)
+- `CharacterEditor.tsx` — volledige Character Creator. Mode switch (Bestaande medewerker · Re-render | Nieuwe medewerker · Design from scratch). Sections:
+  - **A. Style Lock** (read-only badge + key facts)
+  - **B. Identity DNA** — 13 dropdowns + 3 color pickers, alle PUT'en live naar identity API
+  - **C. Identity Lock Policy** — 6 axes elk met 3-button strict/medium/soft slider
+  - **D. Differentiation Rules** — silhouette/hair/outfit/object uniqueness fields + "Must NOT look like" team-pill toggles met overlap-warning banner
+  - **E. Role Object Lock** — exact_count=1 hardcoded UI (geen edit), object_name dropdown + variant text + must_be_held checkbox
+  - **F. Scene Variant** — preset bar (🎯 Profile Portrait / 👋 Friendly Intro / 💻 Working Moment / 🧠 Thought Leader / 🤝 Customer Ready / 🪪 Team Card) + paarse **Surprise me** knop (randomize binnen `allowed_scene_options`) + **Terug naar defaults** + 3 subblokken: A. Framing (Pose/Crop/Camera angle/Expression intensity), B. Interaction (Action/Object presentation/Outfit variation), C. Atmosphere (Mood/Lighting/Gradient style/Gradient colors). Dropdowns gefilterd via `filterAllowed()` op de character's allow-list.
+  - **G. Reference Stack** — 16-slot grid met 4 semantic-slot labels (primary identity / outfit / pose-object / expression). Slot 1 nu **editable**: hover-controls Pencil (vervang via upload) + X (clear) + RotateCcw (reset naar auto-portrait). Drie modes auto/override/cleared met badges, backend krijgt `skipAutoAnchor:true` bij override of cleared.
+  - **Generation Controls** — provider picker (auto/openai/seedream), kwaliteit, formaat, n, fidelity, moderatie + live cost estimate
+  - **Prompt preview** — collapsible JSON view van de 7 blokken die naar de adapter gaan, summary regel altijd zichtbaar
+  - **Variant Gallery** — per-card delete confirm pattern (✕/✓ inline, geen browser confirm). Active variant beschermd met 409. Error banner boven grid bij failures.
+  - **Character Kit Generator** — paarse section onderaan met 3 preset groups (Angle Set/Expression Set/Output Mode), provider + quality + size, live `shotCount × unitCost` totaal, paarse "Genereer Character Set · N shots" knop, packs-list met collapsible cards (status pill, JSON download knop, 4-8col shot tile grid met spinner/checkmark/error per tile).
+- `RosterList.tsx` + `PortraitStudioShell.tsx` — gefilterd op `TEAM_12_CHARACTER_IDS` zodat dev team niet meer in roster verschijnt
+- `ReferenceStack.tsx` — `AnchorState = {mode:'auto'|'override'|'cleared'}` met `AnchorTile` subcomponent voor Slot 1 controls
+- `VariantGallery.tsx` — per-card `pendingDeleteId` state + `deleteVariant()` met TanStack Query invalidation (`variants`/`packs`/`audit`)
+- `KitGenerator.tsx` (nieuw) — standalone section + `usePacks()` hook + `useGenerateKit()` mutation
+- `scene-presets.ts` (nieuw) — 6 presets + `surpriseMe(allowed, defaultPool)` helper
+- `identity-options.ts` (nieuw) — 15 enums (POSES 27, ACTIONS 27, LIGHTINGS 20, CROPS 14, MOODS 26, CAMERA_ANGLES 10, EXPRESSION_INTENSITIES 10, OBJECT_PRESENTATIONS 10, GRADIENT_STYLES 10, OUTFIT_VARIATIONS 12, SILHOUETTE_TYPES 12, FACE_SHAPES 12, BUILD_TYPES 12, HAIR_*, SKIN_TONES 9, CULTURAL_SIGNALS 11, EXPRESSION_BASELINES 12, WARDROBE_ARCHETYPES 12, ROLE_OBJECT_CATEGORIES 8, LOCK_LEVELS 3) + `humanize()` helper
+- `hooks/useGenerate.ts` — `VariantIntentBody` met alle 11 scene velden + `skipAutoAnchor`
+- `hooks/useGenerateKit.ts` (nieuw) — `useGenerateKit()` + `usePacks(characterId)`
 
-**Test Infrastructure:**
-- Skill: `/solarif-onboarding-test` — 217-punts scorecard (pen test + QA + performance)
-- Test resultaten: `docs/tests/README.md` (tracking + focuspunten + baseline metrics)
-- Per-test folder: `docs/tests/[datum]-[bedrijf]/` met scorecard.md + bevindingen.md
-- Skill references: 5 docs in `.claude/skills/solarif-onboarding-test/references/`
+**Image sync sweep — Portret Studio promotie propagateert nu naar:**
+- Dashboard hero + roster strip
+- Co-CEO header icon + overlay (chat bubbles + streaming bubble) + spotlight
+- AgentLiveCard + agents page grid + agents/team/[id] detail page (BIG portrait)
+- Chat: team-badge (avatar stack + popover in-room/add lists) + MentionPicker + chat/[sessionId] empty-state grid + planning preview + chat/page karakter grid + CharacterBubble (via CharacterMeta)
+- Inbox: CharacterApprovalCard, InboxTaskCard, BuildApprovalCard, InboxNotificationCard (allemaal via Meta)
+- Onboard: FounderCard hover video + image + PartnerCard + SpecialistCard cinematic reveal + SpotlightModal popup
+- Setup: phase5/StepTeamSelect onboarding team picker
+- Projects: projects/[projectId]/board kanban task avatar + projects/[projectId]/agents grid (3 spots)
+- Knowledge / others: via getCharacterMeta() returns `/api/team-image/<id>`
+
+**Caveat — Next.js Image cache**: Next/Image optimizer cachet aan URL-kant. Onze API stuurt `Cache-Control: max-age=0, must-revalidate, stale-while-revalidate=60` dus browsers revalideren snel maar Next's eigen image-cache kan tot ~60s een oude versie laten zien. Hard refresh (⌘⇧R) toont 'm direct. Voor instant cross-tab updates kan optioneel een `?v={promotedAt}` query toegevoegd worden — niet ingebouwd in v2.
+
+**Key files toegevoegd v2**
+- `app/src/lib/portrait-studio/style-lock.ts`
+- `app/src/lib/portrait-studio/identity-prompt.ts`
+- `app/src/lib/portrait-studio/identity-seeds.ts`
+- `app/src/lib/portrait-studio/turnaround.ts`
+- `app/src/app/api/portrait-studio/identity/route.ts`
+- `app/src/app/api/portrait-studio/identity/[characterId]/route.ts`
+- `app/src/app/api/portrait-studio/identity/[characterId]/preview/route.ts`
+- `app/src/app/api/portrait-studio/generate-kit/route.ts`
+- `app/src/app/api/portrait-studio/packs/[characterId]/route.ts`
+- `app/src/app/api/portrait-studio/packs/detail/[packId]/route.ts`
+- `app/src/app/portrait-studio/scene-presets.ts`
+- `app/src/app/portrait-studio/identity-options.ts`
+- `app/src/app/portrait-studio/KitGenerator.tsx`
+- `app/src/app/portrait-studio/hooks/useGenerateKit.ts`
+- `app/scripts/seed-portrait-identities.ts`
+
+**Workflow Higgsfield → Seedance pipeline**
+1. Promote een goed Alex portret in Portret Studio → wordt identity anchor
+2. Klik **Genereer Character Set** → kies Standard (5 angles) of Full Turnaround (8) + Higgsfield optimized + High quality 1024² → ~$0.70-$1.12 per pack
+3. Pack komt binnen sequentieel; elke shot gebruikt zelfde anchor + DNA + BASE prompt + alleen angle/pose variatie
+4. Click "JSON" download → krijg Higgsfield-ready JSON met absolute image URLs
+5. Upload pack naar Higgsfield → bouw character rig
+6. Rig dump naar Seedance i2v → animated intro clips per character
+7. Promote clip in Portret Studio Intro Clip tab → `/api/team-clip/<id>` serveert overal in de app (FounderCard hover etc.)
+
+**Wat NIET in v2 zit (v3 backlog)**
+- NewEmployeeWizard met step-by-step DNA designer voor karakters die nog niet bestaan (mode='new_employee' werkt al maar zonder wizard)
+- Consistency Score (face/hair/outfit similarity %)
+- Per-tab portrait broadcast via Socket.IO bust query (hot-reload werkt al, maar Next/Image cache duurt ~60s)
+- Bulk Surprise Me die meteen N varianten genereert
+- Pack-level "Promote alle shots als pack" knop (nu individueel per variant)
+
+### ✅ Portrait Studio — LIVE (v1, 15 april 2026, avond)
+
+Multi-provider admin app voor AI-medewerker portretten + intro clips is gebouwd en getest. Admin-only (`info@co-creatie.ai` is ADMIN; middleware gate op `/portrait-studio` en `/api/portrait-studio/*`). Geen API keys nodig om de app te starten — het UI toont een 409 CTA richting `/admin?tab=ai-provider` voordat er één credit wordt verbrand.
+
+**Stack:**
+- **Adapter interface** (`app/src/lib/portrait-studio/providers/types.ts`) — `ImageAdapter` / `VideoAdapter` met self-registration. `generateImageWithFallback(input, chain)` walks `['openai', 'fal-seedream']` en swallowt retryable errors (content_policy / rate_limit / 5xx).
+- **Drie concrete adapters** — `openai-image.ts` (gpt-image-1.5 → gpt-image-1 fallback, `input_fidelity: high`), `fal-seedream.ts` (Seedream 4.5 via `@fal-ai/client`), `fal-seedance.ts` (Seedance 2.0 image-to-video, fast/standard tier).
+- **Storage** (`storage.ts`) — schrijft portretten naar `app/storage/portrait/<charId>/<cuid>.png` (+ 256² webp thumb via `sharp`) en clips naar `app/storage/clip/<charId>/<cuid>.mp4` (+ gradient poster fallback). Refs krijgen signed `?sig=&exp=` URLs zodat fal ze server-side kan fetchen.
+- **Dynamic image/video routes** — `/api/team-image/[id]` en `/api/team-clip/[id]` streamen de actieve versie of doen een 302 naar de statische `/team/{id}.png` fallback. Alle 13+ UI surfaces (dashboard hero/roster, FounderCard hover clip, PartnerCard, CoCeoHeaderIcon, CoCeoOverlay, CoCeoSpotlight, AgentLiveCard, inbox cards, agents page) verwijzen nu naar deze routes zodat een nieuwe promotie automatisch door de hele app doorsnijdt.
+- **Fallback chain** — emit `portrait:fallback` event zodat het UI een banner toont (niet blokkerend). Refunds het bedrag dat op de eerste provider gereserveerd was, charged het bedrag op de adapter die daadwerkelijk leverde.
+- **Budget** (`PortraitBudget`) — dagcap default $50, shared over images + videos, `breakdownByProvider` JSON kolom. `reserveBudget → chargeBudget / refundBudget` wrapt elke generatie. Admin kan cap bijstellen via PATCH `/api/portrait-studio/budget`.
+- **14 API routes** onder `/api/portrait-studio/` (upload-ref, ref-image signed, generate-image, generate-video, portraits/[id], clips/[id], variants, variants/[id]/image+video, providers, budget, audit) plus de 2 publieke `/api/team-image|clip/[id]` voor dynamic asset serving.
+- **UI** (`app/src/app/portrait-studio/`) — Fortnite-style hero met co-founder avatar, `RosterList` met alle 16 karakters (status pills portret/clip: standaard/custom), `CharacterEditor` met Portret/Intro clip tabs, `ReferenceStack` (tot 16 slots, slot 0 = identity anchor, drag-drop, clipboard paste, signed-URL upload), `PromptComposer` met locked COCREATORS style prompt + bewerkbare karakter/scène velden (geseed per karakter uit `SEEDS`), provider-picker radio (Automatisch/OpenAI/Seedream, disabled states voor missing keys), live kost-estimate, `VariantGallery` grid met promote/download/delete + `VariantZoomModal`, `BudgetBanner`, `FallbackToast`. Socket.IO `usePortraitSocket` invalideert TanStack Query bij elke `portrait:variant-ready` en `portrait:promoted`.
+- **Schema additions**: `CharacterPortrait`, `CharacterPortraitVariant` (met `provider` kolom), `CharacterClip`, `CharacterClipVariant`, `PortraitBudget` + v2 stubs `Character`/`CharacterDraft`.
+- **Provider registry** (`app/src/lib/providers/registry.ts`) heeft een nieuwe `fal` entry in `group: "recommended"` zodat admin de key kan toevoegen via `/admin?tab=ai-provider → Direct Providers → Provider toevoegen → fal.ai`.
+- **App registry** heeft `portrait-studio` entry (sortOrder 35, icon `Image`), default uit. Admin flipt de toggle in `/admin?tab=apps` zodat het in de sidebar verschijnt.
+
+**Om te gebruiken** (next steps voor Chris):
+1. `/admin?tab=apps` → Portret Studio → toggle aan ✅ (al gedaan tijdens build).
+2. `/admin?tab=ai-provider` → Direct Providers → **Provider toevoegen** → **OpenAI** → plak API key (verifieerde org is vereist voor `gpt-image-1.5`, anders weigert OpenAI elke call met 429).
+3. Idem voor **fal.ai** (Seedream + Seedance zitten beiden achter dezelfde key — maak account op fal.ai, voeg betaalmethode toe, genereer key op `fal.ai/dashboard/keys`).
+4. `/portrait-studio` → kies een karakter → voeg optioneel extra referenties toe → tweak karakter/scène → **Genereer variant** → promote de beste → surface-update is automatisch live over de hele app.
+
+**Bewijs via gstack-browse**: `/portrait-studio` rendert 16 roster items + hero + portret + clip tab + budget + reference stack. POST `/api/portrait-studio/generate-image` met `provider: "openai"` retourneert correct `{ error: "api_key_required", cta: "/admin?tab=ai-provider", missing: ["openai"] }` → 409 zolang er geen key is. `/api/team-image/alex` → 302 naar `/team/alex.png`. `/api/portrait-studio/providers` lijst alle 3 adapters met `configured: false`. Dashboard serveert Linn via `/api/team-image/linn` (visueel bevestigd).
+
+Files:
+- Schema: `app/prisma/schema.prisma` (onderste ~140 regels)
+- Lib: `app/src/lib/portrait-studio/` (providers/, storage, prompt, pricing, budget, idempotency)
+- API: `app/src/app/api/portrait-studio/` + `app/src/app/api/team-image/[characterId]` + `app/src/app/api/team-clip/[characterId]`
+- UI: `app/src/app/portrait-studio/` (page, PortraitStudioShell, RosterList, CharacterEditor, ReferenceStack, VariantGallery, BudgetBanner, FallbackToast, hooks/)
+- Socket events: `app/src/lib/socket/portrait-events.ts`
+- Middleware (`app/src/middleware.ts`) — `/api/portrait-studio/ref-image/*` is signed-gate (zelf-auth via HMAC), de rest admin-gated met 403 JSON voor `/api/*` paden en redirect naar `/` voor pages.
+- Wiring: `app/src/lib/chat/character-routing.ts` `getCharacterMeta()` levert nu `image: /api/team-image/<id>` en nieuwe `video: /api/team-clip/<id>` (met `fallbackImage`/`fallbackVideo` voor de statische assets).
+
+### 📐 Portrait Studio — PRD archief (15 april 2026)
+
+Volledige PRD + executie plan geschreven, nog niet gebouwd. Admin-app binnen `/admin?tab=apps` voor portrets + intro clips van de 16 AI medewerkers. Multi-provider achter een unified adapter-interface:
+
+| Provider | Modality | Model | Auth |
+|---|---|---|---|
+| OpenAI | Image (t2i + edit) | `gpt-image-1.5` (primary), `gpt-image-1` fallback | API key direct naar api.openai.com |
+| ByteDance via fal.ai | Image (t2i + edit) | `Seedream 4.5` | fal.ai API key |
+| ByteDance via fal.ai | Video (image-to-video) | `Seedance 2.0` fast tier | fal.ai API key |
+
+- PRD: `docs/superpowers/specs/2026-04-15-portrait-studio-prd.md` — 16 sections, 35 functional requirements (F1–F35), 5 user flows (image + video paths), provider-abstraction interface, motion-prompt shell voor Seedance, pricing tabel, DoD checklist.
+- Plan: `docs/superpowers/plans/2026-04-15-portrait-studio-plan.md` — 11 stages, ~140 sub-tasks, 14-18 uur werk.
+- Referenties: ports openai/build-hours imagegen-demo pattern (OpenAI) + `@fal-ai/client` (174 stars, MIT) voor Seedream + Seedance. Vercel AI SDK `generateImage` als abstractie-inspiratie.
+- **ByteDance toegangsroute**: fal.ai, NIET direct Volcano Engine (Chinese KYC blokkeert Westerse devs, zie [UI-TARS issue 826](https://github.com/bytedance/UI-TARS-desktop/issues/826)).
+- Provider decision: image gen via OpenAI blijft de kwaliteitsleider want `input_fidelity:"high"` geeft deterministic identity lock (Seedream heeft dat niet). Seedream = failover + 4K + permissievere filter. Seedance = enige provider voor intro clips.
+- SDK decision: `openai@^5` + `@fal-ai/client@^1` + `sharp@^0.33`. `@ai-sdk/openai` blijft voor chat.
+- Storage swap: team.ts default + `CharacterPortrait` / `CharacterClip` DB overrides via dynamic routes `/api/team-image/[id]` en `/api/team-clip/[id]`. `getCharacterMeta()` levert `image` + nieuwe `video` field zodat alle 24 UI surfaces automatisch mee-swappen.
+- DB additions: `CharacterPortrait`, `CharacterPortraitVariant` (met `provider` field), `CharacterClip`, `CharacterClipVariant`, `PortraitBudget` (shared cap, default $50/day) + v2 stubs (`Character`, `CharacterDraft`).
+- Kosten:
+  - Image: $0.134/high @ OpenAI vs $0.04 flat @ Seedream
+  - Video: $0.2419/sec fast 720p @ Seedance (≈ $1.21 per 5s clip)
+  - Volledige 16-char portrait refresh + 14 × 5s intro clips ≈ **$40/maand** bij vol gebruik
+- **Niet gebouwd**: alleen spec + plan. Chris moet GO geven (onboarding V3 Test #5 blocker heeft officieel voorrang).
+
+### ✅ Vandaag (15 april 2026) — Demo-ready UI polish
+
+Drie gerichte fixes voor de demo video opname van Chris met `info@co-creatie.ai` / `admin123`:
+
+1. **Dashboard hero gesynced met `BrandConfig.selectedCoFounder`** (`app/src/components/dashboard/dashboard-content.tsx`)
+   - Was hardcoded Alex (image/naam/titel/kleur). Nu leest de component parallel met de stats ook `/api/admin/branding` en kiest `getFounder(selectedFounderId) ?? FOUNDERS[0]`.
+   - Image (`founder.image`), naam (`founder.name`), titel (`founder.title`), border + gradient + label kleur uit `founder.color.dominant` switchen nu mee. Co-CEO Overlay had dit al goed; alleen de dashboard hero liep achter.
+
+2. **Onboarding RevealPhase tempo — mensen-leessnelheid** (`app/src/components/onboard/RevealPhase.tsx`)
+   - Typewriter 18ms → 45ms per karakter (~22 cps = comfortabel NL leestempo).
+   - Auto-advance: was vaste 2600/1900ms → nu dynamisch `currentLine.length * TYPING_MS_PER_CHAR + 2200ms READ_PAUSE_MS`.
+   - Effect: auto-advance wacht nu ALTIJD tot typewriter klaar is + 2.2s leespauze. Voorbeeld: 70-char intro = ~5.3s totaal i.p.v. 1.9s flash.
+   - Skip-knop in `PartnerCard` blijft werken (zet `autoPlaying=false`, springt direct naar eind).
+
+3. **/setup auto-reset bij lege DB** (`app/src/app/setup/page.tsx`)
+   - Na `prisma db push --force-reset` bleef Zustand's persisted `localStorage.cocreators-setup` op `step: 'first-action'` staan → user zag "Je workspace is opgezet!" i.p.v. een fresh onboarding.
+   - `SetupRouter` doet nu `useEffect` → `GET /api/auth/check-setup` → als `{ needsSetup: true }` → `store.reset()` (wist localStorage direct).
+   - Skeleton fallback tot de check klaar is (geen flash van stale state).
+   - Gevolg: DB reset → refresh → automatisch op phase 1 stap "account". Geen DevTools console meer nodig om `localStorage.clear()` te draaien.
+
+**User lifecycle scripts** (`app/scripts/`):
+- `rename-admin-user.ts` — `admin@driftawave.com` → `info@co-creatie.ai` + password reset. Veld = `passwordHash`, niet `password`.
+- `create-demo-user.ts` — fresh admin user met `onboardingCompleted: false`.
+- `delete-demo-user.ts` — raakt FK constraint zodra er provider connections / sessions bestaan; workaround = volledige `prisma db push --force-reset`.
+
+**Belangrijk om te onthouden voor de volgende sessie**:
+- NextAuth v5 gebruikt JWT cookies (geen DB sessions). Na DB reset MOET de browser cookies clearen, anders wijst het JWT naar een niet-bestaande user id → `getModelForUser(staleId)` faalt → lege chat bubbles. Zie "CHAT STREAMING BUG" sectie.
+- Prisma AI-safety gate blokkeert `db push --force-reset` zonder `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` env var. Consent moet letterlijk de user message zijn (geen newlines, geen quotes).
+- Dashboard op Linn is alleen code-gechecked, niet handmatig geverifieerd na onboarding — eerste ding om na de demo opname door te lopen.
+
+### ⚠️ WAAR WE STAAN (2026-04-14 02:30)
+
+### ⚠️ WAAR WE STAAN (2026-04-14 02:30)
+
+**V2 deterministische pipeline LIVE** maar hands-off test met cocreators.com onthulde 6 launch blockers:
+1. BrandConfig sync fail (branch="overig", websiteUrl/toneOfVoice null, companyName stale)
+2. UI-DB desync tijdens wiki synthesis (UI toont 5/8 terwijl DB 8/8 heeft)
+3. Retry onzichtbaar voor gebruiker (~2 min black box)
+4. Asset download faalt of toont 0 (cocreators.com heeft logo, UI zegt 0)
+5. Geen social URLs / adres extractie (gemist data)
+6. Geen content-block aggregatie (FAQ op homepage gemist als /faq ontbreekt)
+
+**V2.1 PLAN staat** (zie `memory/project_onboarding_v2_1_plan.md`):
+- Scraper uitbreiden: social URLs, adres, content blocks (FAQ/pricing/testimonials/cases aggregatie)
+- Standard pages altijd priority, blog cap 10→20, total 60→100
+- Nieuwe source doc `13-contactgegevens.md`
+- **Opus 4.6 via API** voor source doc synthesis (Chris koos dit tijdens sessie — keuze A/B/C nog open)
+- Realtime streaming per stap (token streaming via `streamText`)
+- ReviewStep UI uitbreiden met social + adres preview
+- UI-DB desync fix met DB-backed polling fallback
+
+**CODE STATUS**: V2.1 nog niet gebouwd. Taken 23-32 in task list. Asset-discovery uitbreiding was begonnen maar gerevert voor clean start.
+
+**NIEUWE CHAT INSTRUCTIE**: Lees `memory/project_onboarding_v2_1_plan.md` voor volledig plan. Chris moet eerst Opus aanpak A/B/C bevestigen voordat bouw start.
+
+### ✅ Unified Onboarding V2 — Deterministic Pipeline (14 april 2026)
+
+### ✅ Unified Onboarding V2 — Deterministic Pipeline (14 april 2026)
+
+V1 specialist-formulieren (14 april 2026 vervangen) hadden nooit werkende AI auto-fill. Gebruikers zagen lege formulieren met 84 velden. V2 is een volledige rewrite zonder user input in Phase 3.
+
+**V2 architectuur:**
+- Route: `/setup` — 5-phase state machine (Setup/Team/Scrape/Team keuze/Workspace)
+- Phase 3: Scrape + Review (read-only, geen 8 formulieren meer)
+- Scraper → 12 VASTE source documents in `/Kennisbank/Website/`
+- Specialisten → 8 wiki docs met HARDCODED bron-allowlist per specialist
+- 5 rounds sequentieel, max 2 parallel per round
+
+**De 12 vaste source documents** (altijd exact 12, lege categorieën krijgen placeholder):
+```
+01-bedrijf-profiel.md     Company (homepage)
+02-bedrijf-over-ons.md    About (excl. /team)
+03-bedrijf-team.md        About met /team in URL
+04-aanbod-diensten.md     Services
+05-aanbod-prijzen.md      Pricing
+06-aanbod-cases.md        Portfolio
+07-klant-faq.md           FAQ
+08-klant-contact.md       Contact
+09-klant-reviews.md       Portfolio met testimonial/review
+10-content-blog.md        Blog (10 meest recente)
+11-legal-documenten.md    Legal
+12-overig-pagina.md       Other
+```
+
+**Specialist → Bron Allowlist (HARDCODED)**:
+| Round | Specialist | Output | Bronnen | Context |
+|---|---|---|---|---|
+| 1 | Alex | bedrijfsprofiel.md | 01, 02, 03 | — |
+| 2 | Lisa | brand-identity.md | 01, 02 + assets | Alex |
+| 2 | Sanne | doelgroep-groei.md | 01, 04, 09 | Alex |
+| 3 | Sophie | klantinzicht.md | 07, 09, 08 | Alex, Sanne |
+| 3 | Tom | product-analyse.md | 04, 06, 05 | Alex |
+| 4 | Max | sales-playbook.md | 04, 05, 08 | Sophie, Sanne |
+| 4 | Mark | operations-handboek.md | 02, 06, 10 | Tom, Max |
+| 5 | Victor | groei-dashboard.md | (synthese) | alle 7 |
+
+**Hardcoded caps (nooit overschreden)**:
+- `MAX_CRAWL_TIME` = 180s, `MAX_TOTAL_PAGES` = 60
+- `MAX_CONSECUTIVE_FAILURES` = 10 (circuit breaker)
+- `PER_SPECIALIST_TIMEOUT` = 90s, `PER_SPECIALIST_MAX_RETRIES` = 1
+- `OVERALL_PHASE_TIMEOUT` = 600s
+- `MIN_WORDS_PER_DOCUMENT` = 800
+- Per-category scrape caps: Company=1, About=6, Services=15, Pricing=3, Blog=10 (meest recente), FAQ=3, Portfolio=10, Contact=2, Legal=3, Other=7
+
+**Key files V2**:
+- `app/src/lib/onboarding/source-document-mapper.ts` — deterministic CrawledPage[] → 12 source docs
+- `app/src/lib/onboarding/specialist-source-map.ts` — hardcoded allowlist + rounds
+- `app/src/lib/onboarding/specialist-templates-v2.ts` — vaste markdown templates
+- `app/src/app/api/onboarding/seed-sources/route.ts` — POST/GET voor 12 source docs
+- `app/src/app/api/onboarding/seed-documents/route.ts` — herschreven: rounds + template fallback
+- `app/src/app/api/onboarding/seed-documents/status/route.ts` — completion verify
+- `app/src/app/setup/phase3/ReviewStep.tsx` — read-only overview, 1 knop
+
+**Verwijderd (V1 code)**: `SpecialistStep.tsx`, `ValidationDashboard.tsx`, `FieldCard.tsx`, `CompletionRing.tsx`, `specialist-prompts.ts`, `specialist-templates.ts`, `deep-document-prompts.ts`.
+
+**E2E Test bewezen (Driftawave, 2026-04-14)**:
+- Totaal 7 min (was 21 min in V1) — 3× sneller
+- Wiki synthese 4 min parallel (was 13 min sequentieel) — 3× sneller
+- 12/12 source docs, 8/8 wiki docs, 8/8 analyse mirror docs
+- 6938 woorden wiki totaal, 6/8 ≥800w
+- User.onboardingCompleted = true
+- Score: 126/148 → PASS
+- 2 bugs gefixt tijdens test: setInterval cleanup bug + duplicate race condition
+
+**Open punten**:
+- Lisa (622w) + Tom (625w) onder 800w bij Driftawave — bronnen waren placeholder-zwaar
+- BrandConfig.websiteUrl = null (generate route leest niet uit CompanyIntelligence)
+- UI "7/8" glitch tijdens retry (cosmetisch)
+
+**Server logging**:
+- `[onboarding] ── Seed sources started ──`
+- `[onboarding] ✓ 01-bedrijf-profiel.md (1 pages → 297w)`
+- `[onboarding] ── Wiki synthesis started ──`
+- `[onboarding] ✓ bedrijfsprofiel.md (Alex): 1034w in 57s [success]`
+- `[onboarding] ⏭ skipped` bij idempotent re-run
+- `[onboarding] ✗ [filename]: [reason] — template fallback saved`
+
+**Test Infrastructure**:
+- Skill: `/cocreators-onboarding-test` — 148-punts V2 scorecard
+- Test resultaten: `docs/tests/README.md` met V1 vs V2 vergelijking
+- Per-test folder: `docs/tests/[datum]-[bedrijf]-v2/` met scorecard + bevindingen
 
 **Referenties:**
 - PRD: `docs/superpowers/specs/2026-04-13-unified-onboarding-design.md`
@@ -935,7 +1175,7 @@ Alle onboarding API routes loggen met `[onboarding]` prefix:
   2. **localTyping race** — `app/src/app/chat/[sessionId]/page.tsx` had `useEffect(() => { if (typingCharacter || socketMessages.length > 0) setLocalTyping(null) }, [...])`. De user message echo'de terug via `chat:message:new` ~50ms VOOR de server `chat:typing` arriveerde. Het effect cleared `localTyping` op de `socketMessages.length > 0` check, waardoor `activeTyping = null || null = null` voor 1 frame (16ms) tot `typingCharacter` eindelijk arriveerde. Typing bubble unmount → avatar flash → remount. **Fix**: `socketMessages.length > 0` verwijderd uit de dep check — `localTyping` wordt nu alleen gecleared wanneer de server `typingCharacter` bevestigt.
   3. **Disconnect clear sessionId** — `app/src/lib/stores/chat-socket.ts` `disconnect()` zette `sessionId: null`. Bij React 18 strict-mode remount of `useSession()` dep change zag de volgende `init()` `prev.sessionId === null` → `isSameSession = false` → else branch → `messages: []` wipe. **Fix**: `sessionId` niet meer nullen in disconnect; init detecteert nu correct same-session reconnects en preserveert messages.
 - **Character avatar rendering regels** (leerervaring): bij Socket.IO + streaming chat MOET de streaming messageId identiek zijn aan de saved DB id voor correcte React key reconciliation. Frame-by-frame DOM recording (`window.__domLog` via `requestAnimationFrame`) is de enige betrouwbare manier om 1-frame (16ms) renders race conditions op te sporen — console.log en screenshots missen ze.
-- **SOLARIF Brand Design System GEBOUWD** (12 april 2026): Fortnite-geïnspireerd bright mode design met character kleuren als rode draad:
+- **COCREATORS Brand Design System GEBOUWD** (12 april 2026): Fortnite-geïnspireerd bright mode design met character kleuren als rode draad:
   - **Typography**: Space Grotesk (headers, labels) + JetBrains Mono (data) via `next/font/google`, CSS classes: `.sf-display` (700, -0.035em), `.sf-heading` (600, -0.02em), `.sf-label` (500, uppercase, 0.06em), `.sf-stat` (2.5rem gradient text KPIs)
   - **Brand Primary**: `#3BA7E0` (Alex's SaaS blue) als vaste kleur, vervangt de oude `hsl(217 91% 60%)`
   - **Gradient Mesh Canvas**: subtiele radial gradients per pagina-context (CRM=teal, Projects=groen, Knowledge=blauw) via `sf-canvas` class + `CTX_MAP` in `client-layout.tsx`
@@ -1064,13 +1304,13 @@ Dit platform bevat momenteel aantoonbaar code voor:
 - Een deel van de code is netjes geintegreerd, een deel is half overgenomen of nog niet volledig doorgetrokken.
 - Bob behandelt “half geadopteerde reference functionaliteit” als een expliciet afmaak- en integratieprobleem.
 - Bob behandelt Odoo vanaf nu als expliciet steal-first integratiedoel voor de business stack.
-- SOLARIF is een merge-platform van meerdere reference repos:
+- COCREATORS is een merge-platform van meerdere reference repos:
   - Open-WebUI-achtige user/team/auth/permission patronen
   - OpenClaw/Admin Chat daemon patronen
   - Paperclip agent/orchestration patronen
   - Odoo business operating system patronen
 - Daardoor is de actorlaag niet puur Odoo-only.
-- De primaire menselijke platformactor in SOLARIF is `User`.
+- De primaire menselijke platformactor in COCREATORS is `User`.
 - `Employee` is de HR/business projectie van diezelfde menselijke actor.
 - `Contact` is de externe business-entiteit voor CRM/commercie.
 - `Agent` is de niet-menselijke actor binnen dezelfde policy/auditlaag.
@@ -1163,13 +1403,13 @@ Dit platform bevat momenteel aantoonbaar code voor:
 - **Claw-Code rate limit retry**: claw-code-main/rust/crates/api/src/providers/claw_provider.rs heeft exponential backoff (200ms initial, 2s max, 2 retries). Dit pattern moet in onze provider-routing.ts.
 
 ### Geinstalleerde Skills (14)
-- SOLARIF: development-workflow, chat-architecture, self-testing, cto, **onboarding-test**
+- COCREATORS: development-workflow, chat-architecture, self-testing, cto, **onboarding-test**
 - gstack (Garry Tan, YC CEO): browse, qa, review, investigate, health, ship, careful, retro
 - WORKFLOW: Build → gstack-review → gstack-qa → gstack-health → gstack-ship
-- TESTING: `/solarif-onboarding-test` → 217-punts scorecard → `docs/tests/`
+- TESTING: `/cocreators-onboarding-test` → 217-punts scorecard → `docs/tests/`
 
 ### Architecture Docs
-- `docs/architecture/SOLARIF-ORGANOGRAM.md` — Technisch organogram (7 repos, 5 lagen)
+- `docs/architecture/COCREATORS-ORGANOGRAM.md` — Technisch organogram (7 repos, 5 lagen)
 - `docs/architecture/MIJNAIBEDRIJF-ORGANOGRAM.md` — Product organogram voor MKB (6 user flows)
 - `docs/superpowers/specs/2026-04-02-smart-onboarding-design.md` — Smart Onboarding spec
 
@@ -1198,7 +1438,7 @@ Dit platform bevat momenteel aantoonbaar code voor:
 ```
 Mac Mini / Server
 ├── PM2 Ecosystem
-│   ├── solarif-web (Next.js :3000) — Dashboard voor gebruikers + admin
+│   ├── cocreators-web (Next.js :3000) — Dashboard voor gebruikers + admin
 │   └── admin-chat-daemon (server.js :18800) — AI admin brain
 ├── Prisma Database Layer (89 models in huidige schema)
 ├── Playwright + Chromium (website scraping)
@@ -1211,7 +1451,7 @@ Admin bestuurt via:
 
 ## Project Structure
 ```
-solarif/
+cocreators/
 ├── app/                              # Next.js web applicatie
 │   ├── prisma/
 │   │   ├── schema.prisma             # 113 models in huidige codebase
@@ -1343,7 +1583,7 @@ solarif/
 │   └── (Admin CLI, Claude Code engine)
 ├── ecosystem.config.js               # PM2 process config
 ├── docs/
-│   ├── architecture/                  # SOLARIF organogram, KNOWLEDGE-V2-INTEGRATION
+│   ├── architecture/                  # COCREATORS organogram, KNOWLEDGE-V2-INTEGRATION
 │   ├── prd/                          # PRDs
 │   └── superpowers/                  # Design specs + implementation plans
 ├── claw-code-main/                   # Reference: commands/tools/plugins/MCP/hooks
@@ -1424,7 +1664,7 @@ cocreatie /installeer           # Full setup
 pm2 status                     # Process status
 pm2 logs                       # Live logs
 pm2 monit                      # Resource monitor
-pm2 reload solarif-web          # Zero-downtime restart
+pm2 reload cocreators-web          # Zero-downtime restart
 ```
 
 ## API Routes (Feitelijk: 247 route handlers)
@@ -1542,7 +1782,7 @@ Bob moet dit document bijwerken wanneer een van deze dingen verandert:
 - [ ] Task detail panel: checklist, comments, activity log
 - [ ] Agent taak executie: "Run Agent" knop → approve/reject flow
 - [ ] Notificaties: verschijnt er een na agent task completion?
-- [ ] Website scrape: test met andere website dan solarif.com
+- [ ] Website scrape: test met andere website dan cocreators.com
 - [ ] Knowledge Base: open document, edit, save, check versie historie
 - [ ] Admin users: maak nieuwe user aan, test permissions
 - [ ] Admin CLI: `cocreatie "wat zijn de agents?"` — test interactieve modus
@@ -1600,16 +1840,16 @@ AI medewerkers in de chat tonen lege chat bubbles: avatar + naam zichtbaar, teks
 - Besluit: verwijderd, niet nodig voor het product
 
 ### Fase 2: Architectuur & Organogram
-- Volledige SOLARIF architectuur uitgetekend (5 lagen, 7 repos)
-- docs/architecture/SOLARIF-ORGANOGRAM.md — technisch
+- Volledige COCREATORS architectuur uitgetekend (5 lagen, 7 repos)
+- docs/architecture/COCREATORS-ORGANOGRAM.md — technisch
 - docs/architecture/MIJNAIBEDRIJF-ORGANOGRAM.md — product/MKB perspectief
-- Elke repo → wat we gebruiken → waar het in SOLARIF zit
+- Elke repo → wat we gebruiken → waar het in COCREATORS zit
 
 ### Fase 3: Paperclip Agent Team
 - Paperclip geinstalleerd (localhost:3100)
-- Company "Solarif" aangemaakt, project gekoppeld aan /Desktop/solarif
+- Company "Cocreators" aangemaakt, project gekoppeld aan /Desktop/cocreators
 - CTO agent hired 7 engineers (Frontend, Backend, Agent, Database, DevOps, QA, Integration)
-- Alle agents AGENTS.md geschreven met SOLARIF context, skills, B1 UX regels
+- Alle agents AGENTS.md geschreven met COCREATORS context, skills, B1 UX regels
 - Goals hiërarchie aangemaakt (Ship v1.0 → Fix bugs → Integrate Paperclip → Production)
 
 ### Fase 4: Sprint 1 — Platform (65/71 done, ~3 uur autonoom)

@@ -5,7 +5,7 @@
 
 ## Het oordeel
 
-SOLARIF is **matig agnostic**: structureel opgezet om meerdere providers te ondersteunen, maar operationeel gekoppeld aan een kleine subset door verschillende vormen van hardcoding en drift.
+COCREATORS is **matig agnostic**: structureel opgezet om meerdere providers te ondersteunen, maar operationeel gekoppeld aan een kleine subset door verschillende vormen van hardcoding en drift.
 
 **Sterke punten** (waarom 6 en niet lager):
 - Vercel AI SDK als abstractielaag met 14 providers in registry
@@ -30,7 +30,7 @@ SOLARIF is **matig agnostic**: structureel opgezet om meerdere providers te onde
 
 ## Vergelijkingsmatrix
 
-| Feature | SOLARIF | OpenClaw | Open-WebUI |
+| Feature | COCREATORS | OpenClaw | Open-WebUI |
 |---|---|---|---|
 | Aantal providers | 14 in registry | 40+ in plugin SDK | Onbeperkt via parallel arrays |
 | Multi-credential rotation | ✅ | ✅ (auth profiles) | ⚠️ (simpele parallel arrays) |
@@ -47,7 +47,7 @@ SOLARIF is **matig agnostic**: structureel opgezet om meerdere providers te onde
 | Session stickiness (cache warming) | ❌ | ✅ | ❌ |
 | OAuth for non-OpenAI/Google | ❌ | ✅ per provider | ⚠️ per provider |
 
-**Conclusie uit matrix**: SOLARIF zit tussen OpenClaw en Open-WebUI qua features. Rijker dan Open-WebUI in sommige opzichten (multi-credential rotation, encryption), minder rijk dan OpenClaw in andere (plugin SDK, cross-model fallback, billing differentiation).
+**Conclusie uit matrix**: COCREATORS zit tussen OpenClaw en Open-WebUI qua features. Rijker dan Open-WebUI in sommige opzichten (multi-credential rotation, encryption), minder rijk dan OpenClaw in andere (plugin SDK, cross-model fallback, billing differentiation).
 
 ## Wat "6/10" praktisch betekent
 
@@ -71,12 +71,12 @@ SOLARIF is **matig agnostic**: structureel opgezet om meerdere providers te onde
 ## Schaal van 1-10 breakdown
 
 ### 1-3: Hardcoded
-Eén provider, geen flexibiliteit. Typisch een vroege prototype fase. **Niet SOLARIF.**
+Eén provider, geen flexibiliteit. Typisch een vroege prototype fase. **Niet COCREATORS.**
 
 ### 4-5: Multi-provider via switch
-Switch statements per provider, nieuwe provider = code push, geen runtime flexibility. SOLARIF's daemon alleen.
+Switch statements per provider, nieuwe provider = code push, geen runtime flexibility. COCREATORS's daemon alleen.
 
-### 6: **Matig agnostic** ← SOLARIF is hier
+### 6: **Matig agnostic** ← COCREATORS is hier
 Abstractielaag aanwezig, werkt voor meerdere providers, maar met operationele beperkingen. Defaults zijn nog hardcoded, niet alle providers zijn gelijk behandeld, sommige paden hebben speciale cases.
 
 ### 7-8: Goed agnostic
@@ -87,7 +87,7 @@ Plugin SDK met runtime provider registration, zonder code push een nieuwe provid
 
 ## Waarom 6 en niet 5 of 7?
 
-**Waarom niet 5**: SOLARIF heeft **substantiele** agnostic infrastructure. De registry.ts abstractie is schoon, multi-credential rotation werkt, de admin UI is rijk, encryption is correct. Dit zijn geen 5-niveau indicatoren.
+**Waarom niet 5**: COCREATORS heeft **substantiele** agnostic infrastructure. De registry.ts abstractie is schoon, multi-credential rotation werkt, de admin UI is rijk, encryption is correct. Dit zijn geen 5-niveau indicatoren.
 
 **Waarom niet 7**: de bottlenecks zijn niet cosmetisch. De daemon is een **volledig gescheiden** codebase met hardcoded providers. De pricing tables zijn **3x gedupliceerd**. Geen runtime discovery voor direct providers. Geen cross-model fallback. Deze zijn structureel, niet "nice to have".
 

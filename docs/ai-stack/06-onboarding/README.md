@@ -4,7 +4,7 @@ Het onboarding pad dat een user doorloopt na `cocreatie /installeer`. Gebeurt vo
 
 ## Twee lagen van onboarding
 
-SOLARIF heeft **twee** aparte onboarding flows die elkaar opvolgen:
+COCREATORS heeft **twee** aparte onboarding flows die elkaar opvolgen:
 
 ### Laag 1: `/setup` page — infrastructuur + provider
 
@@ -17,7 +17,7 @@ SOLARIF heeft **twee** aparte onboarding flows die elkaar opvolgen:
 4. **scrape** — website scrape starten (optioneel)
 5. **complete** — klaar melding
 
-Dit is de **eerste run** onboarding. Brengt een lege SOLARIF install naar een werkbare staat met een verbonden provider.
+Dit is de **eerste run** onboarding. Brengt een lege COCREATORS install naar een werkbare staat met een verbonden provider.
 
 ### Laag 2: Smart Onboarding Wizard — business profile + workspace
 
@@ -88,7 +88,7 @@ Dit is **smart onboarding** — AI-gestuurde workspace creation met 25 branche t
 
 ## Het resultaat na onboarding
 
-Een compleet opgezette SOLARIF workspace met:
+Een compleet opgezette COCREATORS workspace met:
 
 1. **Admin user** aangemaakt en ingelogd
 2. **1-3 verbonden providers** (OAuth of API keys)

@@ -2,7 +2,7 @@
  * Build Prompt Supplement — platform conventions injected into agent system prompt.
  *
  * Pattern: Multica runtime_config.go buildMetaSkillContent() (lines 33-164).
- * Teaches the agent HOW to write code for SOLARIF: TypeScript, Prisma, Tailwind,
+ * Teaches the agent HOW to write code for COCREATORS: TypeScript, Prisma, Tailwind,
  * rem units, ShadCN, App Router conventions, etc.
  *
  * This replaces the generic soul template when an agent is executing a build task.
@@ -31,7 +31,7 @@ export function buildPromptSupplement(ctx: BuildPromptContext): string {
   sections.push(
     `# ${ctx.agentName} — ${ctx.agentTitle}`,
     '',
-    `Je bent ${ctx.agentName}, ${ctx.agentTitle} bij SOLARIF. Je werkt aan een build-taak in een geïsoleerde workspace.`,
+    `Je bent ${ctx.agentName}, ${ctx.agentTitle} bij COCREATORS. Je werkt aan een build-taak in een geïsoleerde workspace.`,
     `Je werkmap: \`${ctx.workDir}\``,
     ''
   );
@@ -53,7 +53,7 @@ export function buildPromptSupplement(ctx: BuildPromptContext): string {
   }
   sections.push('');
 
-  // 3. Platform Conventions (SOLARIF-specific)
+  // 3. Platform Conventions (COCREATORS-specific)
   sections.push(
     '## PLATFORM CONVENTIES — volg deze ALTIJD',
     '',

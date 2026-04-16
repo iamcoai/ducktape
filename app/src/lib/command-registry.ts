@@ -90,11 +90,11 @@ const clearCommand: CommandDefinition = {
 const versionCommand: CommandDefinition = {
   name: 'version',
   sourceHint: 'commands/version.ts',
-  description: 'SOLARIF versie informatie',
+  description: 'COCREATORS versie informatie',
   category: 'info',
   handler: () => {
     return makeResult(
-      '**SOLARIF Platform**\n' +
+      '**COCREATORS Platform**\n' +
       '- Version: 1.0.0\n' +
       '- CLI Engine: Claude Code v2.1.87\n' +
       '- Daemon: Admin Chat (pi-ai)\n' +
@@ -337,9 +337,9 @@ const skillsCommand: CommandDefinition = {
   handler: () => {
     const lines = ['## Beschikbare Skills\n']
     lines.push('**Admin Chat Skills:**')
-    lines.push('  - solarif-development-workflow — 4-stappen methode')
-    lines.push('  - solarif-chat-architecture — Dual chat systeem')
-    lines.push('  - solarif-self-testing — Self-test procedures')
+    lines.push('  - cocreators-development-workflow — 4-stappen methode')
+    lines.push('  - cocreators-chat-architecture — Dual chat systeem')
+    lines.push('  - cocreators-self-testing — Self-test procedures')
     lines.push('  - gstack-qa, gstack-browse, gstack-review, gstack-ship')
     lines.push('\nSkills staan in `.claude/skills/` en worden geladen door de CLI.')
     return makeResult(lines.join('\n'))

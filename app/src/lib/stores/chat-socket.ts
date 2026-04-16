@@ -65,6 +65,9 @@ interface ChatSocketState {
   // Soul System state
   teamMemberIds: string[];
   hint: string | null;
+  /** Timestamp van laatste stopChat-klik — stale chat:response events
+   *  die binnen 2s na stop binnenkomen worden genegeerd (anti-flicker). */
+  stoppedAt: number;
 
   // Actions
   init: (sessionId: string, userId: string) => void;
@@ -84,6 +87,8 @@ let _socket: Socket | null = null;
 
 // ── Store ─────────────────────────────────────────────────────────
 
+const STOP_GUARD_MS = 2000;
+
 export const useChatSocket = create<ChatSocketState>()((set, get) => ({
   // Initial state
   sessionId: null,
@@ -93,6 +98,7 @@ export const useChatSocket = create<ChatSocketState>()((set, get) => ({
   typingCharacter: null,
   connected: false,
   userId: null,
+  stoppedAt: 0,
   teamMemberIds: [],
   hint: null,
 
@@ -257,6 +263,12 @@ export const useChatSocket = create<ChatSocketState>()((set, get) => ({
         characterMeta?: CharacterMeta | null;
         done?: boolean;
       }) => {
+        // Anti-stale-after-stop: negeer chunks die binnen STOP_GUARD_MS na
+        // een stopChat-klik binnenkomen — die hebben de Socket al verlaten
+        // voordat de abort effect had.
+        const stoppedAt = get().stoppedAt;
+        if (stoppedAt && Date.now() - stoppedAt < STOP_GUARD_MS) return;
+
         if (payload.done) {
           // DON'T clear streamingMessage here — keep showing it until
           // chat:message:new replaces it (prevents avatar flash/disappear).
@@ -315,6 +327,8 @@ export const useChatSocket = create<ChatSocketState>()((set, get) => ({
         characterName: string;
         isTyping: boolean;
       }) => {
+        const stoppedAt = get().stoppedAt;
+        if (stoppedAt && Date.now() - stoppedAt < STOP_GUARD_MS) return;
         if (payload.isTyping) {
           set({ typingCharacter: { id: payload.characterId, name: payload.characterName } });
         } else {
@@ -465,6 +479,8 @@ export const useChatSocket = create<ChatSocketState>()((set, get) => ({
   sendMessage: (content: string) => {
     const { sessionId, userId } = get();
     if (!_socket || !sessionId) return;
+    // Reset stop-guard — nieuwe user-turn, stale-filter moet niet blokkeren.
+    set({ stoppedAt: 0 });
     _socket.emit('chat:message', { sessionId, content, userId });
   },
 
@@ -499,10 +515,18 @@ export const useChatSocket = create<ChatSocketState>()((set, get) => ({
   },
 
   // ── stopChat — interrupt a running team turn ───────────────────
+  // Belangrijk: we resetten de UI state ONMIDDELLIJK (niet wachten op
+  // server-echo) en zetten een "stopped until" timestamp zodat stale
+  // chat:response events die nog binnenkomen genegeerd worden.
   stopChat: () => {
     const { sessionId } = get();
     if (!_socket || !sessionId) return;
     _socket.emit('chat:stop', { sessionId });
+    set({
+      streamingMessage: null,
+      typingCharacter: null,
+      stoppedAt: Date.now(),
+    });
   },
 
   // ── clearHint — dismiss the empty-plan nudge toast ─────────────

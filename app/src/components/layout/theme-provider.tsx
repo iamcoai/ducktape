@@ -37,7 +37,7 @@ export function ThemeProvider({ children, defaultTheme = 'dark' }: ThemeProvider
   const [theme, setTheme] = React.useState<Theme>(defaultTheme);
 
   React.useEffect(() => {
-    const stored = safeGetItem('solarif-theme') as Theme | null;
+    const stored = safeGetItem('cocreators-theme') as Theme | null;
     if (stored) setTheme(stored);
   }, []);
 
@@ -53,7 +53,7 @@ export function ThemeProvider({ children, defaultTheme = 'dark' }: ThemeProvider
       root.classList.add(theme);
     }
 
-    safeSetItem('solarif-theme', theme);
+    safeSetItem('cocreators-theme', theme);
   }, [theme]);
 
   return (

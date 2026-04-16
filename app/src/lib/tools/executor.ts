@@ -9,7 +9,7 @@ import fg from 'fast-glob';
 import { prisma } from '@/lib/prisma';
 import type { ToolName } from './definitions';
 
-const PROJECT_ROOT = process.env.SOLARIF_ROOT || process.cwd();
+const PROJECT_ROOT = process.env.COCREATORS_ROOT || process.cwd();
 const MAX_OUTPUT = 50_000;
 
 function safePath(userPath: string): string {

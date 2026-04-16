@@ -298,6 +298,8 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
             secondaryColor: '#1A1A2E',
             allColors: [],
             toneOfVoice: '',
+            socialLinks: {},
+            contactInfo: { emails: [], phones: [], addresses: [], kvk: '', btw: '' },
             ...partial,
           },
     })),

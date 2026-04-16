@@ -11,11 +11,11 @@ Het is een bash `case` statement op het eerste argument dat beslist of het een s
 # (fragment van bin/cocreatie)
 
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
-SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_DIR="$SOLARIF_ROOT/app"
+COCREATORS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$COCREATORS_ROOT/app"
 
 # Logging
-LOG_DIR="$SOLARIF_ROOT/logs"
+LOG_DIR="$COCREATORS_ROOT/logs"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/cocreatie-$(date +%Y%m%d).log"
 
@@ -48,7 +48,7 @@ case "${1:-}" in
     ;;
   
   /backup)
-    cp "$APP_DIR/prisma/dev.db" "$BACKUP_DIR/solarif_$TIMESTAMP.db"
+    cp "$APP_DIR/prisma/dev.db" "$BACKUP_DIR/cocreators_$TIMESTAMP.db"
     ;;
   
   /db-studio)
@@ -83,21 +83,21 @@ while [ -L "$SOURCE" ]; do
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
-SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_DIR="$SOLARIF_ROOT/app"
+COCREATORS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$COCREATORS_ROOT/app"
 ```
 
-**Doel**: volgt symlinks om de echte locatie van het script te vinden. Nodig omdat `npm link` een symlink maakt van `/usr/local/bin/cocreatie` naar `cocreatie-cli/bin/cocreatie`. Zonder deze readlink-loop zou `SOLARIF_ROOT` verkeerd berekend worden.
+**Doel**: volgt symlinks om de echte locatie van het script te vinden. Nodig omdat `npm link` een symlink maakt van `/usr/local/bin/cocreatie` naar `cocreatie-cli/bin/cocreatie`. Zonder deze readlink-loop zou `COCREATORS_ROOT` verkeerd berekend worden.
 
 Na deze blok:
 - `SCRIPT_DIR` = `cocreatie-cli/`
-- `SOLARIF_ROOT` = de repo root
-- `APP_DIR` = `solarif/app/`
+- `COCREATORS_ROOT` = de repo root
+- `APP_DIR` = `cocreators/app/`
 
 ## Logging (regel 17-28)
 
 ```bash
-LOG_DIR="$SOLARIF_ROOT/logs"
+LOG_DIR="$COCREATORS_ROOT/logs"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/cocreatie-$(date +%Y%m%d).log"
 
@@ -108,7 +108,7 @@ log() {
 }
 ```
 
-Elke log regel gaat naar zowel stdout als een per-dag log file in `solarif/logs/cocreatie-YYYYMMDD.log`. Voor debugging wanneer er iets misgaat.
+Elke log regel gaat naar zowel stdout als een per-dag log file in `cocreators/logs/cocreatie-YYYYMMDD.log`. Voor debugging wanneer er iets misgaat.
 
 ## Slash commands in detail
 
@@ -149,7 +149,7 @@ Delegeert naar `installer.sh`. Past extra arguments door (zoals `--reset` voor d
 ┌─────┬────────────────────┬─────────┬─────────┬──────────┬────────┬──────┐
 │ id  │ name               │ mode    │ ↺       │ status   │ cpu    │ mem  │
 ├─────┼────────────────────┼─────────┼─────────┼──────────┼────────┼──────┤
-│ 0   │ solarif-web        │ fork    │ 0       │ online   │ 0%     │ 120m │
+│ 0   │ cocreators-web        │ fork    │ 0       │ online   │ 0%     │ 120m │
 │ 1   │ cocreatie-daemon   │ fork    │ 0       │ online   │ 0%     │ 60m  │
 └─────┴────────────────────┴─────────┴─────────┴──────────┴────────┴──────┘
 
@@ -186,7 +186,7 @@ Herstart alle PM2 processes. Niet zero-downtime — er is een korte window waar 
 
 ```bash
 /update)
-  cd "$SOLARIF_ROOT"
+  cd "$COCREATORS_ROOT"
   
   # Check for updates
   git fetch origin main 2>/dev/null
@@ -219,15 +219,15 @@ Herstart alle PM2 processes. Niet zero-downtime — er is een korte window waar 
   
   echo "[4/4] Bouwen..."
   if npm run build 2>&1 | tail -3; then
-    cd "$SOLARIF_ROOT"
-    pm2 reload solarif-web --update-env
+    cd "$COCREATORS_ROOT"
+    pm2 reload cocreators-web --update-env
     pm2 reload cocreatie-daemon --update-env 2>/dev/null || true
     echo "✅ Update voltooid!"
   else
     echo "✗ Build gefaald! Rollback..."
     git checkout HEAD~1
     npm run build 2>/dev/null
-    pm2 reload solarif-web --update-env
+    pm2 reload cocreators-web --update-env
     echo "⚠ Rollback naar vorige versie"
   fi
   ;;
@@ -290,11 +290,11 @@ Herstart alle PM2 processes. Niet zero-downtime — er is een korte window waar 
 
 ```bash
 /backup)
-  BACKUP_DIR="$SOLARIF_ROOT/backups"
+  BACKUP_DIR="$COCREATORS_ROOT/backups"
   mkdir -p "$BACKUP_DIR"
   TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-  cp "$APP_DIR/prisma/dev.db" "$BACKUP_DIR/solarif_$TIMESTAMP.db" && \
-    echo "✓ Backup: $BACKUP_DIR/solarif_$TIMESTAMP.db" || \
+  cp "$APP_DIR/prisma/dev.db" "$BACKUP_DIR/cocreators_$TIMESTAMP.db" && \
+    echo "✓ Backup: $BACKUP_DIR/cocreators_$TIMESTAMP.db" || \
     echo "✗ Geen SQLite database gevonden"
   ;;
 ```
@@ -315,7 +315,7 @@ Start Prisma Studio op port 5555 (default). Visuele DB browser.
 
 ```bash
 /help|--help|-h)
-  echo "CoCreatie CLI — SOLARIF AI Admin"
+  echo "CoCreatie CLI — COCREATORS AI Admin"
   echo
   echo "Setup:"
   echo "  cocreatie /installeer          Installeer alles + start onboarding"
@@ -343,7 +343,7 @@ Start Prisma Studio op port 5555 (default). Visuele DB browser.
 ```bash
 "")
   echo "⚡ CoCreatie CLI — Interactieve Modus"
-  echo "  Platform: SOLARIF @ $(hostname)"
+  echo "  Platform: COCREATORS @ $(hostname)"
   echo "  Web:      http://localhost:3000"
   echo ""
   
@@ -371,11 +371,11 @@ Start Prisma Studio op port 5555 (default). Visuele DB browser.
 
 **Kritische observaties**:
 
-1. **Externe afhankelijkheid** — SOLARIF's interactieve CLI modus werkt alleen als de user **ook Claude Code CLI** geïnstalleerd heeft op de machine. Dit is NIET een dependency in `package.json` van SOLARIF. Het is een assumption dat de user het al heeft.
+1. **Externe afhankelijkheid** — COCREATORS's interactieve CLI modus werkt alleen als de user **ook Claude Code CLI** geïnstalleerd heeft op de machine. Dit is NIET een dependency in `package.json` van COCREATORS. Het is een assumption dat de user het al heeft.
 
 2. **`claude-private` is een custom naming** — waarschijnlijk een rename van `claude` CLI voor een specifieke configuratie (bv. met andere base URL of API key). Niet gedocumenteerd in de repo.
 
-3. **`cd "$APP_DIR"`** — zorgt dat de Claude CLI draait met de Next.js app als werkdirectory, zodat file operations relatief zijn aan `solarif/app/`.
+3. **`cd "$APP_DIR"`** — zorgt dat de Claude CLI draait met de Next.js app als werkdirectory, zodat file operations relatief zijn aan `cocreators/app/`.
 
 4. **Gebruikt `$CLAUDE_CMD` niet de bundled `claude-engine.js`** — dit is waar `bin/cocreatie` en `bin/cocreatiecli` divergeren.
 

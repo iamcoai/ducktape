@@ -56,7 +56,7 @@ export const ONBOARDING_STEPS: OnboardingStep[] = [
   },
 ];
 
-const ONBOARDING_KEY = 'solarif-onboarding';
+const ONBOARDING_KEY = 'cocreators-onboarding';
 
 export interface OnboardingState {
   completed: boolean;

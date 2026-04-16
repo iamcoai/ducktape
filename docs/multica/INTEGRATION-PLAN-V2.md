@@ -1,14 +1,14 @@
-# Multica → SOLARIF Integratie Plan V2: Agents als Platform Bouwers
+# Multica → COCREATORS Integratie Plan V2: Agents als Platform Bouwers
 
-> V2 vervangt V1. Het fundamentele verschil: Multica's agents zijn BOUWERS die het platform uitbreiden. SOLARIF's agents zijn GEBRUIKERS die het platform bedienen. Dit plan wired de bestaande SOLARIF bouwstenen aan elkaar zodat agents ook bouwers worden.
+> V2 vervangt V1. Het fundamentele verschil: Multica's agents zijn BOUWERS die het platform uitbreiden. COCREATORS's agents zijn GEBRUIKERS die het platform bedienen. Dit plan wired de bestaande COCREATORS bouwstenen aan elkaar zodat agents ook bouwers worden.
 
 ## Het Kernprobleem
 
 **Multica agent krijgt**: "Bouw een dark mode toggle" → checkt git repo uit → schrijft code → commit → pusht branch → post PR link → klaar.
 
-**SOLARIF agent krijgt**: "Bouw een Offerte app" → ... kan niks. Kan wel CRM doorzoeken en taken aanmaken, maar kan GEEN code schrijven die het platform uitbreidt.
+**COCREATORS agent krijgt**: "Bouw een Offerte app" → ... kan niks. Kan wel CRM doorzoeken en taken aanmaken, maar kan GEEN code schrijven die het platform uitbreidt.
 
-**Ironisch**: SOLARIF HEEFT al alle bouwstenen. Ze zijn alleen niet aan elkaar gewired.
+**Ironisch**: COCREATORS HEEFT al alle bouwstenen. Ze zijn alleen niet aan elkaar gewired.
 
 ## Wat Er AL Is (Ongeactiveerde Bouwstenen)
 
@@ -55,7 +55,7 @@ Plugin manifest systeem en MCP stdio client bestaan als code. MAAR: `PluginRegis
 
 **Agents kunnen via CLI**: issues CRUD, comments, status wijzigen, agents assignen, skills maken, projecten beheren, repos uitchecken, attachments uploaden. **Ze kunnen andere agents aansturen via `multica issue assign <id> --to "Agent Name"`**.
 
-## De Target Flow voor SOLARIF
+## De Target Flow voor COCREATORS
 
 ```
 1. TRIGGER
@@ -214,9 +214,9 @@ Stap 1 (Schema) ─────────────────────�
 
 Stappen 1, 4, 11 parallel. Stappen 2→3 sequentieel. Stap 5 wacht op 1+2. Stap 6 wacht op 2+3+4+5.
 
-## Vergelijking: Multica vs SOLARIF Aanpak
+## Vergelijking: Multica vs COCREATORS Aanpak
 
-| Aspect | Multica | SOLARIF |
+| Aspect | Multica | COCREATORS |
 |--------|---------|---------|
 | Execution | Extern daemon spawnt CLI proces | In-process generateText() met scoped tools |
 | Isolation | Eigen directory per task | Git worktree in build-workspaces/ |
@@ -228,7 +228,7 @@ Stappen 1, 4, 11 parallel. Stappen 2→3 sequentieel. Stap 5 wacht op 1+2. Stap 
 | Agent identity | Generiek (instructions veld) | Kevin met Soul System persona + team awareness |
 | Multi-agent | Agent assigns issue to other agent | Alex orchestreert, Kevin bouwt, Mark reviewt, Jess automatiseert |
 
-**SOLARIF's aanpak is fundamenteel veiliger** (human-in-the-loop), **rijker** (Soul System characters met expertise), en **meer geïntegreerd** (Inbox, Modules, AppToggle als unified flow) dan Multica's daemon+PR model.
+**COCREATORS's aanpak is fundamenteel veiliger** (human-in-the-loop), **rijker** (Soul System characters met expertise), en **meer geïntegreerd** (Inbox, Modules, AppToggle als unified flow) dan Multica's daemon+PR model.
 
 ## Character Rollen in Build Process
 

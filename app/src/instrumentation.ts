@@ -59,7 +59,7 @@ export async function register() {
 
     // R1: Task Sweeper — cleans up stale RUNNING/QUEUED tasks, reconciles agent status.
     // Pattern: Multica server/cmd/server/runtime_sweeper.go (30s interval, timeout-based cleanup)
-    // SOLARIF uses 60s interval since we run in-process (no daemon latency).
+    // COCREATORS uses 60s interval since we run in-process (no daemon latency).
     setTimeout(() => {
       const SWEEP_INTERVAL_MS = 60_000;
 

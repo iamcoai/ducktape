@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ContextMenu — SOLARIF Fortnite Design System
+ * ContextMenu — COCREATORS Fortnite Design System
  *
  * Glass morphism floating menu with backdrop blur,
  * diagonal cut bottom-right, brand-colored hover states.

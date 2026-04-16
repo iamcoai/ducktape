@@ -1,7 +1,7 @@
-# AI AGENTS PRD — SOLARIF AI Native Workspace
+# AI AGENTS PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
-SOLARIF implements a hierarchical AI agent system inspired by OpenClaw's gateway pattern and OpenViking's context management. A central Orchestrator agent acts as "Chief of Staff," delegating to specialist agents while maintaining full visibility and coordination.
+COCREATORS implements a hierarchical AI agent system inspired by OpenClaw's gateway pattern and OpenViking's context management. A central Orchestrator agent acts as "Chief of Staff," delegating to specialist agents while maintaining full visibility and coordination.
 
 ## 2. Agent Architecture
 

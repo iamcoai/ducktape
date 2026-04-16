@@ -6,7 +6,7 @@ import { MessageCircleQuestion, Send, RotateCcw } from 'lucide-react';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 
-const STORAGE_KEY = 'solarif-support-chat';
+const STORAGE_KEY = 'cocreators-support-chat';
 
 const SUGGESTED_QUESTIONS = [
   'Hoe maak ik een project aan?',
@@ -171,7 +171,7 @@ export function SupportChatButton() {
           <div className="flex items-center justify-between px-[1.25rem] py-[0.875rem] border-b shrink-0">
             <div>
               <h2 className="font-semibold text-[1rem] leading-tight">Hulp nodig?</h2>
-              <p className="text-[0.75rem] text-muted-foreground">Stel je vraag over SOLARIF</p>
+              <p className="text-[0.75rem] text-muted-foreground">Stel je vraag over COCREATORS</p>
             </div>
             {messages.length > 0 && (
               <button
@@ -190,7 +190,7 @@ export function SupportChatButton() {
               /* Empty state with suggested questions */
               <div className="flex flex-col gap-[0.75rem]">
                 <p className="text-[0.875rem] text-muted-foreground text-center pt-[0.5rem] pb-[0.25rem]">
-                  Stel je vraag en krijg direct een antwoord op basis van de SOLARIF documentatie.
+                  Stel je vraag en krijg direct een antwoord op basis van de COCREATORS documentatie.
                 </p>
                 <div className="flex flex-col gap-[0.5rem]">
                   {SUGGESTED_QUESTIONS.map(q => (
@@ -263,7 +263,7 @@ export function SupportChatButton() {
                     send(input);
                   }
                 }}
-                placeholder="Stel je vraag over SOLARIF..."
+                placeholder="Stel je vraag over COCREATORS..."
                 disabled={streaming}
                 className="flex-1 bg-muted rounded-[0.75rem] px-[0.875rem] py-[0.5625rem] text-[0.875rem] outline-none placeholder:text-muted-foreground/60 disabled:opacity-60"
               />

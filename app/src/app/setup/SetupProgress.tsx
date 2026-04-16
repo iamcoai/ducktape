@@ -10,8 +10,8 @@ import { Check } from 'lucide-react';
 const PHASES = [
   { num: 1, label: 'Setup' },
   { num: 2, label: 'Team' },
-  { num: 3, label: 'Bedrijf' },
-  { num: 4, label: 'Validatie' },
+  { num: 3, label: 'Scrape' },
+  { num: 4, label: 'Team keuze' },
   { num: 5, label: 'Workspace' },
 ];
 

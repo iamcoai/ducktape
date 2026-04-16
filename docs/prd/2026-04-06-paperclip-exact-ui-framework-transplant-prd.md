@@ -1,19 +1,19 @@
-# PRD — Exacte Paperclip UI/Framework Transplant naar SOLARIF
+# PRD — Exacte Paperclip UI/Framework Transplant naar COCREATORS
 
 ## Doel
 
-SOLARIF moet de Paperclip operationele agent-interface niet langer benaderen via herbouwde of afgeleide schermen, maar via een zo letterlijk mogelijke code-transplant van de open-source Paperclip frontend- en flowlaag.
+COCREATORS moet de Paperclip operationele agent-interface niet langer benaderen via herbouwde of afgeleide schermen, maar via een zo letterlijk mogelijke code-transplant van de open-source Paperclip frontend- en flowlaag.
 
 De opdracht is expliciet:
 
 - gebruik Paperclip code letterlijk waar mogelijk
 - vermijd herinterpretatie of "Paperclip-achtige" varianten
-- voeg alleen de minimaal noodzakelijke adapterlaag toe om het in SOLARIF te laten draaien
-- behoud SOLARIF branding en runtime-identiteit
+- voeg alleen de minimaal noodzakelijke adapterlaag toe om het in COCREATORS te laten draaien
+- behoud COCREATORS branding en runtime-identiteit
 
 ## Productuitkomst
 
-Na afronding moet SOLARIF een native Paperclip-style operations shell hebben waarin:
+Na afronding moet COCREATORS een native Paperclip-style operations shell hebben waarin:
 
 - `Inbox`
 - `Dashboard`
@@ -31,11 +31,11 @@ Na afronding moet SOLARIF een native Paperclip-style operations shell hebben waa
 - `CompanyExport`
 - `CompanyImport`
 
-functioneel en visueel zo dicht mogelijk op de Paperclip reference draaien, maar bovenop SOLARIF data, auth en branding.
+functioneel en visueel zo dicht mogelijk op de Paperclip reference draaien, maar bovenop COCREATORS data, auth en branding.
 
 ## Niet-doelen
 
-- geen nieuw generiek SOLARIF ontwerp bedenken als vervanging voor Paperclip
+- geen nieuw generiek COCREATORS ontwerp bedenken als vervanging voor Paperclip
 - geen losse "inspiratie" of gedeeltelijke mimicry
 - geen donor branding tonen in runtime UI
 - geen parallel tweede agentsysteem naast `/agents`
@@ -59,7 +59,7 @@ Toegestaan:
 - `Link` adapter
 - `queryKeys` compatlaag
 - API client compatlaag
-- type mapping tussen Paperclip shared types en SOLARIF payloads
+- type mapping tussen Paperclip shared types en COCREATORS payloads
 - minimale wrapper componenten waar onze UI primitives anders heten
 
 Niet toegestaan:
@@ -68,7 +68,7 @@ Niet toegestaan:
 - nieuwe layout of interacties bedenken als de reference al bestaat
 - logica opnieuw ontwerpen als de referencecode die al bevat
 
-### 3. Runtime-identiteit blijft SOLARIF
+### 3. Runtime-identiteit blijft COCREATORS
 
 Intern mag donorcode gebruikt worden.
 Extern in runtime:
@@ -124,7 +124,7 @@ Regel:
 
 ## Fase 3 — Data/API compat
 
-SOLARIF moet Paperclip-compatible data leveren voor:
+COCREATORS moet Paperclip-compatible data leveren voor:
 
 - dashboard summary
 - approvals
@@ -139,7 +139,7 @@ SOLARIF moet Paperclip-compatible data leveren voor:
 - execution workspaces
 - portability import/export
 
-Waar SOLARIF nog geen exact `Issue` model heeft, mag tijdelijk een compatlaag boven `AgentTask` bestaan, maar alleen als overgang.
+Waar COCREATORS nog geen exact `Issue` model heeft, mag tijdelijk een compatlaag boven `AgentTask` bestaan, maar alleen als overgang.
 Het einddoel blijft een Paperclip-style issue backbone.
 
 ## Fase 4 — Employee chat integration
@@ -156,12 +156,12 @@ Employee chat moet op exact dezelfde operations backbone landen als Inbox:
 ### Frontend
 
 - Next.js App Router blijft host runtime
-- Paperclip pagina’s worden in SOLARIF routes gemapt
+- Paperclip pagina’s worden in COCREATORS routes gemapt
 - reference logic blijft leidend
 
 ### Backend
 
-- native SOLARIF Prisma en API routes blijven de backend
+- native COCREATORS Prisma en API routes blijven de backend
 - API shape wordt compat gemaakt voor reference componenten
 - geen extra proxy naar lokale Paperclip runtime als eindoplossing
 
@@ -176,8 +176,8 @@ Een fase is pas klaar als:
 
 - de reference file aantoonbaar letterlijk als basis is gebruikt
 - typecheck groen is
-- route werkt in SOLARIF
-- dataflow loopt op native SOLARIF backend
+- route werkt in COCREATORS
+- dataflow loopt op native COCREATORS backend
 - UX en flow aantoonbaar dicht op de Paperclip reference zitten
 
 ## Beslisregel bij twijfel

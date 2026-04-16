@@ -27,7 +27,7 @@ De chat op `/chat` geeft 307 (auth redirect) bij niet-ingelogde API calls.
 #### 3. Website Crawl Verbeteringen
 - [ ] Crawl timeout verhogen van 5 min naar 15 min (grote websites)
 - [ ] "Other" categorie te groot — meer URL patronen toevoegen voor services/inspections
-- [ ] Page titles: sommige documenten heten nog "Solarif" — title extraction verbeteren
+- [ ] Page titles: sommige documenten heten nog "Cocreators" — title extraction verbeteren
 - [ ] Crawl wizard: error state → terug knop werkt nu, maar UX verbeteren
 - [ ] Progress indicator: toon geschatte resterende tijd accurater
 - [ ] Crawl resultaten: toon preview van content in de knowledge review stap

@@ -1,5 +1,5 @@
 /**
- * Socket.IO server handlers for SOLARIF real-time AI team chat.
+ * Socket.IO server handlers for COCREATORS real-time AI team chat.
  *
  * The chat pipeline at a glance:
  *

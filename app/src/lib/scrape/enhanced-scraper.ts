@@ -22,6 +22,166 @@ import {
 import { getStorageBackend } from '@/lib/storage';
 import { prisma } from '@/lib/prisma';
 
+export interface DownloadedAsset {
+  name: string;
+  path: string;
+  src: string;
+  storageKey: string;
+  mimeType: string;
+  sizeBytes: number;
+  kind: 'logo' | 'hero' | 'og';
+}
+
+/**
+ * Lean asset download. Given an AssetDiscoveryResult + source URL, downloads
+ * the top logo, up to 2 hero images, and the OG image to storage. Does NOT
+ * create KnowledgeFile rows — that's a separate step so the caller decides
+ * which folder structure to use.
+ */
+export async function downloadDiscoveredAssets(
+  assets: AssetDiscoveryResult,
+  sourceUrl: string,
+  options: { maxAssets?: number; fetchTimeoutMs?: number } = {},
+): Promise<DownloadedAsset[]> {
+  const maxAssets = options.maxAssets ?? 5;
+  const fetchTimeoutMs = options.fetchTimeoutMs ?? 10_000;
+  const storage = getStorageBackend();
+
+  type Candidate = { src: string; kind: DownloadedAsset['kind'] };
+  const candidates: Candidate[] = [
+    ...assets.images.filter((i) => i.isLogo).slice(0, 1).map((i) => ({ src: i.src, kind: 'logo' as const })),
+    ...assets.images.filter((i) => i.isHero && !i.isLogo).slice(0, 2).map((i) => ({ src: i.src, kind: 'hero' as const })),
+    ...assets.ogImages.slice(0, 1).map((og) => ({ src: og.content, kind: 'og' as const })),
+  ].slice(0, maxAssets);
+
+  const seen = new Set<string>();
+  const out: DownloadedAsset[] = [];
+  let heroIndex = 0;
+
+  for (const c of candidates) {
+    if (!c.src || c.src.startsWith('data:')) continue;
+    let absoluteUrl: string;
+    try {
+      absoluteUrl = new URL(c.src, sourceUrl).href;
+    } catch {
+      continue;
+    }
+    if (seen.has(absoluteUrl)) continue;
+    seen.add(absoluteUrl);
+
+    try {
+      const response = await fetch(absoluteUrl, { signal: AbortSignal.timeout(fetchTimeoutMs) });
+      if (!response.ok) continue;
+      const contentType = response.headers.get('content-type') || 'application/octet-stream';
+      const arrayBuf = await response.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf) as Buffer;
+      if (buffer.byteLength === 0 || buffer.byteLength > 20 * 1024 * 1024) continue;
+
+      const urlPath = absoluteUrl.split('?')[0];
+      const rawExt = urlPath.split('.').pop()?.toLowerCase() || '';
+      const ext = /^(png|jpg|jpeg|webp|svg|gif|ico)$/.test(rawExt) ? rawExt : 'png';
+      const filename =
+        c.kind === 'logo' ? `logo.${ext}` :
+        c.kind === 'hero' ? `hero-${++heroIndex}.${ext}` :
+        `og-image.${ext}`;
+      const storageKey = `onboarding/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${filename}`;
+      await storage.putBuffer(buffer, storageKey);
+
+      out.push({
+        name: filename,
+        path: `/Onboarding/Website Assets/${filename}`,
+        src: absoluteUrl,
+        storageKey,
+        mimeType: contentType.split(';')[0].trim() || `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+        sizeBytes: buffer.byteLength,
+        kind: c.kind,
+      });
+    } catch {
+      /* skip failed download — never break the crawl */
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Create KnowledgeFile rows for downloaded assets under `/Onboarding/Website Assets/`.
+ * Idempotent: existing rows with the same path are upserted with the new storageKey.
+ */
+export async function persistDownloadedAssets(assets: DownloadedAsset[]): Promise<number> {
+  if (assets.length === 0) return 0;
+
+  let parentFolder = await prisma.knowledgeFile.findFirst({
+    where: { path: '/Onboarding', type: 'FOLDER' },
+  });
+  if (!parentFolder) {
+    parentFolder = await prisma.knowledgeFile.create({
+      data: {
+        name: 'Onboarding',
+        path: '/Onboarding',
+        type: 'FOLDER',
+        language: 'nl',
+        keywords: 'onboarding',
+        tags: 'onboarding',
+      },
+    });
+  }
+
+  let folder = await prisma.knowledgeFile.findFirst({
+    where: { path: '/Onboarding/Website Assets', type: 'FOLDER' },
+  });
+  if (!folder) {
+    folder = await prisma.knowledgeFile.create({
+      data: {
+        name: 'Website Assets',
+        path: '/Onboarding/Website Assets',
+        type: 'FOLDER',
+        parentId: parentFolder.id,
+        language: 'nl',
+        keywords: 'onboarding,website,assets',
+        tags: 'onboarding',
+      },
+    });
+  }
+
+  let created = 0;
+  for (const asset of assets) {
+    const existing = await prisma.knowledgeFile.findFirst({ where: { path: asset.path, type: 'FILE' } });
+    if (existing) {
+      await prisma.knowledgeFile.update({
+        where: { id: existing.id },
+        data: {
+          storageBackend: 'local',
+          storageKey: asset.storageKey,
+          mimeType: asset.mimeType,
+          sizeBytes: BigInt(asset.sizeBytes),
+          uploadStatus: 'complete',
+          deletedAt: null,
+        },
+      });
+    } else {
+      await prisma.knowledgeFile.create({
+        data: {
+          name: asset.name,
+          path: asset.path,
+          type: 'FILE',
+          parentId: folder.id,
+          mimeType: asset.mimeType,
+          sizeBytes: BigInt(asset.sizeBytes),
+          storageBackend: 'local',
+          storageKey: asset.storageKey,
+          uploadStatus: 'complete',
+          language: 'nl',
+          keywords: `onboarding,website,${asset.kind === 'logo' ? 'logo,branding' : asset.kind}`,
+          tags: `onboarding,website-asset,${asset.kind}`,
+        },
+      });
+      created++;
+    }
+  }
+  return created;
+}
+
 export interface EnhancedScrapeResult {
   assets: AssetDiscoveryResult;
   multiStateContent: Record<string, string[]>;

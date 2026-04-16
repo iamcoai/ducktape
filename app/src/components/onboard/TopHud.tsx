@@ -37,7 +37,7 @@ export function TopHud({
           Terug
         </Link>
         <span className="onboard-mono hidden text-[0.6875rem] uppercase tracking-[0.3em] text-zinc-400 md:inline">
-          solarif · onboarding
+          cocreators · onboarding
         </span>
       </div>
 

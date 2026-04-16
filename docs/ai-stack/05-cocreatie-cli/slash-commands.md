@@ -33,7 +33,7 @@ Toon alle beschikbare commands, gegroepeerd per category. Gebruikt de in-code `C
 
 **`/version`** — regel 432-433
 ```javascript
-return '**SOLARIF Platform**\n- Version: 1.0.0\n- Daemon: Admin Chat (pi-ai)\n- Framework: Next.js 15 + Prisma'
+return '**COCREATORS Platform**\n- Version: 1.0.0\n- Daemon: Admin Chat (pi-ai)\n- Framework: Next.js 15 + Prisma'
 ```
 Statische string. Geen DB query.
 
@@ -216,7 +216,7 @@ const SLASH_COMMANDS = [
   { name: 'plugin',      description: 'Beheer plugins',                         category: 'plugin' },
   { name: 'init',        description: 'Project initialisatie',                   category: 'setup' },
   { name: 'onboarding',  description: 'Start onboarding wizard',                 category: 'setup' },
-  { name: 'version',     description: 'SOLARIF versie informatie',               category: 'info' },
+  { name: 'version',     description: 'COCREATORS versie informatie',               category: 'info' },
 ] as const
 ```
 

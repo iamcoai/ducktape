@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'solarif:recent-assignees';
+const STORAGE_KEY = 'cocreators:recent-assignees';
 const MAX_RECENT = 10;
 
 export function getRecentAssigneeIds(): string[] {

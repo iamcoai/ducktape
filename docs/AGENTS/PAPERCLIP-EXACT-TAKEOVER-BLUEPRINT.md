@@ -2,23 +2,23 @@
 
 ## Doel
 
-SOLARIF neemt het volledige Paperclip control-plane systeem exact over en integreert het native in de eigen codebase.
+COCREATORS neemt het volledige Paperclip control-plane systeem exact over en integreert het native in de eigen codebase.
 
 Dit betekent:
 
 - geen dunne proxy-laag naar een externe Paperclip runtime als eindarchitectuur
 - geen gedeeltelijke "Paperclip-inspired" implementaties meer
 - geen losse heartbeat/goals/approvals features zonder de onderliggende invarianten
-- wel: het volledige control-plane model van Paperclip, geïntegreerd in SOLARIF backend, frontend, database en runtime
+- wel: het volledige control-plane model van Paperclip, geïntegreerd in COCREATORS backend, frontend, database en runtime
 
 Paperclip blijft reference repo en donorcode.
-SOLARIF wordt de productruntime.
+COCREATORS wordt de productruntime.
 
 ## Harde waarheid nu
 
-Op dit moment heeft SOLARIF al drie lagen naast elkaar:
+Op dit moment heeft COCREATORS al drie lagen naast elkaar:
 
-1. native SOLARIF agentmodellen en services in `app/`
+1. native COCREATORS agentmodellen en services in `app/`
 2. een gedeeltelijk overgenomen Paperclip-achtige datalaag in `app/prisma/schema.prisma`
 3. een proxy-laag naar een externe Paperclip instance via:
    - `app/src/lib/paperclip.ts`
@@ -29,8 +29,8 @@ Dat is geen eindstaat.
 
 De eindstaat moet zijn:
 
-- Paperclip control-plane logica draait native in SOLARIF
-- SOLARIF API surface bedient de frontend direct
+- Paperclip control-plane logica draait native in COCREATORS
+- COCREATORS API surface bedient de frontend direct
 - externe `localhost:3100` runtime is hooguit tijdelijk migratiehulpmiddel
 - Paperclip referentiecode wordt systematisch overgenomen totdat de proxy-laag overbodig is
 
@@ -51,7 +51,7 @@ Reference:
 - `paperclip-reference/server/src/routes/access.ts`
 - `paperclip-reference/server/src/services/access.ts`
 
-SOLARIF impact:
+COCREATORS impact:
 
 - huidige `User`-centrische agentdata moet expliciet company/workspace scoped worden
 - actorrechten voor board/admin versus agent moeten systematisch gelden op alle orchestratie-routes
@@ -78,7 +78,7 @@ Reference:
 - `paperclip-reference/server/src/routes/agents.ts`
 - `paperclip-reference/server/src/services/agents.ts`
 
-Huidige SOLARIF status:
+Huidige COCREATORS status:
 
 - basis `Agent` model bestaat
 - policy metadata bestaat
@@ -107,7 +107,7 @@ Reference:
 - `paperclip-reference/server/src/routes/issues.ts`
 - `paperclip-reference/server/src/routes/issues-checkout-wakeup.ts`
 
-SOLARIF impact:
+COCREATORS impact:
 
 - huidige `AgentTask` is te licht als control-plane backbone
 - agent execution moet gekoppeld worden aan een volwassen issue lifecycle
@@ -128,7 +128,7 @@ Reference:
 - `paperclip-reference/server/src/services/issue-goal-fallback.ts`
 - `paperclip-reference/server/src/routes/goals.ts`
 
-Huidige SOLARIF status:
+Huidige COCREATORS status:
 
 - basis goals bestaan
 - ancestry-injectie bestaat in heartbeat
@@ -154,7 +154,7 @@ Reference:
 - `paperclip-reference/packages/db/src/schema/heartbeat_runs.ts`
 - `paperclip-reference/packages/db/src/schema/heartbeat_run_events.ts`
 
-Huidige SOLARIF status:
+Huidige COCREATORS status:
 
 - heartbeat service bestaat
 - doelhiërarchie-injectie bestaat
@@ -181,7 +181,7 @@ Reference:
 - `paperclip-reference/server/src/services/budgets.ts`
 - `paperclip-reference/server/src/routes/costs.ts`
 
-Huidige SOLARIF status:
+Huidige COCREATORS status:
 
 - `BudgetPolicy` en `CostEvent` bestaan
 - budgetchecks bestaan gedeeltelijk
@@ -204,7 +204,7 @@ Reference:
 - `paperclip-reference/server/src/services/approvals.ts`
 - `paperclip-reference/server/src/routes/approvals.ts`
 
-Huidige SOLARIF status:
+Huidige COCREATORS status:
 
 - approvals bestaan
 - approval comments bestaan
@@ -232,7 +232,7 @@ Reference:
 - `paperclip-reference/server/src/routes/routines.ts`
 - `paperclip-reference/server/src/services/cron.ts`
 
-Huidige SOLARIF status:
+Huidige COCREATORS status:
 
 - routine modellen/routes bestaan
 - cron helper bestaat
@@ -280,7 +280,7 @@ Reference:
 - `paperclip-reference/server/src/services/company-skills.ts`
 - `paperclip-reference/server/src/routes/company-skills.ts`
 
-Strategisch belang voor SOLARIF:
+Strategisch belang voor COCREATORS:
 
 - dit sluit direct aan op het bestaande skill-ecosysteem
 - maakt organisatie-specifieke agentgedragingen first-class
@@ -304,7 +304,7 @@ Reference:
 
 - `paperclip-reference/server/src/services/company-portability.ts`
 
-Strategisch belang voor SOLARIF:
+Strategisch belang voor COCREATORS:
 
 - template bedrijven
 - branche-workspaces
@@ -329,32 +329,32 @@ Reference:
 - `paperclip-reference/server/src/routes/activity.ts`
 - `paperclip-reference/server/src/routes/sidebar-badges.ts`
 
-## Wat dit betekent voor SOLARIF architectuur
+## Wat dit betekent voor COCREATORS architectuur
 
 ### Eindarchitectuur
 
-Paperclip wordt niet "naast SOLARIF" gedraaid.
-Paperclip wordt opgenomen in SOLARIF als native orchestration spine.
+Paperclip wordt niet "naast COCREATORS" gedraaid.
+Paperclip wordt opgenomen in COCREATORS als native orchestration spine.
 
 Dat betekent:
 
 - Prisma schema uitbreiden/alignen tot het Paperclip control-plane model compleet is
 - bestaande `app/src/lib/paperclip.ts` proxy-laag uitfaseren
-- `/api/paperclip/*` vervangen door native SOLARIF services/routes
-- frontend pagina's direct koppelen aan native SOLARIF orchestratie-routes
+- `/api/paperclip/*` vervangen door native COCREATORS services/routes
+- frontend pagina's direct koppelen aan native COCREATORS orchestratie-routes
 - externe runtime alleen tijdelijk gebruiken als vergelijking/migratiecheck
 
 ### Waar de huidige repo nog scheef staat
 
 Nu bestaan er drie waarheden door elkaar:
 
-- eigen SOLARIF models/services
+- eigen COCREATORS models/services
 - gedeeltelijk overgenomen Paperclip models/services
 - proxy-calls naar externe Paperclip
 
 Dat moet terug naar één waarheid:
 
-- native SOLARIF control-plane met Paperclip-logica
+- native COCREATORS control-plane met Paperclip-logica
 
 ## Implementatietranches
 
@@ -380,7 +380,7 @@ Eerst opleveren:
 
 Doel:
 
-- Paperclip services exact overnemen naar SOLARIF services
+- Paperclip services exact overnemen naar COCREATORS services
 - proxy routes uitfaseren
 
 Opleveren:
@@ -399,7 +399,7 @@ Opleveren:
 Doel:
 
 - huidige frontend losmaken van externe Paperclip instance
-- SOLARIF UI exact laten werken op native backend
+- COCREATORS UI exact laten werken op native backend
 
 Opleveren:
 
@@ -456,7 +456,7 @@ Budgets, approvals, pause/resume, revision flow, run events en audittrail horen 
 ### 5. Company skills en portability horen bij de core
 
 Dit zijn geen "later misschien"-features.
-Dit zijn onderscheidende control-plane features die rechtstreeks passen bij SOLARIF.
+Dit zijn onderscheidende control-plane features die rechtstreeks passen bij COCREATORS.
 
 ## Eerste uitvoerstap vanaf dit document
 

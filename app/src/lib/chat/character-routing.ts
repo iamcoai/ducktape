@@ -72,6 +72,10 @@ export function buildCharacterPrompt(character: Character, companyName: string =
 
 /**
  * Character metadata attached to response messages for UI rendering.
+ * `image` and `video` resolve through the dynamic Portrait Studio routes so
+ * admin-uploaded portraits and intro clips surface automatically; the
+ * `fallbackImage` / `fallbackVideo` fields keep the static asset reachable
+ * for components that need a guaranteed no-auth asset.
  */
 export interface CharacterMeta {
   characterId: string;
@@ -80,15 +84,32 @@ export interface CharacterMeta {
   colorSecondary: string;
   colorAccent: string;
   image: string;
+  video: string;
+  fallbackImage: string;
+  fallbackVideo: string;
+}
+
+export function getTeamImageUrl(id: string): string {
+  return `/api/team-image/${id}`;
+}
+
+export function getTeamClipUrl(id: string): string {
+  return `/api/team-clip/${id}`;
 }
 
 export function getCharacterMeta(character: Character): CharacterMeta {
+  const fallbackImage = character.image;
+  const fallbackVideo =
+    'video' in character && character.video ? character.video : `/team/${character.id}.mp4`;
   return {
     characterId: character.id,
     characterName: character.name,
     colorDominant: character.color.dominant,
     colorSecondary: character.color.secondary,
     colorAccent: character.color.accent,
-    image: character.image,
+    image: getTeamImageUrl(character.id),
+    video: getTeamClipUrl(character.id),
+    fallbackImage,
+    fallbackVideo,
   };
 }

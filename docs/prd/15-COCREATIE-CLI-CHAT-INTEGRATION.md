@@ -23,14 +23,14 @@
 
 ## 1. CONTEXT — WAT WE HEBBEN GEBOUWD {#1-context}
 
-### Het SOLARIF Platform
+### Het COCREATORS Platform
 Een AI Native Workspace dat op een Mac Mini draait als white-label container voor klanten. De admin installeert het met één command (`cocreatiecli /installeer`), doorloopt de onboarding (account + OAuth + website scrape), en het platform is klaar.
 
 ### Wat er staat:
 - **Next.js 15 Dashboard** op port 3000 — 70+ API routes, 25 Prisma models
 - **CoCreatie CLI** (`cocreatie-cli/`) — Claude Code v2.1.87 engine + onze wrapper
 - **CoCreatie Server** (`cocreatie-cli/server.js`) — Express + Socket.IO op port 18800
-- **PM2** beheert beide processen (solarif-web + cocreatie-daemon)
+- **PM2** beheert beide processen (cocreators-web + cocreatie-daemon)
 - **OpenAI OAuth** werkt — admin logt in via pi-ai's OAuth flow (zelfde als OpenClaw), tokens encrypted in DB
 - **Knowledge Base** — 407 documenten gescraped via Playwright, smart tagged (abstract/keywords/category)
 - **Agent System** — Orchestrator + specialist agents, knowledge-aware, chat dispatch
@@ -250,7 +250,7 @@ const unsubscribe = onAgentEvent((evt) => {
 `app/src/app/chat/[sessionId]/page.tsx` — AI Chat ↔ CoCreatie toggle in header
 
 ### PM2 Config (WERKT AL):
-`ecosystem.config.js` — solarif-web + cocreatie-daemon
+`ecosystem.config.js` — cocreators-web + cocreatie-daemon
 
 ---
 
@@ -280,7 +280,7 @@ const unsubscribe = onAgentEvent((evt) => {
 - [ ] De claude-engine.js binary heeft ALLE tools al ingebouwd
 - [ ] Set `--allowedTools Read,Write,Edit,Bash,Glob,Grep,WebSearch,WebFetch`
 - [ ] Set `--permissionMode bypassPermissions` (admin heeft volledige toegang)
-- [ ] Set working directory naar SOLARIF_ROOT
+- [ ] Set working directory naar COCREATORS_ROOT
 
 ### Stap 5: Testen
 - [ ] Start daemon via PM2
@@ -337,8 +337,8 @@ Na implementatie:
 SELECT provider, accessToken FROM ProviderConnection WHERE isActive = 1 LIMIT 1
 ```
 Token is AES-256-GCM encrypted. Decrypt met:
-- Secret: `process.env.NEXTAUTH_SECRET` of `'solarif-dev-secret-change-in-production'`
-- Salt: `Buffer.from('solarif-static-salt-v1')`
+- Secret: `process.env.NEXTAUTH_SECRET` of `'cocreators-dev-secret-change-in-production'`
+- Salt: `Buffer.from('cocreators-static-salt-v1')`
 - Format: `iv:tag:encrypted` (hex)
 
 ### De admin is ingelogd met:
@@ -349,7 +349,7 @@ Token is AES-256-GCM encrypted. Decrypt met:
 - Dit token werkt ALLEEN met `chatgpt.com/backend-api/codex/responses`, NIET met `api.openai.com`
 
 ### Server draait op:
-- Web: `http://localhost:3000` (PM2: solarif-web)
+- Web: `http://localhost:3000` (PM2: cocreators-web)
 - Daemon: `http://localhost:18800` (PM2: cocreatie-daemon)
 - Health check: `GET http://localhost:18800/api/cocreatie/health`
 
@@ -360,7 +360,7 @@ pm2 start ecosystem.config.js
 
 ### Om te rebuilden:
 ```bash
-cd app && npm run build && pm2 reload solarif-web
+cd app && npm run build && pm2 reload cocreators-web
 pm2 restart cocreatie-daemon
 ```
 

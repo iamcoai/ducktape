@@ -1,6 +1,6 @@
 # `installer.sh` — De 8‑Stappen Install Flow
 
-290 regels bash. Wordt aangeroepen door `cocreatie /installeer`. Installeert het hele SOLARIF platform vanaf scratch of update een bestaande install.
+290 regels bash. Wordt aangeroepen door `cocreatie /installeer`. Installeert het hele COCREATORS platform vanaf scratch of update een bestaande install.
 
 ## Overzicht
 
@@ -10,19 +10,19 @@ set -e
 
 # Path resolution
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
-SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_DIR="$SOLARIF_ROOT/app"
+COCREATORS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$COCREATORS_ROOT/app"
 PORT="${PORT:-3000}"
 DAEMON_PORT="${DAEMON_PORT:-18800}"
 
 # Logging setup
-LOG_DIR="$SOLARIF_ROOT/logs"
+LOG_DIR="$COCREATORS_ROOT/logs"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/install-$(date +%Y%m%d-%H%M%S).log"
 
 # Banner
 echo "   ╔═══════════════════════════════════════════╗"
-echo "   ║     ⚡ CoCreatie CLI — SOLARIF Installer  ║"
+echo "   ║     ⚡ CoCreatie CLI — COCREATORS Installer  ║"
 echo "   ╚═══════════════════════════════════════════╝"
 
 # Reset mode
@@ -100,7 +100,7 @@ else
 fi
 ```
 
-`npm install` in `solarif/app/`. Installeert de Next.js app deps. Kan 1-5 minuten duren bij een cold install. Log output gaat naar `$LOG_FILE`.
+`npm install` in `cocreators/app/`. Installeert de Next.js app deps. Kan 1-5 minuten duren bij een cold install. Log output gaat naar `$LOG_FILE`.
 
 **Niet gedaan**: `npm install` in `cocreatie-cli/`. De daemon's node_modules moeten apart geïnstalleerd worden. Als je vers clone't en direct `cocreatie /installeer` doet, werkt de daemon niet tot je handmatig naar `cocreatie-cli/` gaat en `npm install` draait. **Gap in de installer.**
 
@@ -117,7 +117,7 @@ fi
 
 Downloadt Chromium via Playwright. ~150 MB. Nodig voor de `/scrape` command en de onboarding website scrape flow.
 
-**Niet kritiek** — als dit faalt, installer gaat door. De scrape feature werkt dan niet, maar de rest van SOLARIF wel.
+**Niet kritiek** — als dit faalt, installer gaat door. De scrape feature werkt dan niet, maar de rest van COCREATORS wel.
 
 ## Stap 4: Environment
 
@@ -202,15 +202,15 @@ fi
 
 ```bash
 step "pm2" "[7/8] Services starten met PM2..."
-cd "$SOLARIF_ROOT"
+cd "$COCREATORS_ROOT"
 
 # Stop existing processes
-pm2 delete solarif-web 2>/dev/null || true
+pm2 delete cocreators-web 2>/dev/null || true
 pm2 delete cocreatie-daemon 2>/dev/null || true
 
-# Start solarif-web
-if pm2 start ecosystem.config.js --only solarif-web >> "$LOG_FILE" 2>&1; then
-  ok "solarif-web gestart via PM2"
+# Start cocreators-web
+if pm2 start ecosystem.config.js --only cocreators-web >> "$LOG_FILE" 2>&1; then
+  ok "cocreators-web gestart via PM2"
 else
   fail "PM2 start gefaald"
   exit 1
@@ -228,9 +228,9 @@ pm2 save
 
 **Twee PM2 processen**:
 
-1. **`solarif-web`** — Next.js server op port 3000. Kritiek — installer faalt als dit niet start.
+1. **`cocreators-web`** — Next.js server op port 3000. Kritiek — installer faalt als dit niet start.
 
-2. **`cocreatie-daemon`** — Admin Chat server.js op port 18800. Non-kritiek — installer gaat door ook als dit faalt. De SOLARIF app werkt zonder de daemon, alleen admin chat niet.
+2. **`cocreatie-daemon`** — Admin Chat server.js op port 18800. Non-kritiek — installer gaat door ook als dit faalt. De COCREATORS app werkt zonder de daemon, alleen admin chat niet.
 
 **`pm2 delete` eerst** — voor idempotency. Als je `cocreatie /installeer` draait op een bestaande installatie, worden oude PM2 processen eerst verwijderd voordat nieuwe starten. Anders zou je duplicates hebben.
 
@@ -252,7 +252,7 @@ until curl -s http://localhost:$PORT/login > /dev/null 2>&1; do
   TRIES=$((TRIES + 1))
   if [ $TRIES -gt 60 ]; then
     fail "Server niet bereikbaar na 60 seconden"
-    pm2 logs solarif-web --nostream --lines 20
+    pm2 logs cocreators-web --nostream --lines 20
     exit 1
   fi
 done
@@ -279,7 +279,7 @@ Zie `../06-onboarding/` voor de browser-zijde.
 
 ```bash
 echo -e "═══════════════════════════════════════════════"
-echo -e "  ${GREEN}${BOLD}✅ SOLARIF is live!${NC}"
+echo -e "  ${GREEN}${BOLD}✅ COCREATORS is live!${NC}"
 echo
 echo -e "  Dashboard:   http://localhost:$PORT"
 echo -e "  Onboarding:  http://localhost:$PORT/setup"
@@ -351,7 +351,7 @@ Voor een **echte `curl | bash`** scenario moet het Installer script eerst Node b
 
 ### 2. Geen upgrade pad
 
-Als SOLARIF's schema wijzigt (nieuwe Prisma models), doet `prisma db push` een incremental sync die **data kan verliezen** bij non-backward-compatible wijzigingen. Er is geen migration versioning.
+Als COCREATORS's schema wijzigt (nieuwe Prisma models), doet `prisma db push` een incremental sync die **data kan verliezen** bij non-backward-compatible wijzigingen. Er is geen migration versioning.
 
 ### 3. `cocreatie-cli/` niet mee gebootstrapt
 
@@ -363,7 +363,7 @@ Als SOLARIF's schema wijzigt (nieuwe Prisma models), doet `prisma db push` een i
 
 ### 5. Geen provider pre-configuratie
 
-De installer doet geen provider setup. Na install heeft SOLARIF **geen enkele AI provider** verbonden. User moet via `/setup` browser flow handmatig OAuth of API key doen. Dit is de verwachte flow maar betekent dat "install" alleen infra opzet, geen gebruikservaring.
+De installer doet geen provider setup. Na install heeft COCREATORS **geen enkele AI provider** verbonden. User moet via `/setup` browser flow handmatig OAuth of API key doen. Dit is de verwachte flow maar betekent dat "install" alleen infra opzet, geen gebruikservaring.
 
 ### 6. `cocreatie` command niet via link
 

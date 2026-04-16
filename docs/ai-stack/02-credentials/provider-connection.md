@@ -246,7 +246,7 @@ WHERE id = ?
 
 1. **`priority` veld ongebruikt in sort logic** — alleen in initial fetch orderBy. De werkelijke sortering gebeurt in application code op authType + lastUsed.
 
-2. **Geen `disabledReason` veld** — OpenClaw onderscheidt "billing disabled" van "rate-limit cooldown". SOLARIF heeft alleen `cooldownUntil` + `lastError` string.
+2. **Geen `disabledReason` veld** — OpenClaw onderscheidt "billing disabled" van "rate-limit cooldown". COCREATORS heeft alleen `cooldownUntil` + `lastError` string.
 
 3. **Geen `pinnedSession` veld** — voor session stickiness (OpenClaw pattern) zou je willen kunnen pinnen "deze sessie blijft op deze credential". Niet geïmplementeerd.
 

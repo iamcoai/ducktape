@@ -6,8 +6,8 @@ while [ -L "$SOURCE" ]; do
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
-SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_DIR="$SOLARIF_ROOT/app"
+COCREATORS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$COCREATORS_ROOT/app"
 
 R='\033[0m'; B='\033[1m'; DIM='\033[2m'
 C1='\033[38;2;255;183;77m'; C2='\033[38;2;255;138;48m'; C3='\033[38;2;92;84;112m'
@@ -35,7 +35,7 @@ status_block() {
   [ -f "$APP_DIR/prisma/dev.db" ] && db_s="${C5}● connected${R}"
   echo -e "      ${C3}│${R}  ${C4}Dashboard${R}       $(echo -e "$web_s")"
   echo -e "      ${C3}│${R}  ${C4}Database${R}        $(echo -e "$db_s")"
-  echo -e "      ${C3}│${R}  ${C4}Project${R}         $(basename "$SOLARIF_ROOT")"
+  echo -e "      ${C3}│${R}  ${C4}Project${R}         $(basename "$COCREATORS_ROOT")"
   echo -e "      ${C3}│${R}  ${C4}Engine${R}          Claude Code v2.1.87"
   echo ""; echo -e "      ${C3}────────────────────────────────────────────────────────────────────${R}"; echo ""
 }

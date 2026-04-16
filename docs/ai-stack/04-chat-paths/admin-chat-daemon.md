@@ -47,7 +47,7 @@ Totaal 813 regels.
 ```javascript
 function getProviderConnection() {
   try {
-    const dbPath = path.join(SOLARIF_ROOT, 'prisma', 'dev.db')
+    const dbPath = path.join(COCREATORS_ROOT, 'prisma', 'dev.db')
     if (!fs.existsSync(dbPath)) return null
     const result = execSync(
       `sqlite3 "${dbPath}" "SELECT provider, accessToken FROM ProviderConnection WHERE isActive = 1 LIMIT 1"`,
@@ -184,7 +184,7 @@ function createPiAiModel(conn) {
    
    Admin kan **geen ander model kiezen** voor admin chat. Geen model selector.
 
-3. **Cost hardcoded** — per model inline, afwijkend van de 3 andere pricing tables in de codebase. Nu zijn er **4** pricing bronnen in SOLARIF.
+3. **Cost hardcoded** — per model inline, afwijkend van de 3 andere pricing tables in de codebase. Nu zijn er **4** pricing bronnen in COCREATORS.
 
 4. **Pi-ai Model object vereist alle velden** — mist er één → pi-ai crasht. Dit is de reden dat de objecten zo volledig zijn ingevuld.
 
@@ -200,12 +200,12 @@ function executeToolCall(name, input) {
   try {
     switch (canonical) {
       case 'read_file': {
-        const fullPath = path.resolve(SOLARIF_ROOT, input.path)
+        const fullPath = path.resolve(COCREATORS_ROOT, input.path)
         const content = fs.readFileSync(fullPath, 'utf8')
         return content.length > 10000 ? content.slice(0, 10000) + '\n...[truncated]' : content
       }
       case 'write_file': {
-        const fullPath = path.resolve(SOLARIF_ROOT, input.path)
+        const fullPath = path.resolve(COCREATORS_ROOT, input.path)
         fs.writeFileSync(fullPath, input.content)
         return `Written: ${input.path} (${input.content.length} chars)`
       }
@@ -216,10 +216,10 @@ function executeToolCall(name, input) {
         return `Edited: ${input.path}`
       }
       case 'bash': {
-        return execSync(input.command, { cwd: SOLARIF_ROOT, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 })
+        return execSync(input.command, { cwd: COCREATORS_ROOT, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024 })
       }
       case 'glob_search': {
-        return execSync(`find . -path "./${input.pattern}" -type f | head -50`, { cwd: SOLARIF_ROOT, encoding: 'utf8' })
+        return execSync(`find . -path "./${input.pattern}" -type f | head -50`, { cwd: COCREATORS_ROOT, encoding: 'utf8' })
       }
       case 'grep_search': {
         return execSync(`grep -rn "${input.pattern}" "${target}" --include="*.ts" ...`)
@@ -241,7 +241,7 @@ function executeToolCall(name, input) {
 
 1. **`bash`** — execute arbitrary shell commands. Geen sandbox, geen allowlist. De daemon draait als de user die hem start (admin).
 
-2. **`write_file` / `edit_file`** — arbitrary file writes. Geen path restriction beyond `path.resolve(SOLARIF_ROOT, ...)` wat nog steeds escape toelaat via `../`.
+2. **`write_file` / `edit_file`** — arbitrary file writes. Geen path restriction beyond `path.resolve(COCREATORS_ROOT, ...)` wat nog steeds escape toelaat via `../`.
 
 3. **`dbQuery`** — direct SQL via shell. **SQL injection via `input.query.replace(/"/g, '\\"')`** — dit escape is ontoereikend. Een query met backslashes of andere shell metacharacters kan uitbreken.
 
@@ -257,7 +257,7 @@ function executeToolCall(name, input) {
 function executeSlashCommand(name, args) {
   switch (name) {
     case 'help':      // Toon alle commands
-    case 'version':   // SOLARIF + daemon versie
+    case 'version':   // COCREATORS + daemon versie
     case 'clear':     // Return __CLEAR_CONVERSATION__ sentinel
     case 'status':    // DB query: agents, tasks, sessions
     case 'stats':     // DB counts: users, projects, tasks, etc.

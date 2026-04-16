@@ -2,7 +2,7 @@
 
 ## Doel
 
-Dit is het lokale werkgeheugen van SOLARIF voor Bob.
+Dit is het lokale werkgeheugen van COCREATORS voor Bob.
 
 Gebruik dit systeem zodat een nieuw gesprek met `continue` of `memory` direct kan terugpakken:
 - waar we waren gebleven

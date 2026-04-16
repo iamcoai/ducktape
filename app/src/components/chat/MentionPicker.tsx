@@ -64,7 +64,7 @@ export function MentionPicker({ query, onSelect, onClose, visible }: Props) {
               style={{ borderColor: char.color.dominant }}
             >
               <Image
-                src={char.image}
+                src={`/api/team-image/${char.id}`}
                 alt={char.name}
                 fill
                 sizes="2.5rem"

@@ -132,16 +132,7 @@ export function extractInternalLinks(html: string, baseUrl: string): string[] {
  * Extract branding information from the homepage HTML.
  * Reuses patterns from the existing /api/admin/scrape route.
  */
-export function extractBranding(html: string, baseUrl: string): {
-  companyName: string;
-  description: string;
-  logo: string | null;
-  logos: string[];
-  primaryColor: string;
-  secondaryColor: string;
-  allColors: string[];
-  toneOfVoice: string;
-} {
+export function extractBranding(html: string, baseUrl: string): import('./types').BrandingData {
   const $ = cheerio.load(html);
 
   const companyName =
@@ -206,6 +197,8 @@ export function extractBranding(html: string, baseUrl: string): {
     secondaryColor,
     allColors,
     toneOfVoice,
+    socialLinks: {},
+    contactInfo: { emails: [], phones: [], addresses: [], kvk: '', btw: '' },
   };
 }
 

@@ -115,7 +115,7 @@ Claude Code bestaat uit drie lagen die op elkaar gestapeld zijn. Elke laag heeft
 - `~/Downloads/claude-code-main/plugins/security-guidance/` — security PreToolUse hook
 - `~/Downloads/claude-code-main/plugins/ralph-wiggum/` — de loop skill
 
-**CoCreatie CLI equivalent:** Onze `.claude/skills/` directory met 4 SOLARIF skills + 8 gstack skills is het begin van ons plugin ecosysteem.
+**CoCreatie CLI equivalent:** Onze `.claude/skills/` directory met 4 COCREATORS skills + 8 gstack skills is het begin van ons plugin ecosysteem.
 
 **Wat wij anders doen:** Claude Code plugins draaien lokaal in de terminal. Onze "plugins" zijn skills die in de Claude Code CLI context laden. Maar voor het Product (localhost:3000) willen we dat de MKB klant via de Admin Chat sidepanel ook plugins kan installeren en beheren — via een visuele marketplace in het dashboard, niet via de terminal.
 
@@ -123,9 +123,9 @@ Claude Code bestaat uit drie lagen die op elkaar gestapeld zijn. Elke laag heeft
 
 ---
 
-## Samenvatting — Waarom dit relevant is voor SOLARIF
+## Samenvatting — Waarom dit relevant is voor COCREATORS
 
-| Claude Code Laag | Wat het doet | SOLARIF Equivalent | Aanpassing nodig |
+| Claude Code Laag | Wat het doet | COCREATORS Equivalent | Aanpassing nodig |
 |-----------------|-------------|--------------------|-----------------|
 | **Rust Runtime** | REPL, sessies, tools, tokens, MCP | CoCreatie daemon (server.js op :18800) | Session persistence, MCP telemetrie naar Werkplaats |
 | **Referentie Laag** | Services, analytics, hooks, UI, memory | app/src/lib/ (48 modules) | Analytics via MCP naar Render.com ipv Datadog |

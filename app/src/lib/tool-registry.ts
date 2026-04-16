@@ -1,11 +1,11 @@
 /**
- * SOLARIF Tool Registry
+ * COCREATORS Tool Registry
  *
  * Copied from claw-code-main/rust/crates/tools/src/lib.rs → TypeScript.
  * Structs: ToolManifestEntry, ToolSource, ToolSpec, GlobalToolRegistry.
  * mvp_tool_specs() translated from Rust ToolSpec vec to TypeScript array.
  * tools_snapshot.json (184 entries) imported as the full tool catalog.
- * SOLARIF-specific tools (dbQuery, listFiles) appended at the end.
+ * COCREATORS-specific tools (dbQuery, listFiles) appended at the end.
  * Shared between Admin Chat daemon and Paperclip agents.
  */
 
@@ -356,14 +356,14 @@ export function mvpToolSpecs(): ToolSpec[] {
 }
 
 // ---------------------------------------------------------------------------
-// SOLARIF-specific tools — Admin Chat daemon tools (server.js) migrated here
-// These extend the MVP set for SOLARIF's knowledge base and database context.
+// COCREATORS-specific tools — Admin Chat daemon tools (server.js) migrated here
+// These extend the MVP set for COCREATORS's knowledge base and database context.
 // ---------------------------------------------------------------------------
 
-export const SOLARIF_TOOLS: ToolSpec[] = [
+export const COCREATORS_TOOLS: ToolSpec[] = [
   {
     name: 'listFiles',
-    description: 'List directory contents in the SOLARIF project.',
+    description: 'List directory contents in the COCREATORS project.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -375,7 +375,7 @@ export const SOLARIF_TOOLS: ToolSpec[] = [
   },
   {
     name: 'dbQuery',
-    description: 'Query the SOLARIF SQLite database. Read-only SELECT or simple UPDATE/INSERT.',
+    description: 'Query the COCREATORS SQLite database. Read-only SELECT or simple UPDATE/INSERT.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -519,7 +519,7 @@ export class GlobalToolRegistry {
   static builtin(): GlobalToolRegistry {
     return new GlobalToolRegistry([
       ...mvpToolSpecs(),
-      ...SOLARIF_TOOLS,
+      ...COCREATORS_TOOLS,
       ...AGENT_PRIORITY_TOOLS,
     ]);
   }

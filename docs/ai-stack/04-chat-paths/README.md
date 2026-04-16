@@ -1,6 +1,6 @@
 # Chat Paths
 
-SOLARIF heeft **twee volledig gescheiden chat backends**. Dit document legt uit wat ze zijn, hoe ze verschillen, en waarom deze splitsing bestaat.
+COCREATORS heeft **twee volledig gescheiden chat backends**. Dit document legt uit wat ze zijn, hoe ze verschillen, en waarom deze splitsing bestaat.
 
 ## De twee paden
 
@@ -52,7 +52,7 @@ Gedocumenteerd in `admin-chat-daemon.md`.
 
 | Aspect | AI Chat (web) | Admin Chat (daemon) |
 |---|---|---|
-| **Proces** | `solarif-web` PM2 process | `cocreatie-daemon` PM2 process |
+| **Proces** | `cocreators-web` PM2 process | `cocreatie-daemon` PM2 process |
 | **Poort** | 3000 | 18800 |
 | **Transport** | HTTP + Vercel AI Data Stream | Socket.IO WebSocket |
 | **Framework** | Next.js 15 App Router | Express + socket.io |

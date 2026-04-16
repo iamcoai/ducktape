@@ -1,6 +1,6 @@
 # Gaps Tussen Huidige en Target State
 
-Concrete lijst van **wat ontbreekt** om van de huidige SOLARIF naar de target architecture te komen. Deze lijst is gebaseerd op de audit bottlenecks maar specifiek gefilterd op de visie vereisten.
+Concrete lijst van **wat ontbreekt** om van de huidige COCREATORS naar de target architecture te komen. Deze lijst is gebaseerd op de audit bottlenecks maar specifiek gefilterd op de visie vereisten.
 
 ## Gap categorieën
 
@@ -13,7 +13,7 @@ Concrete lijst van **wat ontbreekt** om van de huidige SOLARIF naar de target ar
 
 ### Gap 1: Twee gescheiden runtimes
 
-**Huidig**: `solarif-web` (Next.js) + `cocreatie-daemon` (server.js) als aparte processen met gedupliceerde code.
+**Huidig**: `cocreators-web` (Next.js) + `cocreatie-daemon` (server.js) als aparte processen met gedupliceerde code.
 
 **Target**: één `cocreatie` gateway proces.
 
@@ -171,20 +171,20 @@ Concrete lijst van **wat ontbreekt** om van de huidige SOLARIF naar de target ar
 
 **Target**:
 ```bash
-curl -fsSL https://install.solarif.ai | bash
+curl -fsSL https://install.cocreators.ai | bash
 ```
 
 **Wat ontbreekt**:
 - `install.sh` top-level script die:
   - Detecteer OS
   - Installeer Node.js als niet aanwezig (via Homebrew / apt / etc.)
-  - Clone repo naar `~/solarif/` of `/opt/solarif/`
+  - Clone repo naar `~/cocreators/` of `/opt/cocreators/`
   - `npm install` in `app/` én `cocreatie-cli/` (nu alleen app/)
   - Run `cocreatie-cli/installer.sh`
   - Register service (launchd/systemd)
   - Start service
   - Print URLs
-- Hosting voor `install.sh` op `install.solarif.ai` (or github raw)
+- Hosting voor `install.sh` op `install.cocreators.ai` (or github raw)
 - Versie management (niet random branch checkout, maar een tagged release)
 - Error recovery (als install halfway faalt, cleanup of resume?)
 - SSL / security voor de curl download (signed script?)
@@ -206,12 +206,12 @@ curl -fsSL https://install.solarif.ai | bash
   <plist version="1.0">
   <dict>
     <key>Label</key>
-    <string>ai.solarif.cocreatie</string>
+    <string>ai.cocreators.cocreatie</string>
     <key>ProgramArguments</key>
     <array>
       <string>/usr/local/bin/pm2-runtime</string>
       <string>start</string>
-      <string>/path/to/solarif/ecosystem.config.js</string>
+      <string>/path/to/cocreators/ecosystem.config.js</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -223,13 +223,13 @@ curl -fsSL https://install.solarif.ai | bash
 - Systemd unit template voor Linux:
   ```ini
   [Unit]
-  Description=SOLARIF cocreatie gateway
+  Description=COCREATORS cocreatie gateway
   After=network.target
   
   [Service]
   Type=forking
-  User=solarif
-  ExecStart=/usr/bin/pm2 start /opt/solarif/ecosystem.config.js
+  User=cocreators
+  ExecStart=/usr/bin/pm2 start /opt/cocreators/ecosystem.config.js
   ExecStop=/usr/bin/pm2 stop all
   Restart=on-failure
   
@@ -288,7 +288,7 @@ curl -fsSL https://install.solarif.ai | bash
 
 **Huidig**: `/update` command bestaat in `bin/cocreatie` — git pull + build + pm2 reload. Alleen via terminal.
 
-**Target**: "Bob, update SOLARIF" in Admin Chat → gateway runt update flow → streamt progress terug.
+**Target**: "Bob, update COCREATORS" in Admin Chat → gateway runt update flow → streamt progress terug.
 
 **Wat ontbreekt**:
 - `/api/cocreatie/update/route.ts` — triggert git pull + build + reload

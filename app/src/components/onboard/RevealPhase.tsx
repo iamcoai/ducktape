@@ -29,6 +29,9 @@ export function RevealPhase({
     return spec ? `${spec.name} — ${spec.intro}` : '';
   }, [revealedIndex, founder.intro]);
 
+  const TYPING_MS_PER_CHAR = 45;
+  const READ_PAUSE_MS = 2200;
+
   // Typewriter
   useEffect(() => {
     if (typingRef.current) clearInterval(typingRef.current);
@@ -41,22 +44,23 @@ export function RevealPhase({
       if (i >= currentLine.length) {
         if (typingRef.current) clearInterval(typingRef.current);
       }
-    }, 18);
+    }, TYPING_MS_PER_CHAR);
     return () => {
       if (typingRef.current) clearInterval(typingRef.current);
     };
   }, [currentLine]);
 
-  // Auto-advance
+  // Auto-advance — wait for typewriter + read pause
   useEffect(() => {
     if (!autoPlaying) return;
     if (revealedIndex > SPECIALISTS.length) return;
-    const delay = revealedIndex === 0 ? 2600 : 1900;
+    const typingMs = currentLine.length * TYPING_MS_PER_CHAR;
+    const delay = typingMs + READ_PAUSE_MS;
     const id = setTimeout(() => {
       setRevealedIndex((i) => Math.min(i + 1, SPECIALISTS.length));
     }, delay);
     return () => clearTimeout(id);
-  }, [revealedIndex, autoPlaying]);
+  }, [revealedIndex, autoPlaying, currentLine]);
 
   const allRevealed = revealedIndex >= SPECIALISTS.length;
 

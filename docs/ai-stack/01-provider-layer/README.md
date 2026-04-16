@@ -1,6 +1,6 @@
 # Provider Layer
 
-De provider layer is de kern van SOLARIF's AI agnostic architectuur. Het is de laag tussen "user wil een chat sturen met model X" en "HTTP POST naar provider endpoint Y met credential Z".
+De provider layer is de kern van COCREATORS's AI agnostic architectuur. Het is de laag tussen "user wil een chat sturen met model X" en "HTTP POST naar provider endpoint Y met credential Z".
 
 ## Files in deze laag
 

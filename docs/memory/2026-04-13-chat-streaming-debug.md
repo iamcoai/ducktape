@@ -41,7 +41,7 @@ De client stuurde een **stale userId** via Socket.IO naar de server. Na een DB r
 
 ## Als Het Probleem TERUGKOMT — Debug Checklist
 
-1. **Check server log**: `tail -30 /tmp/solarif-server.log | grep -E "userId|401|Missing|error|soul"`
+1. **Check server log**: `tail -30 /tmp/cocreators-server.log | grep -E "userId|401|Missing|error|soul"`
    - Zie je `Missing Authentication header`? → userId is fout of ProviderConnection mist
    - Zie je `No User found`? → stale userId
    - Zie je `Foreign key constraint`? → overlay probeert sessie aan te maken met stale userId
@@ -57,7 +57,7 @@ De client stuurde een **stale userId** via Socket.IO naar de server. Na een DB r
 
 4. **Check of `socket.data.authenticatedUserId` gezet wordt**: zoek in `server.ts` naar waar de socket auth middleware de userId zet. Dit moet VOOR de `chat:join` handler gebeuren.
 
-5. **Check de turn executor output**: `tail -50 /tmp/solarif-server.log | grep "turn complete"`
+5. **Check de turn executor output**: `tail -50 /tmp/cocreators-server.log | grep "turn complete"`
    - `errors=0` maar lege content? → LLM call faalde silent (401/403)
    - `errors=1`? → check de error message erboven
 

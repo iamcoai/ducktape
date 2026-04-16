@@ -5,8 +5,8 @@ const KEY_LENGTH = 32;
 const IV_LENGTH = 16;
 
 function getEncryptionKey(): Buffer {
-  const secret = process.env.NEXTAUTH_SECRET || 'solarif-default-encryption-key';
-  const salt = Buffer.from('solarif-static-salt-v1');
+  const secret = process.env.NEXTAUTH_SECRET || 'cocreators-default-encryption-key';
+  const salt = Buffer.from('cocreators-static-salt-v1');
   return scryptSync(secret, salt, KEY_LENGTH);
 }
 

@@ -58,7 +58,7 @@ Het complete visuele overzicht van hoe alle componenten samenhangen. Dit duplice
  │                              PM2 PROCESS MANAGER                                   │
  │                                                                                      │
  │   ┌──────────────────────────────┐        ┌──────────────────────────────┐         │
- │   │   solarif-web                │        │   cocreatie-daemon           │         │
+ │   │   cocreators-web                │        │   cocreatie-daemon           │         │
  │   │   PM2 name                   │        │   PM2 name                   │         │
  │   │   Next.js 15 @ :3000         │        │   server.js @ :18800         │         │
  │   │                              │        │                              │         │
@@ -183,7 +183,7 @@ Het complete visuele overzicht van hoe alle componenten samenhangen. Dit duplice
  ┌──────────────────────────────────────────────────────────────────────────────────┐
  │                          EXTERNE AI PROVIDERS                                      │
  │                                                                                      │
- │  solarif-web →                                                                      │
+ │  cocreators-web →                                                                      │
  │    chatgpt.com/backend-api          (pi-ai-adapter OAuth Codex)                    │
  │    api.openai.com/v1                (@ai-sdk/openai API key)                       │
  │    api.anthropic.com/v1             (@ai-sdk/anthropic)                            │
@@ -208,7 +208,7 @@ Het complete visuele overzicht van hoe alle componenten samenhangen. Dit duplice
 
 ## Kernobservaties
 
-1. **Twee gescheiden pad naar de database** — `solarif-web` via Prisma, `cocreatie-daemon` via sqlite3 CLI shell
+1. **Twee gescheiden pad naar de database** — `cocreators-web` via Prisma, `cocreatie-daemon` via sqlite3 CLI shell
 2. **Twee gescheiden provider routing implementaties** — geen gedeelde code
 3. **De daemon delegeert niet terug naar de web** — volledig standalone, kan ook functioneren zonder web
 4. **Claude Code / claude-private buiten de repo** — `bin/cocreatie` heeft een externe CLI dependency voor interactieve modus

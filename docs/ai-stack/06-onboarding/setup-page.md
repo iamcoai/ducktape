@@ -172,14 +172,14 @@ Na afloop van de wizard: stap wordt `complete`.
 
 ### Stap 5: `complete` — klaar
 
-**UI**: success card met "SOLARIF is klaar" + CTA naar dashboard.
+**UI**: success card met "COCREATORS is klaar" + CTA naar dashboard.
 
 ```typescript
 <Card>
   <CardHeader>
     <Sparkles />
     <CardTitle>Klaar!</CardTitle>
-    <CardDescription>SOLARIF is opgezet en klaar voor gebruik.</CardDescription>
+    <CardDescription>COCREATORS is opgezet en klaar voor gebruik.</CardDescription>
   </CardHeader>
   <CardContent>
     <Button onClick={() => router.push('/dashboard')}>

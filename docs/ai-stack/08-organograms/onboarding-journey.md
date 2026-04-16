@@ -1,6 +1,6 @@
 # Onboarding Journey — van curl install tot eerste AI antwoord
 
-Het complete pad dat een nieuwe SOLARIF user doorloopt, van infrastructuur setup tot eerste chat message. Dit combineert de installer flow + /setup + smart onboarding wizard.
+Het complete pad dat een nieuwe COCREATORS user doorloopt, van infrastructuur setup tot eerste chat message. Dit combineert de installer flow + /setup + smart onboarding wizard.
 
 ## Full journey
 
@@ -10,7 +10,7 @@ Het complete pad dat een nieuwe SOLARIF user doorloopt, van infrastructuur setup
 └───────────────────────┬──────────────────────────────────────────────┘
                         │
                         │ [0] Git clone (handmatig of via curl script)
-                        │     git clone https://github.com/.../solarif
+                        │     git clone https://github.com/.../cocreators
                         │
                         │     (npm install in cocreatie-cli/ NIET automatic
                         │      voor de daemon — gap in installer)
@@ -50,7 +50,7 @@ Het complete pad dat een nieuwe SOLARIF user doorloopt, van infrastructuur setup
 │         (~30-60 sec, Next.js production build)                        │
 │                                                                        │
 │   [7/8] PM2 Start                                                      │
-│         pm2 start ecosystem.config.js --only solarif-web              │
+│         pm2 start ecosystem.config.js --only cocreators-web              │
 │         pm2 start ecosystem.config.js --only cocreatie-daemon         │
 │         pm2 save                                                      │
 │                                                                        │
@@ -254,7 +254,7 @@ Het complete pad dat een nieuwe SOLARIF user doorloopt, van infrastructuur setup
 ┌──────────────────────────────────────────────────────────────────────┐
 │   setup/page.tsx: step = 'complete'                                   │
 │                                                                        │
-│   Success screen: "SOLARIF is klaar"                                  │
+│   Success screen: "COCREATORS is klaar"                                  │
 │                                                                        │
 │   [ Naar dashboard → ]                                                │
 └───────────────────────┬──────────────────────────────────────────────┘
@@ -339,7 +339,7 @@ Het complete pad dat een nieuwe SOLARIF user doorloopt, van infrastructuur setup
 5. **SSE crawl buffering bug** — Next.js 15 dev proxy buffert de fetch ReadableStream. Er is een polling workaround maar niet stable (uit CLAUDE.md Known Issues)
 6. **macOS-only browser open** — `open` command werkt niet op Linux
 7. **Geen pm2 startup** — na server reboot zijn processen weg
-8. **Geen rollback** — als iets halverwege faalt, SOLARIF is in een broken state
+8. **Geen rollback** — als iets halverwege faalt, COCREATORS is in een broken state
 9. **OAuth requires DNS resolution** — als user op een VPS met alleen IP werkt, moet hij NEXTAUTH_URL tunnelen naar een public hostname
 
 ## Cross-references

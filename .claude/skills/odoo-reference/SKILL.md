@@ -4,7 +4,7 @@ description: Odoo ERP architectuur patterns — module systeem, ORM, security, m
 version: 1.0.0
 ---
 
-# Odoo Reference — Architectuur Patterns voor SOLARIF
+# Odoo Reference — Architectuur Patterns voor COCREATORS
 
 ## Wanneer gebruiken
 - Klant-customisatie features bouwen (agents, knowledge, projecten aanpassen)
@@ -26,7 +26,7 @@ Elke Odoo "app" is een mapje met een `__manifest__.py` die ALLES declareert: naa
 
 **Reference:** `odoo-reference/addons/sale/__manifest__.py`
 
-**SOLARIF equivalent:** `ClientSandboxConfig` + `AgentCheckpoint` + Plugin model
+**COCREATORS equivalent:** `ClientSandboxConfig` + `AgentCheckpoint` + Plugin model
 
 ### 2. Inheritance Without Breaking (_inherit)
 Odoo modules extenden bestaande models zonder het origineel te wijzigen. `_inherit = 'sale.order'` voegt velden/methodes toe aan het bestaande model.
@@ -49,7 +49,7 @@ Odoo definieert rechten in `ir.model.access.csv` — per model, per groep, CRUD 
 
 **Reference:** `odoo-reference/addons/sale/security/ir.model.access.csv`
 
-**SOLARIF equivalent:** `permission-policy.ts` + `AccessGrant` model
+**COCREATORS equivalent:** `permission-policy.ts` + `AccessGrant` model
 
 ### 4. Migration Scripts (Pre/Post/End)
 Odoo modules hebben `migrations/{version}/pre-*.py` en `post-*.py` scripts die draaien bij upgrades.
@@ -76,19 +76,19 @@ Odoo dumpt naar ZIP: `dump.sql` + `manifest.json` (versies van alle modules) + `
 ```
 Laag 1: Model ACL (ir.model.access.csv)
   → Wie mag CRUD op welk model?
-  → SOLARIF: permission-policy.ts tool requirements
+  → COCREATORS: permission-policy.ts tool requirements
 
 Laag 2: Record Rules (ir.rule met domain filters)
   → Welke records mag je zien? (bv. alleen je eigen)
-  → SOLARIF: AccessGrant per resource
+  → COCREATORS: AccessGrant per resource
 
 Laag 3: Field Groups (per veld wie het mag zien)
   → Gevoelige velden verbergen per rol
-  → SOLARIF: ClientSandboxConfig.blockedTools
+  → COCREATORS: ClientSandboxConfig.blockedTools
 
 Laag 4: Safe Eval (sandboxed code execution)
   → Geen imports, geen __dunder__, bytecode whitelist
-  → SOLARIF: agent tool whitelist + permission modes
+  → COCREATORS: agent tool whitelist + permission modes
 ```
 
 ## Dependency Graph (hoe Odoo modules laadt)
@@ -100,7 +100,7 @@ Phase 1: modules gesorteerd op (depth, naam)
   test modules laden NA hun dependencies
 ```
 
-**SOLARIF equivalent:** Agent dependencies via `knowledgeIds` en `parentId`. Agent met parentId laadt NA parent agent.
+**COCREATORS equivalent:** Agent dependencies via `knowledgeIds` en `parentId`. Agent met parentId laadt NA parent agent.
 
 ## Key Files in odoo-reference/
 

@@ -47,7 +47,7 @@ export function SpecialistCard({
           <>
             <div className="relative h-full w-full">
               <Image
-                src={spec.image}
+                src={`/api/team-image/${spec.id}`}
                 alt={spec.name}
                 fill
                 sizes="(max-width:768px) 50vw, 20vw"

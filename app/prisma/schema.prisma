@@ -59,6 +59,8 @@ model User {
   crmAttributesCreated    CrmAttribute[]         @relation("CrmAttributeCreator")
   crmSavedViews           CrmSavedView[]         @relation("CrmSavedViewOwner")
   personalAccessTokens    PersonalAccessToken[]
+  portraitVariantsCreated CharacterPortraitVariant[] @relation("CreatedPortraitVariants")
+  clipVariantsCreated     CharacterClipVariant[]     @relation("CreatedClipVariants")
   // Soul System — UserContext fields used by assembleSystemPrompt()
   userRole                String?
   userLanguage            String                 @default("nl")
@@ -69,6 +71,7 @@ model User {
   // Unified Onboarding
   onboardingCompleted     Boolean                @default(false)
   onboardingStep          String?                // "phase1:account" format for crash recovery
+  skippedOnboardingSteps  String?                // JSON array of { step, skippedAt, reason } — trackt welke fases de user heeft overgeslagen zodat Co-CEO Overlay ze later kan heropnemen
   companyIntelligence     CompanyIntelligence?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
@@ -1577,7 +1580,7 @@ model BranchTemplate {
 }
 
 // HR / Employees
-// In SOLARIF is Employee de interne operationele projectie van een User.
+// In COCREATORS is Employee de interne operationele projectie van een User.
 // Contact blijft een aparte externe business-entiteit voor CRM/commercie.
 
 model Employee {
@@ -1999,7 +2002,7 @@ model Contact {
   linkedin           String?                    // LinkedIn handle or URL
   twitter            String?                    // Twitter/X handle
   twitterFollowerCount Int?                     // Cached follower count (AI-refreshable)
-  domains            String?                    // JSON array: ["solarif.com", "solarif.nl"]
+  domains            String?                    // JSON array: ["cocreators.com", "cocreators.nl"]
   foundationDate     DateTime?                  // Founded on (year-only UI)
   estimatedArr       Float?                     // Estimated ARR in EUR
   fundingRaised      Float?                     // Total funding raised in EUR
@@ -2770,4 +2773,323 @@ model CompanyIntelligence {
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+// ── Portrait Studio ─────────────────────────────────────────────────────
+// Admin tool for regenerating AI-employee portraits (images) + intro clips
+// (videos). Providers: OpenAI gpt-image-1.5, Seedream 4.5 via fal.ai,
+// Seedance 2.0 via fal.ai. Variants persist for audit + revert.
+
+/// One row per character that has an admin-generated active portrait.
+/// Falls back to static /team/{id}.png when absent.
+model CharacterPortrait {
+  id            String    @id @default(cuid())
+  characterId   String    @unique
+  variantId     String
+  promotedAt    DateTime  @default(now())
+  promotedById  String?
+  previousId    String?
+  metadata      Json?
+
+  variant       CharacterPortraitVariant @relation(fields: [variantId], references: [id])
+
+  @@index([characterId])
+}
+
+/// One row per generated candidate image variant.
+model CharacterPortraitVariant {
+  id              String   @id @default(cuid())
+  batchId         String
+  characterId     String
+  storageKey      String
+  previewKey      String?
+  provider        String
+  model           String
+  size            String
+  quality         String
+  moderation      String
+  inputFidelity   String
+  promptSystem    String
+  promptCharacter String
+  promptScene     String
+  referenceKeys   Json
+  costCents       Int
+  latencyMs       Int
+  status          String   @default("pending_review")
+  moderationResult Json?
+  rawResponse     Json?
+  createdAt       DateTime @default(now())
+  createdById     String?
+
+  createdBy       User?    @relation("CreatedPortraitVariants", fields: [createdById], references: [id])
+  portraits       CharacterPortrait[]
+
+  @@index([characterId, createdAt])
+  @@index([batchId])
+  @@index([status])
+  @@index([provider])
+}
+
+/// One row per character with an admin-generated active intro clip.
+model CharacterClip {
+  id            String    @id @default(cuid())
+  characterId   String    @unique
+  variantId     String
+  promotedAt    DateTime  @default(now())
+  promotedById  String?
+  previousId    String?
+  metadata      Json?
+
+  variant       CharacterClipVariant @relation(fields: [variantId], references: [id])
+
+  @@index([characterId])
+}
+
+/// One row per generated candidate video clip variant.
+model CharacterClipVariant {
+  id              String   @id @default(cuid())
+  batchId         String
+  characterId     String
+  storageKey      String
+  previewKey      String?
+  provider        String
+  model           String
+  resolution      String
+  durationSec     Int
+  tier            String
+  promptMotion    String
+  startImageKey   String
+  endImageKey     String?
+  audio           Boolean  @default(false)
+  costCents       Int
+  latencyMs       Int
+  status          String   @default("pending_review")
+  rawResponse     Json?
+  createdAt       DateTime @default(now())
+  createdById     String?
+
+  createdBy       User?    @relation("CreatedClipVariants", fields: [createdById], references: [id])
+  clips           CharacterClip[]
+
+  @@index([characterId, createdAt])
+  @@index([batchId])
+  @@index([status])
+  @@index([provider])
+}
+
+/// Per-user daily spend tracker across all providers + modalities.
+/// Cap enforced in API route. breakdownByProvider is a Json map.
+model PortraitBudget {
+  userId              String
+  date                String   // "YYYY-MM-DD" UTC
+  spentCents          Int      @default(0)
+  capCents            Int      @default(5000)
+  breakdownByProvider Json?
+  updatedAt           DateTime @updatedAt
+
+  @@id([userId, date])
+}
+
+/// Character Identity System — the structured DNA record that the Character
+/// Creator UI edits. One row per character (built-in id like "alex" OR a
+/// custom Character.id). Replaces the old natural-language SEEDS[id] record.
+/// `buildIdentityPrompt()` reads this and composes 7 modular prompt blocks.
+///
+/// Schema matches the v2 JSON spec Chris dictated: identity_profile +
+/// identity_lock + differentiation_rules + reference_stack_policy +
+/// role_object + variant_intent_defaults + negative_constraints.
+model CharacterIdentity {
+  id                        String   @id @default(cuid())
+  characterId               String   @unique
+  styleLockVersion          String   @default("cocreators-mkb-clay-v3")
+
+  // identity_profile
+  displayName               String
+  role                      String
+  department                String?
+  ageBand                   String?
+  genderExpression          String?
+  culturalSignal            String?
+  faceShape                 String?
+  skinTone                  String?
+  hairColor                 String?
+  hairStyle                 String?
+  hairTexture               String?
+  eyesDescription           String?
+  expressionBaseline        String?
+  buildType                 String?
+  presence                  String?
+  wardrobeArchetype         String?
+  signaturePalettePrimary   String?
+  signaturePaletteSecondary String?
+  signaturePaletteAccent    String?
+
+  // identity_lock — preservation strength per axis
+  lockFace                  String   @default("strict")
+  lockHair                  String   @default("strict")
+  lockBuild                 String   @default("medium")
+  lockWardrobe              String   @default("medium")
+  lockPalette               String   @default("medium")
+  lockExpression            String   @default("soft")
+
+  // differentiation_rules
+  mustNotOverlapWith        Json?
+  silhouetteType            String?
+  hairUniqueness            String?
+  outfitUniqueness          String?
+  objectUniqueness          String?
+
+  // reference_stack_policy — what each slot represents
+  refSlot1Type              String   @default("primary_identity_anchor")
+  refSlot2Type              String   @default("outfit_anchor")
+  refSlot3Type              String   @default("pose_or_object_anchor")
+  refSlot4Type              String   @default("optional_expression_anchor")
+
+  // role_object — exact 1 object per character
+  roleObjectRequired        Boolean  @default(true)
+  roleObjectExactCount      Int      @default(1)
+  roleObjectName            String?
+  roleObjectVariant         String?
+  roleObjectMustBeHeld      Boolean  @default(true)
+
+  // variant_intent_defaults — seeds the Scene panel (presentation-regie layer)
+  defaultPose               String?
+  defaultAction             String?
+  defaultCrop               String?
+  defaultLighting           String?
+  defaultBackgroundGradient Json?
+  defaultMood               String?
+  defaultCameraAngle        String?
+  defaultExpressionIntensity String?
+  defaultObjectPresentation String?
+  defaultGradientStyle      String?
+  defaultOutfitVariation    String?
+
+  // allowed_scene_options — role-safe whitelist per character. Null means all.
+  allowedPoses                  Json?
+  allowedActions                Json?
+  allowedLightings              Json?
+  allowedCrops                  Json?
+  allowedMoods                  Json?
+  allowedCameraAngles           Json?
+  allowedExpressionIntensities  Json?
+  allowedObjectPresentations    Json?
+
+  // negative_constraints — per-character additions on top of global set
+  extraNegativeConstraints  Json?
+
+  // Semantic anchors — pointers to promoted variants (filled over time)
+  identityAnchorVariantId    String?
+  outfitAnchorVariantId      String?
+  poseObjectAnchorVariantId  String?
+  expressionAnchorVariantId  String?
+
+  notes                     String?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+  createdById               String?
+
+  @@index([characterId])
+}
+
+/// Character Identity Pack — a batch of angle / pose / expression shots that
+/// share one identity lock. Used for Higgsfield character rigs + Seedance i2v.
+/// Each pack groups N `CharacterIdentityPackShot` rows, each of which points
+/// at a `CharacterPortraitVariant`.
+model CharacterIdentityPack {
+  id              String   @id @default(cuid())
+  characterId     String
+  name            String
+  preset          String   // "basic" | "standard" | "full_turnaround"
+  expressionSet   String   // "minimal" | "standard" | "full"
+  outputMode      String   // "portrait" | "fullbody" | "higgsfield"
+  higgsfieldOptimized Boolean @default(false)
+  status          String   @default("running")
+  shotCount       Int
+  completedCount  Int      @default(0)
+  costCents       Int      @default(0)
+  provider        String?
+  metadata        Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  createdById     String?
+
+  shots           CharacterIdentityPackShot[]
+
+  @@index([characterId, createdAt])
+  @@index([status])
+}
+
+/// One shot inside an identity pack — carries its angle/pose/expression tag
+/// and (once generated) points at the concrete CharacterPortraitVariant row.
+model CharacterIdentityPackShot {
+  id          String   @id @default(cuid())
+  packId      String
+  shotName    String   // stable slug: "front", "three_quarter_left", ...
+  ordinal     Int
+  angle       String
+  pose        String
+  expression  String
+  prompt      String
+  variantId   String?
+  status      String   @default("pending") // pending | running | done | failed
+  costCents   Int      @default(0)
+  latencyMs   Int?
+  reason      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  pack        CharacterIdentityPack @relation(fields: [packId], references: [id], onDelete: Cascade)
+
+  @@index([packId])
+  @@index([status])
+}
+
+// ── v2 stubs (NOT used in v1; present so the migration covers them) ──────
+
+/// v2: Custom AI employees beyond the 16 built-ins.
+model Character {
+  id             String   @id
+  name           String
+  role           String
+  title          String
+  tagline        String
+  pronoun        String
+  experience     String
+  personality    String
+  signatureMoves Json
+  colorDominant  String
+  colorSecondary String
+  colorAccent    String
+  isBuiltIn      Boolean  @default(false)
+  isPublished    Boolean  @default(false)
+  publishedAt    DateTime?
+  soulTemplate   String?
+  createdAt      DateTime @default(now())
+  createdById    String?
+  updatedAt      DateTime @updatedAt
+
+  @@index([isPublished])
+}
+
+/// v2: Provisional work-in-progress character.
+model CharacterDraft {
+  id             String   @id @default(cuid())
+  workingId      String?
+  name           String?
+  role           String?
+  title          String?
+  tagline        String?
+  pronoun        String?
+  experience     String?
+  personality    String?
+  signatureMoves Json?
+  colorDominant  String?
+  colorSecondary String?
+  colorAccent    String?
+  notes          String?
+  ownerId        String
+  publishedAsId  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }

@@ -4,7 +4,7 @@ De **tweede** onboarding laag: na provider setup wordt een AI-driven workspace g
 
 ## Doel
 
-Van een **lege SOLARIF install** naar een **volledig opgezette bedrijfs-workspace** in 10 minuten, met:
+Van een **lege COCREATORS install** naar een **volledig opgezette bedrijfs-workspace** in 10 minuten, met:
 - Business profile uit website scrape
 - Branche detection + 3-5 branche-specifieke knowledge docs
 - 4 universele agents + 2-3 branche-specifieke agents
@@ -12,7 +12,7 @@ Van een **lege SOLARIF install** naar een **volledig opgezette bedrijfs-workspac
 - Brand colors + tone of voice
 - Eerste suggested actie
 
-**Doelgroep**: MKB ondernemer die SOLARIF net heeft geïnstalleerd en overweldigd is door een lege interface. Smart onboarding geeft een "klaar voor gebruik" ervaring.
+**Doelgroep**: MKB ondernemer die COCREATORS net heeft geïnstalleerd en overweldigd is door een lege interface. Smart onboarding geeft een "klaar voor gebruik" ervaring.
 
 ## De 11 componenten
 
@@ -309,10 +309,10 @@ Process (sequentially):
 
 ### Universele docs (hardcoded)
 
-`UNIVERSAL_DOCS` = 8 tutorials over SOLARIF platform zelf. Uit `lib/branch-templates.ts`:
+`UNIVERSAL_DOCS` = 8 tutorials over COCREATORS platform zelf. Uit `lib/branch-templates.ts`:
 
 Ongeveer:
-1. Welkom bij SOLARIF
+1. Welkom bij COCREATORS
 2. Hoe werkt de AI chat
 3. Kennisbank gebruiken
 4. Projecten en kanban

@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     // Create default brand config
     await prisma.brandConfig.create({
       data: {
-        companyName: 'SOLARIF',
+        companyName: 'COCREATORS',
         primaryColor: '#0066FF',
         secondaryColor: '#1A1A2E',
         toneOfVoice: 'Professioneel, innovatief en toegankelijk. Gebruik heldere taal die gebruikers versterkt.',

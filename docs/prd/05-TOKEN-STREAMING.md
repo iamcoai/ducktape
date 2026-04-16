@@ -1,7 +1,7 @@
-# TOKEN STREAMING SESSIONS PRD — SOLARIF AI Native Workspace
+# TOKEN STREAMING SESSIONS PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
-Token streaming is the core communication mechanism between the SOLARIF frontend and AI models via OpenRouter. Inspired by OpenClaw's gateway streaming and Open-WebUI's multi-model chat, this system provides real-time, token-by-token response rendering with full session management.
+Token streaming is the core communication mechanism between the COCREATORS frontend and AI models via OpenRouter. Inspired by OpenClaw's gateway streaming and Open-WebUI's multi-model chat, this system provides real-time, token-by-token response rendering with full session management.
 
 ## 2. Architecture
 

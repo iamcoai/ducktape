@@ -236,7 +236,7 @@ De pricing display gebruikt `formatPrice()`:
 **Bronnen van pricing**:
 - Primary: `model.pricing.prompt` / `.completion` uit OpenRouter API response
 - Formatter: per-token → per-1M tokens display
-- **Let op**: deze waarden worden **niet** in de SOLARIF DB opgeslagen. Ze zijn alleen voor display. De actuele cost berekening voor billing gebruikt de 3 gedupliceerde tables (zie `../03-models/pricing.md` — audit bottleneck #1).
+- **Let op**: deze waarden worden **niet** in de COCREATORS DB opgeslagen. Ze zijn alleen voor display. De actuele cost berekening voor billing gebruikt de 3 gedupliceerde tables (zie `../03-models/pricing.md` — audit bottleneck #1).
 
 ## Observaties
 

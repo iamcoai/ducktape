@@ -13,7 +13,7 @@ Het betekent expliciet:
 
 ## Harde opdracht
 
-Chris wil dat Paperclip open-source code zo letterlijk mogelijk in SOLARIF wordt geïntegreerd:
+Chris wil dat Paperclip open-source code zo letterlijk mogelijk in COCREATORS wordt geïntegreerd:
 
 - frontend pages
 - componenten
@@ -79,7 +79,7 @@ Vanaf `continue 2` geldt:
 Niet toegestaan:
 
 - een pagina opnieuw schrijven terwijl de Paperclip variant al bestaat
-- eerst een simpeler SOLARIF variant maken
+- eerst een simpeler COCREATORS variant maken
 - opnieuw abstraheren als dat de reference structuur uitwist
 
 ## Uitvoervolgorde
@@ -111,4 +111,4 @@ Als `continue 2` wordt gezegd:
 
 - open eerst de Paperclip reference `Inbox.tsx`
 - inventariseer exacte directe dependencies
-- begin daarna met letterlijke transplant naar SOLARIF route `app/src/app/inbox/page.tsx`
+- begin daarna met letterlijke transplant naar COCREATORS route `app/src/app/inbox/page.tsx`

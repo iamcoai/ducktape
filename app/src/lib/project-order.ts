@@ -1,7 +1,7 @@
 import type { ProjectSummary } from '@/lib/api/projects';
 
-export const PROJECT_ORDER_UPDATED_EVENT = 'solarif:project-order-updated';
-const PROJECT_ORDER_STORAGE_PREFIX = 'solarif.projectOrder';
+export const PROJECT_ORDER_UPDATED_EVENT = 'cocreators:project-order-updated';
+const PROJECT_ORDER_STORAGE_PREFIX = 'cocreators.projectOrder';
 const ANONYMOUS_USER_ID = 'anonymous';
 
 type ProjectOrderUpdatedDetail = {

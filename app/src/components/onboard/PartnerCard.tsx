@@ -49,7 +49,7 @@ export function PartnerCard({
             style={{ borderColor: color.dominant }}
           >
             <Image
-              src={founder.image}
+              src={`/api/team-image/${founder.id}`}
               alt={founder.name}
               fill
               sizes="12rem"

@@ -162,7 +162,7 @@ await fetch('/api/auth/provider/apikey', {
 
 De `metadata` JSON wordt opgeslagen in `ProviderConnection.metadata` en later gelezen door `provider-routing.ts:46-54` om de baseUrl te overriden.
 
-**Dit is de enige manier om Ollama / LM Studio te verbinden** in de huidige SOLARIF. Maar:
+**Dit is de enige manier om Ollama / LM Studio te verbinden** in de huidige COCREATORS. Maar:
 - De UI documenteert dit niet expliciet ("voor Ollama: zet base URL op http://localhost:11434/v1")
 - Er is geen model discovery — admin moet model IDs blind typen in de chat
 - De `apiType` blijft `openai-completions` wat prima werkt voor Ollama's `/v1` endpoint

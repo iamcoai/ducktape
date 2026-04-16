@@ -1,5 +1,5 @@
 ═══════════════════════════════════════════════════════════
-SOLARIF ONBOARDING TEST SCORECARD
+COCREATORS ONBOARDING TEST SCORECARD
 ═══════════════════════════════════════════════════════════
 Test Usecase:    Driftawave — https://driftawave.com
 Test Datum:      2026-04-13 22:25

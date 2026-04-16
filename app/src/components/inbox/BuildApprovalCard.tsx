@@ -50,7 +50,7 @@ export function BuildApprovalCard({
   const char = getCharacterById(charId);
   const meta = char ? getCharacterMeta(char) : null;
   const color = meta?.colorDominant || '#3BA7E0';
-  const image = meta?.image || '/team/alex.png';
+  const image = meta?.image || '/api/team-image/alex';
   const name = meta?.characterName || payload.agentName || 'Agent';
 
   const isActionable = status.toUpperCase() === 'PENDING';

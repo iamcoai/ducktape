@@ -1,28 +1,28 @@
 # Vision + Gap Analysis
 
-De target state voor SOLARIF's AI stack zoals Chris (founder) het heeft geformuleerd, en de gap tussen dat en de huidige staat.
+De target state voor COCREATORS's AI stack zoals Chris (founder) het heeft geformuleerd, en de gap tussen dat en de huidige staat.
 
 ## Kern visie (in Chris's woorden, 9 april 2026)
 
-> "Ik wil gewoon een cocreatie cli die draait, de solarif werkplek die erop leunt en alle functies van openwebui en openclaw voor de mkb ondernemer met ALLE functionaliteiten die we nu hebben in het solarif platform terwijl de 'eindklant/mkb ondernemer' niks hoeft te doen erna in de terminal / CLI"
+> "Ik wil gewoon een cocreatie cli die draait, de cocreators werkplek die erop leunt en alle functies van openwebui en openclaw voor de mkb ondernemer met ALLE functionaliteiten die we nu hebben in het cocreators platform terwijl de 'eindklant/mkb ondernemer' niks hoeft te doen erna in de terminal / CLI"
 
 ## Vertaald naar concreet
 
 Een MKB ondernemer:
 
-1. **Installeert SOLARIF via één curl command**: `curl -fsSL https://install.solarif.ai | bash`
+1. **Installeert COCREATORS via één curl command**: `curl -fsSL https://install.cocreators.ai | bash`
 2. **Dat command bootstrapt alles**: Node indien nodig, clone, install, DB, build, service registry
 3. **Registreert `cocreatie` als systeem service**: launchd op Mac, systemd op Linux. 24/7 draaiend op boot.
 4. **Opent automatisch de browser** op `http://localhost:3000`
 5. **Doet de rest in de browser**: account, provider setup, onboarding, dagelijks gebruik
 6. **Gebruikt nooit meer de terminal** na de install
-7. **Beheert alles via Admin Chat in de browser**: "Bob, voeg Anthropic toe", "Bob, update SOLARIF", "Bob, check of alles werkt"
+7. **Beheert alles via Admin Chat in de browser**: "Bob, voeg Anthropic toe", "Bob, update COCREATORS", "Bob, check of alles werkt"
 
 ## Kernverandering: `cocreatie` is de gateway
 
 In de huidige staat:
 - `cocreatie` = bash wrapper + aparte daemon + externe `claude` CLI delegate
-- `solarif-web` = Next.js web app
+- `cocreators-web` = Next.js web app
 - Deze zijn losgekoppeld (twee processen, twee codebases)
 
 In de target state:
@@ -57,7 +57,7 @@ Uit de vision notes:
 
 - **Sessie van 9 april 2026**: AI agnostic audit + cocreatie-cli analyse
 - **Chris's expliciete formulering** in meerdere iteraties van vragen en clarifications
-- **Vergelijking met OpenClaw + Open-WebUI**: wat ze elk goed doen + wat SOLARIF daarvan kan overnemen
+- **Vergelijking met OpenClaw + Open-WebUI**: wat ze elk goed doen + wat COCREATORS daarvan kan overnemen
 
 ## Status: NIET geïmplementeerd
 

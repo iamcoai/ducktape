@@ -4,7 +4,7 @@
 
 ## Context
 
-De AI medewerkers in SOLARIF zijn text-only chatbots. Ze kunnen praten maar NIETS doen. Dit plan maakt ze tot echte agents die het platform gebruiken.
+De AI medewerkers in COCREATORS zijn text-only chatbots. Ze kunnen praten maar NIETS doen. Dit plan maakt ze tot echte agents die het platform gebruiken.
 
 ## De 5 Gaps (in bouwvolgorde)
 

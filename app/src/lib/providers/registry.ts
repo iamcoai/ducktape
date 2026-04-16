@@ -378,6 +378,18 @@ const PROVIDERS: ProviderDefinition[] = [
     models: ANTHROPIC_MODELS,
   },
   {
+    // fal.ai — gateway to Seedream 4.5 (image) + Seedance 2.0 (video) via ByteDance.
+    // Used by Portrait Studio; image/video only, no chat models surfaced here.
+    id: "fal",
+    name: "fal.ai",
+    group: "recommended",
+    authMethods: ["api-key"],
+    baseUrl: "https://fal.run",
+    apiType: "openai-completions",
+    keyEnvVar: "FAL_KEY",
+    models: [],
+  },
+  {
     id: "google",
     name: "Google",
     group: "recommended",

@@ -2,10 +2,10 @@
 
 ## Context
 
-Chris gaf opdracht om het Multica platform (github.com/multica-ai/multica) volledig te analyseren en de beste patronen te integreren in SOLARIF. Dit werd een 3-fase operatie:
+Chris gaf opdracht om het Multica platform (github.com/multica-ai/multica) volledig te analyseren en de beste patronen te integreren in COCREATORS. Dit werd een 3-fase operatie:
 
 1. **Fase A: Analyse** — 6 parallelle agents analyseerden de hele Multica codebase (828 files, Go backend + Next.js frontend + monorepo). Resultaat: 10 documentatie bestanden in `docs/multica/`.
-2. **Fase B: Gap Analyse** — 4 parallelle agents vergeleken Multica vs SOLARIF op agent system, frontend, backend, en workflow integratie. Vervolgens 3 agents met het "agents als bouwers" perspectief. Resultaat: `MASTER-PLAN-V3.md`.
+2. **Fase B: Gap Analyse** — 4 parallelle agents vergeleken Multica vs COCREATORS op agent system, frontend, backend, en workflow integratie. Vervolgens 3 agents met het "agents als bouwers" perspectief. Resultaat: `MASTER-PLAN-V3.md`.
 3. **Fase C: Implementatie** — Security fixes, agent reliability, dev team characters, tool permissions, orchestratie flow.
 
 ## Wat Er Gebouwd Is
@@ -258,7 +258,7 @@ De flow: Inbox = goedkeuringen. AI Assistenten pagina = overzicht van alle 16 ch
 
 ## Multica Reference Locaties (voor volgende sessie)
 
-| Pattern | Multica Bestand | SOLARIF Target |
+| Pattern | Multica Bestand | COCREATORS Target |
 |---------|----------------|----------------|
 | Git worktree provisioning | `server/internal/daemon/repocache/cache.go` CreateWorktree() | `lib/build/workspace-manager.ts` (nog niet gebouwd) |
 | Scoped execution environment | `server/internal/daemon/execenv/execenv.go` | `lib/build/scoped-tools.ts` (nog niet gebouwd) |

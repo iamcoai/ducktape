@@ -27,7 +27,7 @@ export async function GET() {
 
     // Return as downloadable JSON
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `solarif-backup-${timestamp}.json`;
+    const filename = `cocreators-backup-${timestamp}.json`;
 
     return new NextResponse(JSON.stringify(backup, null, 2), {
       status: 200,

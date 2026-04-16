@@ -265,7 +265,7 @@ function AgentAvatarCard({ card }: { card: MergedCard }) {
   const role = character?.role ?? agent?.role ?? '';
   const tagline = character?.tagline ?? '';
   const title = character?.title ?? '';
-  const image = character?.image ?? null;
+  const image = character?.id ? `/api/team-image/${character.id}` : null;
   const status = normalizeStatus(agent?.status);
   const hasAgent = !!agent;
   const linkHref = character ? `/agents/team/${character.id}` : agent ? `/agents/${agent.id}` : '#';

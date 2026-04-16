@@ -1,7 +1,7 @@
-# USERFLOW PRD — SOLARIF AI Native Workspace
+# USERFLOW PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
-This document describes all user journeys through the SOLARIF workspace, from initial setup through daily usage and admin operations.
+This document describes all user journeys through the COCREATORS workspace, from initial setup through daily usage and admin operations.
 
 ## 2. User Roles
 | Role | Capabilities |

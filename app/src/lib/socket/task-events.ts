@@ -2,7 +2,7 @@
  * Socket.IO task event emitter for AgentLiveCard real-time timeline.
  *
  * Pattern: Multica agent-live-card.tsx (task:message, task:completed, etc.)
- * Adapted for SOLARIF's Socket.IO server + Soul System.
+ * Adapted for COCREATORS's Socket.IO server + Soul System.
  *
  * Events:
  *   task:message   — tool call, tool result, thinking, text, error

@@ -47,6 +47,7 @@ export function StepScrape({ onNext }: { onNext: () => void }) {
   const lastPhaseRef = useRef<string>('');
   const logRef = useRef<HTMLDivElement>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startedRef = useRef(false);
 
   function addLog(text: string, type: LogEntry['type'] = 'info') {
     setLog((prev) => [...prev, { time: timestamp(), text, type }]);
@@ -68,7 +69,8 @@ export function StepScrape({ onNext }: { onNext: () => void }) {
 
   // Start crawl + polling
   useEffect(() => {
-    if (scrapeStatus !== 'idle' || !websiteUrl) return;
+    if (startedRef.current || scrapeStatus !== 'idle' || !websiteUrl) return;
+    startedRef.current = true;
 
     setScrapeStatus('running');
     setCurrentPhase('discovery');
@@ -76,7 +78,6 @@ export function StepScrape({ onNext }: { onNext: () => void }) {
 
     let crawlId: string | null = null;
     let eventIndex = 0;
-    let stopped = false;
 
     (async () => {
       try {
@@ -98,7 +99,7 @@ export function StepScrape({ onNext }: { onNext: () => void }) {
 
         // Poll for events every 600ms
         pollingRef.current = setInterval(async () => {
-          if (stopped || !crawlId) return;
+          if (!crawlId) return;
 
           try {
             const pollRes = await fetch(`/api/admin/crawl?id=${crawlId}&after=${eventIndex}`);
@@ -194,19 +195,38 @@ export function StepScrape({ onNext }: { onNext: () => void }) {
 
         case 'complete': {
           const pages = event.pages as unknown[];
+          const branding = event.branding as Record<string, unknown> | undefined;
+          const contentBlocks = event.contentBlocks as Record<string, unknown> | undefined;
+          const downloadedAssets = (event.downloadedAssets as Array<{ name: string; path: string; src: string }> | undefined) ?? [];
+
           setScrapeData(pages);
+          if (branding || contentBlocks) {
+            useSetupStore.getState().setScrapeAssets({
+              ...(branding ? { branding } : {}),
+              ...(contentBlocks ? { contentBlocks } : {}),
+            });
+          }
+          if (downloadedAssets.length > 0) {
+            useSetupStore.getState().setDownloadedAssets(downloadedAssets);
+          }
+
           setScrapeStatus('done');
-          addLog(`✅ Klaar! ${pages.length} pagina's geanalyseerd`, 'success');
+          addLog(`✅ Klaar! ${pages.length} pagina's geanalyseerd, ${downloadedAssets.length} assets gedownload`, 'success');
           setCurrentPhase('done');
           if (pollingRef.current) clearInterval(pollingRef.current);
 
-          // Persist scrape data to backend for LLM document synthesis later
+          // Persist scrape data + enrichment to backend for seed-sources + seed-documents
           fetch('/api/onboarding/intelligence', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               scrapeData: pages,
               websiteUrl: useSetupStore.getState().websiteUrl,
+              scrapeAssets: {
+                ...(branding ? { branding } : {}),
+                ...(contentBlocks ? { contentBlocks } : {}),
+                ...(downloadedAssets.length > 0 ? { downloadedAssets } : {}),
+              },
             }),
           }).catch(() => {});
           break;
@@ -221,10 +241,12 @@ export function StepScrape({ onNext }: { onNext: () => void }) {
       }
     }
 
-    return () => {
-      stopped = true;
-      if (pollingRef.current) clearInterval(pollingRef.current);
-    };
+    // NOTE: no cleanup here. React 18 strict mode double-mounts would cancel
+    // the polling on first unmount, and the startedRef guard prevents the
+    // second mount from restarting it. The polling is cleaned up by:
+    // - processEvent('complete') → clearInterval
+    // - processEvent('error') → clearInterval
+    // - Browser navigation (whole component torn down)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

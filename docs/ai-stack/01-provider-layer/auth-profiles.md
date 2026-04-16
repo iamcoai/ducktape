@@ -154,7 +154,7 @@ export async function markCredentialError(
 - Error 6: `32s`
 - Error 7+: `60s` (cap)
 
-**Dit is de zwakste schakel in vergelijking met OpenClaw**, dat cooldowns van 1m → 5m → 25m → 1u hanteert. Voor echte rate limits zijn SOLARIF's 1s‑60s windows te kort: je komt uit cooldown terwijl de provider nog rate‑limit‑state heeft.
+**Dit is de zwakste schakel in vergelijking met OpenClaw**, dat cooldowns van 1m → 5m → 25m → 1u hanteert. Voor echte rate limits zijn COCREATORS's 1s‑60s windows te kort: je komt uit cooldown terwijl de provider nog rate‑limit‑state heeft.
 
 Ook: **geen differentiatie tussen rate limit en billing**. Een 429 (retry over 1s ok) en "insufficient credits" (1 dag wachten) krijgen dezelfde backoff.
 
@@ -267,7 +267,7 @@ export async function refreshOAuthToken(connectionId: string): Promise<{
 
 **5‑minuten buffer** (regel 144): als het token nog meer dan 5 minuten geldig is, wordt de refresh overgeslagen. Dit voorkomt onnodige refresh calls.
 
-**Token refresh flow** (regel 156-164): standaard OAuth refresh grant. Merk op dat er **geen `client_secret`** wordt meegestuurd — SOLARIF gebruikt public clients met PKCE (zie OAuth configs in registry.ts).
+**Token refresh flow** (regel 156-164): standaard OAuth refresh grant. Merk op dat er **geen `client_secret`** wordt meegestuurd — COCREATORS gebruikt public clients met PKCE (zie OAuth configs in registry.ts).
 
 **Refresh token rotation** (regel 178-180): als de provider een nieuwe refresh token teruggeeft, wordt die opgeslagen; anders blijft de oude refresh token staan.
 

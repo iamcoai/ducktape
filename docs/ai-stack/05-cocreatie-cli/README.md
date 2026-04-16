@@ -1,6 +1,6 @@
 # cocreatie-cli
 
-De hele `cocreatie-cli/` directory: bash wrappers, installer, daemon, bundled Claude Code engine. Dit is de CLI‑zijde van SOLARIF.
+De hele `cocreatie-cli/` directory: bash wrappers, installer, daemon, bundled Claude Code engine. Dit is de CLI‑zijde van COCREATORS.
 
 ## Fysieke inhoud
 
@@ -87,7 +87,7 @@ cocreatie-cli/                          (1 package, 1 daemon, 2 binaries, 1 engi
   │                        │
   │  {                     │
   │    apps: [             │
-  │      solarif-web       │ ── PM2 start → Next.js :3000
+  │      cocreators-web       │ ── PM2 start → Next.js :3000
   │      cocreatie-daemon  │ ── PM2 start → server.js :18800
   │    ]                   │
   │  }                     │
@@ -136,7 +136,7 @@ Dus `cocreatie` is de globale command. `cocreatiecli` is **niet** via `npm` geï
 {
   "name": "cocreatie-cli",
   "version": "1.0.0",
-  "description": "CoCreatie CLI — AI-Powered Admin Daemon voor SOLARIF",
+  "description": "CoCreatie CLI — AI-Powered Admin Daemon voor COCREATORS",
   "bin": {
     "cocreatie": "bin/cocreatie"
   },
@@ -209,9 +209,9 @@ Placeholder suggereert dat slash commands als losse files geladen kunnen worden 
 3.8 KB document specifiek voor de daemon. Inhoud (fragment):
 
 ```markdown
-# Admin Chat CLI — SOLARIF AI Native Workspace Admin
+# Admin Chat CLI — COCREATORS AI Native Workspace Admin
 
-Je bent de Admin Chat CLI, de AI-powered admin daemon van het SOLARIF platform.
+Je bent de Admin Chat CLI, de AI-powered admin daemon van het COCREATORS platform.
 Je draait 24/7 en beheert het hele systeem.
 
 ## Daemon Server (server.js)

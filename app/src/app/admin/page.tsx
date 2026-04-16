@@ -341,6 +341,7 @@ const APPS_ICON_MAP: Record<string, LucideIcon> = {
   BarChart3,
   Shield,
   Settings,
+  Image: ImageIcon,
 };
 
 interface AppToggleRecord {
@@ -491,7 +492,7 @@ function AppsTab() {
 /* ================================================================== */
 
 function BrandingTab() {
-  const [companyName, setCompanyName] = useState('SOLARIF');
+  const [companyName, setCompanyName] = useState('COCREATORS');
   const [primaryColor, setPrimaryColor] = useState('#0066FF');
   const [secondaryColor, setSecondaryColor] = useState('#1A1A2E');
   const [toneOfVoice, setToneOfVoice] = useState('');

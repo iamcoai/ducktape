@@ -491,7 +491,7 @@ export default function ChatSessionPage() {
                   const char = allCharacters.find((c) => c.id === id);
                   return char ? (
                     <div key={id} className="w-[3rem] h-[3rem] rounded-[0.5rem] overflow-hidden border-[2px] border-white" style={{ transform: 'skewX(-3deg)', boxShadow: `0 0 0.5rem ${char.color.dominant}20` }}>
-                      <img src={char.image} alt={char.name} className="w-full h-full object-cover object-top" style={{ transform: 'skewX(3deg) scale(1.06)' }} />
+                      <img src={`/api/team-image/${char.id}`} alt={char.name} className="w-full h-full object-cover object-top" style={{ transform: 'skewX(3deg) scale(1.06)' }} />
                     </div>
                   ) : null;
                 })}
@@ -656,7 +656,7 @@ export default function ChatSessionPage() {
             return (
               <div className="flex gap-[0.75rem]">
                 <div className="shrink-0 pt-[0.125rem]">
-                  {pc ? <div className="relative h-[4.125rem] w-[4.125rem] overflow-hidden rounded-full border-[2.5px]" style={{ borderColor: ld }}><Image src={pc.image} alt={pc.name} fill sizes="4.5rem" className="object-cover object-top" /></div>
+                  {pc ? <div className="relative h-[4.125rem] w-[4.125rem] overflow-hidden rounded-full border-[2.5px]" style={{ borderColor: ld }}><Image src={`/api/team-image/${pc.id}`} alt={pc.name} fill sizes="4.5rem" className="object-cover object-top" /></div>
                     : <div className="flex items-center justify-center h-[4.125rem] w-[4.125rem] rounded-full bg-zinc-100 border-[2.5px] border-zinc-200"><Bot className="h-[1.5rem] w-[1.5rem] text-zinc-500" /></div>}
                 </div>
                 <div className="min-w-0">

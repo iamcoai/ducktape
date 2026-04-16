@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * FolderItem — SOLARIF Fortnite Design System
+ * FolderItem — COCREATORS Fortnite Design System
  *
  * Angled glass card with folder blue accent, diagonal cut,
  * sweep flash on hover, bold typography.

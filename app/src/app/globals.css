@@ -73,7 +73,7 @@
 :root {
   --radius: 0.5rem;
 
-  /* ── SOLARIF Brand Tokens ── */
+  /* ── COCREATORS Brand Tokens ── */
   --brand-primary: #3BA7E0;
   --brand-secondary: #6EC1E4;
   --brand-accent: #8B5CF6;
@@ -120,7 +120,7 @@
   }
 }
 
-/* ── SOLARIF Typography ── */
+/* ── COCREATORS Typography ── */
 .sf-display {
   font-family: var(--font-space-grotesk), 'Space Grotesk', 'Inter', system-ui, sans-serif;
   font-weight: 700;
@@ -150,7 +150,7 @@
   letter-spacing: 0.02em;
 }
 
-/* ── SOLARIF Gradient Mesh Canvas ── */
+/* ── COCREATORS Gradient Mesh Canvas ── */
 .sf-canvas {
   background:
     radial-gradient(ellipse 80% 50% at 20% 10%, var(--sf-ctx-color, rgba(59, 167, 224, 0.04)), transparent 70%),
@@ -170,7 +170,7 @@
 .sf-ctx-employees { --sf-ctx-color: rgba(109, 40, 217, 0.04); }
 .sf-ctx-chat      { --sf-ctx-color: rgba(59, 167, 224, 0.05); }
 
-/* ── SOLARIF Glass Card System ── */
+/* ── COCREATORS Glass Card System ── */
 .sf-card {
   background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(16px);
@@ -203,7 +203,7 @@
 }
 
 /* ══════════════════════════════════════════════════════════════
-   SOLARIF — BRIGHT FORTNITE SIDEBAR
+   COCREATORS — BRIGHT FORTNITE SIDEBAR
    Every item = colored mini-card. Full character palette. WOW.
    ══════════════════════════════════════════════════════════════ */
 
@@ -377,7 +377,7 @@
   opacity: 0.4;
 }
 
-/* ── SOLARIF Motion ── */
+/* ── COCREATORS Motion ── */
 @keyframes sf-fade-in {
   from {
     opacity: 0;

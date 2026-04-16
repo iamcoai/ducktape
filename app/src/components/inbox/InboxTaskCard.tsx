@@ -66,7 +66,7 @@ export function InboxTaskCard({ task }: InboxTaskCardProps) {
 
   const primaryMeta = assigneeMeta || agentMeta;
   const primaryColor = primaryMeta?.colorDominant || '#3BA7E0';
-  const primaryImage = primaryMeta?.image || '/team/alex.png';
+  const primaryImage = primaryMeta?.image || '/api/team-image/alex';
   const primaryName = primaryMeta?.characterName || task.agent.name;
 
   return (

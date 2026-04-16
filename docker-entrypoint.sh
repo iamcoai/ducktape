@@ -1,16 +1,16 @@
 #!/bin/sh
 set -e
 
-echo "==> SOLARIF Docker Entrypoint"
+echo "==> COCREATORS Docker Entrypoint"
 
 # Run Prisma migrations against PostgreSQL
 echo "==> Running database migrations..."
-cd /solarif/app
+cd /cocreators/app
 npx prisma db push --schema=./prisma/schema.prisma --skip-generate
 echo "==> Database ready"
 
 # Back to root
-cd /solarif
+cd /cocreators
 
 # Start PM2 with both processes (Next.js + CoCreatie daemon)
 echo "==> Starting PM2 processes..."

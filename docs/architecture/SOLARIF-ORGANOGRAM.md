@@ -1,8 +1,8 @@
-# SOLARIF — Volledige Architectuur Organogram
+# COCREATORS — Volledige Architectuur Organogram
 
-## Wat SOLARIF is
+## Wat COCREATORS is
 
-SOLARIF is een AI Native Workspace gebouwd uit de beste stukken van 6 open-source repos. Elke repo levert een specifiek domein. Niets wordt geimproviseerd — alle kerncode komt uit bewezen repos.
+COCREATORS is een AI Native Workspace gebouwd uit de beste stukken van 6 open-source repos. Elke repo levert een specifiek domein. Niets wordt geimproviseerd — alle kerncode komt uit bewezen repos.
 
 ---
 
@@ -67,7 +67,7 @@ LAAG 4: PAPERCLIP — AUTONOME AGENT ORCHESTRATIE (NIEUW)
 
 ### OpenClaw (`openclaw-reference/`) — Gateway, Auth, Streaming
 
-| Wat we overnemen | Waar in SOLARIF | Key bestanden in OpenClaw |
+| Wat we overnemen | Waar in COCREATORS | Key bestanden in OpenClaw |
 |---|---|---|
 | Provider OAuth (OpenAI, Google) | `lib/providers/auth-profiles.ts` | `extensions/*/auth.ts` |
 | Credential chain (multi-key fallback) | `lib/provider-routing.ts` | `src/agents/auth-profiles.ts` |
@@ -78,7 +78,7 @@ LAAG 4: PAPERCLIP — AUTONOME AGENT ORCHESTRATIE (NIEUW)
 
 ### Open-WebUI (`open-webui-reference/`) — Chat UI, Teams
 
-| Wat we overnemen | Waar in SOLARIF | Key bestanden in Open-WebUI |
+| Wat we overnemen | Waar in COCREATORS | Key bestanden in Open-WebUI |
 |---|---|---|
 | Chat sidebar + folders + tags | `app/chat/[sessionId]` | `src/lib/components/chat/` |
 | Pin/archive/share/clone/export | Chat API routes | `src/routes/` |
@@ -89,7 +89,7 @@ LAAG 4: PAPERCLIP — AUTONOME AGENT ORCHESTRATIE (NIEUW)
 
 ### Context-Hub (`context-hub-reference/`) — Knowledge, Search
 
-| Wat we overnemen | Waar in SOLARIF | Key bestanden in Context-Hub |
+| Wat we overnemen | Waar in COCREATORS | Key bestanden in Context-Hub |
 |---|---|---|
 | Knowledge base structuur | `KnowledgeFile` model | `content/` structuur |
 | BM25 search scoring | `lib/knowledge-query.ts` | Search algorithms |
@@ -99,7 +99,7 @@ LAAG 4: PAPERCLIP — AUTONOME AGENT ORCHESTRATIE (NIEUW)
 
 ### OpenViking (`openviking-reference/`) — Agents, Orchestratie
 
-| Wat we overnemen | Waar in SOLARIF | Key bestanden in OpenViking |
+| Wat we overnemen | Waar in COCREATORS | Key bestanden in OpenViking |
 |---|---|---|
 | Agent harness + lifecycle | `Agent` model | `openviking/core/` |
 | Orchestrator → specialist | `lib/agent-dispatch.ts` | Delegation patterns |
@@ -109,14 +109,14 @@ LAAG 4: PAPERCLIP — AUTONOME AGENT ORCHESTRATIE (NIEUW)
 
 ### Cowork (`cowork-reference/`) — Real-time, Collaboration
 
-| Wat we overnemen | Waar in SOLARIF | Key bestanden in Cowork |
+| Wat we overnemen | Waar in COCREATORS | Key bestanden in Cowork |
 |---|---|---|
 | Real-time patterns | Socket.IO events | `server/providers/` |
 | Workspace sharing | `AccessGrant` model | Sharing logic |
 
 ### Paperclip (`paperclip-reference/`) — Autonome Orchestratie (NIEUW)
 
-| Wat we overnemen | Waar in SOLARIF | Key bestanden in Paperclip |
+| Wat we overnemen | Waar in COCREATORS | Key bestanden in Paperclip |
 |---|---|---|
 | Agent org chart (reportsTo) | Agent model uitbreiding | `packages/db/src/schema/agents.ts` |
 | Heartbeat scheduling | Nieuwe cron laag | `server/src/services/heartbeat.ts` |

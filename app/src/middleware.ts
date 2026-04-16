@@ -11,11 +11,20 @@ const publicPaths = [
   '/api/knowledge/share/',
 ];
 
+// Portrait Studio ref-image is session-less with a signed URL (fal egress fetches it).
+// The route itself validates the signature; we just let it pass the middleware auth gate.
+const signedPaths = [
+  '/api/portrait-studio/ref-image/',
+];
+
 export default auth((req) => {
   const { pathname } = req.nextUrl;
 
   const isPublic = publicPaths.some((p) => pathname.startsWith(p));
   if (isPublic) return NextResponse.next();
+
+  const isSigned = signedPaths.some((p) => pathname.startsWith(p));
+  if (isSigned) return NextResponse.next();
 
   const isLoggedIn = !!req.auth;
 
@@ -31,8 +40,15 @@ export default auth((req) => {
   }
 
   // Admin-only routes
-  const isAdminRoute = pathname.startsWith('/admin') || pathname.startsWith('/approvals');
+  const isAdminRoute =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/approvals') ||
+    pathname.startsWith('/portrait-studio') ||
+    pathname.startsWith('/api/portrait-studio');
   if (isAdminRoute && req.auth?.user?.role !== 'ADMIN') {
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     return NextResponse.redirect(new URL('/', req.url));
   }
 

@@ -1,4 +1,4 @@
-# SOLARIF Platform Fix Plan — Post-Onboarding QA
+# COCREATORS Platform Fix Plan — Post-Onboarding QA
 
 **Datum:** 2 april 2026
 **Status:** 6 problemen gevonden, 2 direct gefixt, 4 open voor agents

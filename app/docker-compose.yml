@@ -4,7 +4,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - DATABASE_URL=postgresql://solarif:solarif@db:5432/solarif
+      - DATABASE_URL=postgresql://cocreators:cocreators@db:5432/cocreators
       - REDIS_URL=redis://redis:6379
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-change-me-in-production}
       - NEXTAUTH_URL=http://localhost:3000
@@ -20,15 +20,15 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      - POSTGRES_USER=solarif
-      - POSTGRES_PASSWORD=solarif
-      - POSTGRES_DB=solarif
+      - POSTGRES_USER=cocreators
+      - POSTGRES_PASSWORD=cocreators
+      - POSTGRES_DB=cocreators
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U solarif"]
+      test: ["CMD-SHELL", "pg_isready -U cocreators"]
       interval: 5s
       timeout: 5s
       retries: 5

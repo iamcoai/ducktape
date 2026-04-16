@@ -4,7 +4,7 @@ Laatste update: 6 april 2026
 
 ## Doel
 
-Dit document vergelijkt de huidige SOLARIF-codebase met het functionele volwassenheidsniveau van Odoo in de relevante domeinen.
+Dit document vergelijkt de huidige COCREATORS-codebase met het functionele volwassenheidsniveau van Odoo in de relevante domeinen.
 
 Dit document is:
 - geen transcript
@@ -28,7 +28,7 @@ De analyse is gebaseerd op de huidige repo:
 Belangrijk:
 - Als code en oudere documentatie conflicteren, is de code leidend.
 - "Aanwezig" betekent niet "Odoo-compleet".
-- Veel apps bestaan in SOLARIF al als echte domeinen, maar vaak nog als basisproduct in plaats van volledige Odoo-equivalent.
+- Veel apps bestaan in COCREATORS al als echte domeinen, maar vaak nog als basisproduct in plaats van volledige Odoo-equivalent.
 
 ## Samenvatting
 
@@ -50,7 +50,7 @@ De volgende Odoo-geinspireerde domeinen bestaan feitelijk in de codebase:
 - Wagenpark
 - Modules
 
-Daarnaast zijn er platformdomeinen die Odoo niet centraal heeft in deze vorm, maar die voor SOLARIF cruciaal zijn:
+Daarnaast zijn er platformdomeinen die Odoo niet centraal heeft in deze vorm, maar die voor COCREATORS cruciaal zijn:
 - AI Chat
 - Admin Chat daemon
 - Agents / Paperclip orchestration
@@ -59,7 +59,7 @@ Daarnaast zijn er platformdomeinen die Odoo niet centraal heeft in deze vorm, ma
 
 ### Hoofdconclusie
 
-De Odoo-apps zijn in SOLARIF aanwezig als productoppervlak en basisdomeinen, maar in de meeste gevallen nog niet op Odoo-volwassenheidsniveau.
+De Odoo-apps zijn in COCREATORS aanwezig als productoppervlak en basisdomeinen, maar in de meeste gevallen nog niet op Odoo-volwassenheidsniveau.
 
 Het patroon is meestal:
 - model aanwezig
@@ -428,7 +428,7 @@ Dit zijn de grootste gaps die bijna alle apps raken.
 
 Odoo is sterk omdat veel gedrag centraal en consequent is.
 
-In SOLARIF ontbreekt nog te vaak:
+In COCREATORS ontbreekt nog te vaak:
 - gedeelde validatieregels
 - uniforme state machines
 - uniforme duplicatie/archive patterns
@@ -437,7 +437,7 @@ In SOLARIF ontbreekt nog te vaak:
 
 ### 2. Diepe auditability
 
-Voor SOLARIF is dit extra belangrijk door users, admins en AI agents.
+Voor COCREATORS is dit extra belangrijk door users, admins en AI agents.
 
 Huidige codebase heeft al:
 - `UsageLog`
@@ -513,8 +513,8 @@ Dit zijn de apps waar functionele diepte het snelst zakelijke waarde oplevert.
 
 ## Eindoordeel
 
-SOLARIF heeft de Odoo-domeinen niet "niet gebouwd".
-SOLARIF heeft ze wel gebouwd, maar meestal nog als eerste productlaag in plaats van volledige domeinimplementatie.
+COCREATORS heeft de Odoo-domeinen niet "niet gebouwd".
+COCREATORS heeft ze wel gebouwd, maar meestal nog als eerste productlaag in plaats van volledige domeinimplementatie.
 
 Kort:
 - de meeste apps bestaan echt

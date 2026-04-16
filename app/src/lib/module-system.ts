@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 
 // ============================================================================
-// Module system for SOLARIF.
+// Module system for COCREATORS.
 // Each customer customization (agents, knowledge packs, projects, workflows)
 // is tracked as a PlatformModule with versioning, rollback, and inheritance.
 // It uses a state-driven lifecycle and inheritance model.

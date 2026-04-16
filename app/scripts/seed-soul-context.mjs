@@ -15,12 +15,12 @@ const patched = await prisma.user.update({
     userRole: user.userRole ?? 'Founder',
     userLanguage: user.userLanguage ?? 'nl',
     userGoals: user.userGoals ?? JSON.stringify([
-      'SOLARIF naar productie brengen',
+      'COCREATORS naar productie brengen',
       'AI team laten voelen als echte collega\'s',
       'Eerste 10 betalende MKB klanten',
     ]),
     userCommunicationStyle: user.userCommunicationStyle ?? 'direct, no fluff, geen jargon',
-    userNotes: user.userNotes ?? 'Bouwt SOLARIF solo. Heeft AI partner nodig die écht uitvoert.',
+    userNotes: user.userNotes ?? 'Bouwt COCREATORS solo. Heeft AI partner nodig die écht uitvoert.',
     userContextUpdatedAt: new Date(),
   },
 });

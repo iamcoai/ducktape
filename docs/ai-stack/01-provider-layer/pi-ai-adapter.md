@@ -10,9 +10,9 @@ OpenAI heeft twee endpoints:
 
 2. **`chatgpt.com/backend-api`** — voor OAuth tokens van ChatGPT/Codex subscriptions. Een **andere API shape** (Codex Responses API) die de Vercel AI SDK niet out of the box ondersteunt.
 
-De pi-ai library van Mario Zechner heeft wel een implementatie voor dit backend-api pad, gemarkeerd als `api: "openai-codex-responses"`. SOLARIF heeft deze integratie uit OpenClaw's `openai-codex-provider.ts` gekopieerd.
+De pi-ai library van Mario Zechner heeft wel een implementatie voor dit backend-api pad, gemarkeerd als `api: "openai-codex-responses"`. COCREATORS heeft deze integratie uit OpenClaw's `openai-codex-provider.ts` gekopieerd.
 
-**Eindresultaat**: wanneer een SOLARIF user OAuth connected met OpenAI via Codex, gaan zijn chat requests via dit adapter pad, niet via de gewone `getModelForUser` flow.
+**Eindresultaat**: wanneer een COCREATORS user OAuth connected met OpenAI via Codex, gaan zijn chat requests via dit adapter pad, niet via de gewone `getModelForUser` flow.
 
 ## Codex model map
 
@@ -192,7 +192,7 @@ De `X-Vercel-AI-Data-Stream: v1` header vertelt de `useChat` hook dat dit een da
 
 ## `generateCodexObject<T>()` — regel 155-208
 
-Een tweede adapter voor structured output (JSON object generation). Gebruikt wanneer SOLARIF `generateObject()` wil doen via de Codex endpoint:
+Een tweede adapter voor structured output (JSON object generation). Gebruikt wanneer COCREATORS `generateObject()` wil doen via de Codex endpoint:
 
 ```typescript
 export async function generateCodexObject<T>(params: {
@@ -265,13 +265,13 @@ Een **brug** tussen twee verschillende conventies:
 - **Output side**: chatgpt.com/backend-api → werkt alleen met pi-ai's `streamSimple`
 - **Adapter**: deze file vertaalt pi-ai events naar Vercel data stream format
 
-Zonder deze file zou SOLARIF geen OpenAI Codex OAuth ondersteunen.
+Zonder deze file zou COCREATORS geen OpenAI Codex OAuth ondersteunen.
 
 ## Issues
 
 1. **Hardcoded CODEX_MODEL_MAP** — nieuwe Codex modellen vereisen code push. Zie audit bottleneck #6.
 2. **Stille model substitution** — user kiest X, krijgt Y. Geen UI hint.
-3. **Cost hardcoded op 0** — Codex subscription pricing valt buiten SOLARIF's budget tracking. UsageLog krijgt cost: 0 voor Codex calls.
+3. **Cost hardcoded op 0** — Codex subscription pricing valt buiten COCREATORS's budget tracking. UsageLog krijgt cost: 0 voor Codex calls.
 4. **Hardcoded contextWindow/maxTokens** — alle modellen gelijk, ongeacht werkelijke capaciteit.
 5. **Geen tool support** — deze adapter streamt alleen text. Voor tool use moet je een andere route. De daemon (`server.js`) gebruikt ook pi-ai maar met een eigen tool loop.
 6. **Dubbele pi-ai integratie** — pi-ai wordt op 2 plekken gebruikt: hier (web app, alleen Codex) én in `cocreatie-cli/server.js` (daemon, alle providers). De daemon omzeilt dit adapter omdat het zelf met pi-ai praat.

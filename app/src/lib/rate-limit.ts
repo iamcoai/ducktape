@@ -3,7 +3,7 @@
  * No external dependencies — uses a sliding window counter per IP.
  *
  * Geen reference beschikbaar voor dit patroon (OpenClaw/Open-WebUI niet op disk).
- * Dit is SOLARIF-specifieke glue code voor Next.js edge middleware.
+ * Dit is COCREATORS-specifieke glue code voor Next.js edge middleware.
  */
 
 interface RateLimitWindow {

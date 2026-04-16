@@ -36,7 +36,7 @@ function sanitize(s: string): string {
 }
 
 /**
- * Get the root of the git repo (the solarif/ directory, not app/).
+ * Get the root of the git repo (the cocreators/ directory, not app/).
  */
 async function getRepoRoot(): Promise<string> {
   const { stdout } = await exec('git rev-parse --show-toplevel', { cwd: process.cwd() });
@@ -169,7 +169,7 @@ export async function commitWorkspace(
 
     // Commit with agent attribution
     const { stdout } = await exec(
-      `git commit -m "${message.replace(/"/g, '\\"')}" --author="${agentName} <agent@solarif.ai>"`,
+      `git commit -m "${message.replace(/"/g, '\\"')}" --author="${agentName} <agent@cocreators.ai>"`,
       { cwd: workDir }
     );
 

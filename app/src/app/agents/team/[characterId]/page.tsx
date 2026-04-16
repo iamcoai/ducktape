@@ -156,7 +156,7 @@ export default function TeamMemberPage() {
             style={{ background: `linear-gradient(180deg, ${color.dominant}20, ${color.dominant}05)` }}
           >
             <img
-              src={character.image}
+              src={`/api/team-image/${character.id}`}
               alt={character.name}
               className="absolute inset-0 w-full h-full object-cover object-top"
             />

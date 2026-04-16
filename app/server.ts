@@ -92,7 +92,7 @@ app.prepare().then(() => {
   registerTaskEventHandlers();
 
   server.listen(port, () => {
-    console.log(`> SOLARIF ready on http://localhost:${port}`);
+    console.log(`> COCREATORS ready on http://localhost:${port}`);
     console.log(`> Socket.IO chat server active`);
     console.log(`> CORS origins: ${allowedOrigins.join(', ')}`);
   });

@@ -2,7 +2,7 @@
 
 ## Doel
 
-SOLARIF krijgt een echte `Agent Creator` die twee donorlagen combineert:
+COCREATORS krijgt een echte `Agent Creator` die twee donorlagen combineert:
 
 - `claw-code-main` voor local subagent creation, subagent types, system prompt basis en tool allowlists
 - `paperclip-reference` voor org-structuur, reporting lines, richer agent config en governance-patronen
@@ -29,14 +29,14 @@ Overgenomen concepten:
   - stelt geen vragen aan gebruiker
   - eindigt compact
 
-Geïmplementeerd in SOLARIF:
-- [claw-agent-presets.ts](/Users/christianbleeker/Desktop/solarif/app/src/lib/claw-agent-presets.ts)
+Geïmplementeerd in COCREATORS:
+- [claw-agent-presets.ts](/Users/christianbleeker/Desktop/cocreators/app/src/lib/claw-agent-presets.ts)
 
-## Wat in SOLARIF nu is toegevoegd
+## Wat in COCREATORS nu is toegevoegd
 
 ### Backend
 
-- [route.ts](/Users/christianbleeker/Desktop/solarif/app/src/app/api/agents/route.ts)
+- [route.ts](/Users/christianbleeker/Desktop/cocreators/app/src/app/api/agents/route.ts)
   ondersteunt nu:
   - `role`
   - `title`
@@ -47,17 +47,17 @@ Geïmplementeerd in SOLARIF:
   - `adapterConfig`
   - `tools`
 
-- [route.ts](/Users/christianbleeker/Desktop/solarif/app/src/app/api/agents/%5Bid%5D/route.ts)
+- [route.ts](/Users/christianbleeker/Desktop/cocreators/app/src/app/api/agents/%5Bid%5D/route.ts)
   update ondersteunt nu dezelfde richer configuratie
 
-- [permission-policy.ts](/Users/christianbleeker/Desktop/solarif/app/src/lib/permission-policy.ts)
+- [permission-policy.ts](/Users/christianbleeker/Desktop/cocreators/app/src/lib/permission-policy.ts)
   ondersteunt nu zowel:
   - legacy JSON arrays
   - objectvorm met `allowedTools`
 
 ### Frontend
 
-- [page.tsx](/Users/christianbleeker/Desktop/solarif/app/src/app/agents/page.tsx)
+- [page.tsx](/Users/christianbleeker/Desktop/cocreators/app/src/app/agents/page.tsx)
   heeft nu:
   - preset selector
   - runtime selector

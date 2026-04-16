@@ -1,5 +1,5 @@
 /**
- * Seed script: SOLARIF Platform Documentation
+ * Seed script: COCREATORS Platform Documentation
  *
  * Creates Knowledge Base documents in B1 Dutch covering all 7 platform categories.
  * Documents are stored as KnowledgeFile records with category='platform-docs'.
@@ -33,11 +33,11 @@ const PLATFORM_DOCS: CategoryDef[] = [
     slug: 'aan-de-slag',
     docs: [
       {
-        name: 'Hoe log je in bij SOLARIF',
+        name: 'Hoe log je in bij COCREATORS',
         keywords: 'inloggen,wachtwoord,account,login,toegang,aanmelden',
-        content: `# Hoe log je in bij SOLARIF
+        content: `# Hoe log je in bij COCREATORS
 
-Om SOLARIF te gebruiken heb je een account nodig. Je ontvangt van de beheerder een e-mailadres en een wachtwoord. Ga naar de inlogpagina en vul je e-mailadres en wachtwoord in. Klik daarna op "Inloggen".
+Om COCREATORS te gebruiken heb je een account nodig. Je ontvangt van de beheerder een e-mailadres en een wachtwoord. Ga naar de inlogpagina en vul je e-mailadres en wachtwoord in. Klik daarna op "Inloggen".
 
 Als je voor het eerst inlogt, word je gevraagd om je wachtwoord te wijzigen. Kies een sterk wachtwoord dat je makkelijk kunt onthouden. Bewaar het op een veilige plek.
 
@@ -91,7 +91,7 @@ Je kunt eerdere gesprekken vinden in de linker zijbalk onder "Chats". Klik op ee
         keywords: 'model,GPT,Claude,Gemini,kiezen,selecteren,verschil,provider',
         content: `# Een AI model kiezen
 
-SOLARIF werkt met meerdere AI modellen. Elk model heeft zijn eigen sterktes. Bovenaan het chatvenster zie je welk model nu actief is. Klik erop om een ander model te kiezen.
+COCREATORS werkt met meerdere AI modellen. Elk model heeft zijn eigen sterktes. Bovenaan het chatvenster zie je welk model nu actief is. Klik erop om een ander model te kiezen.
 
 GPT-4 is goed voor algemene vragen en teksttaken. Claude is sterk in lange documenten en gedetailleerde analyses. Gemini is snel en handig voor korte vragen. Vraag je beheerder welk model voor jou beschikbaar is.
 
@@ -177,7 +177,7 @@ Je kunt documenten hernoemen door er rechts op te klikken in de bestandsboom. Zo
         keywords: 'zoeken,zoekbalk,trefwoord,vinden,filter,kennisbank,resultaat',
         content: `# Documenten zoeken in de Kennisbank
 
-Bovenaan de Kennisbank staat een zoekbalk. Typ een woord of zin en SOLARIF zoekt direct door alle documenten. De resultaten worden getoond met een korte samenvatting van het document.
+Bovenaan de Kennisbank staat een zoekbalk. Typ een woord of zin en COCREATORS zoekt direct door alle documenten. De resultaten worden getoond met een korte samenvatting van het document.
 
 De zoekfunctie gebruikt slimme zoekmethoden om de meest relevante documenten bovenaan te tonen. Je hoeft niet het exacte woord te weten — vergelijkbare woorden worden ook gevonden.
 
@@ -188,7 +188,7 @@ Klik op een zoekresultaat om het document te openen. Je kunt het document daarna
         keywords: 'versie,geschiedenis,wijzigingen,herstellen,oud,bewerking,audit',
         content: `# Versiegeschiedenis bekijken
 
-SOLARIF bewaart elke keer dat je een document opslaat een nieuwe versie. Zo gaat er nooit informatie verloren. Open een document en klik op "Versies" in de rechterbovenhoek.
+COCREATORS bewaart elke keer dat je een document opslaat een nieuwe versie. Zo gaat er nooit informatie verloren. Open een document en klik op "Versies" in de rechterbovenhoek.
 
 Je ziet een lijst met alle versies, wie ze heeft aangemaakt en wanneer. Klik op een versie om de oude inhoud te zien. Als je een oude versie wilt herstellen, klik dan op "Herstellen".
 
@@ -274,7 +274,7 @@ Je kunt ook instellen welke AI modellen een gebruiker mag gebruiken. Laat het ve
         keywords: 'branding,logo,kleur,naam,bedrijf,huisstijl,thema,instelling',
         content: `# Bedrijfsbranding instellen
 
-SOLARIF past zich aan jouw bedrijf aan. Ga naar "Beheer > Instellingen" en open het tabblad "Branding". Hier vul je de bedrijfsnaam in en upload je een logo.
+COCREATORS past zich aan jouw bedrijf aan. Ga naar "Beheer > Instellingen" en open het tabblad "Branding". Hier vul je de bedrijfsnaam in en upload je een logo.
 
 Je kunt een primaire kleur kiezen die past bij je huisstijl. Deze kleur wordt gebruikt in knoppen en highlights door de hele applicatie. Kies een kleur die goed leesbaar is op een donkere achtergrond.
 
@@ -291,9 +291,9 @@ Na het opslaan is de branding direct zichtbaar. Andere gebruikers zien de nieuwe
     slug: 'veelgestelde-vragen',
     docs: [
       {
-        name: 'Veelgestelde vragen over SOLARIF',
+        name: 'Veelgestelde vragen over COCREATORS',
         keywords: 'faq,vragen,antwoorden,help,probleem,wachtwoord,model,document,agent,kosten',
-        content: `# Veelgestelde vragen over SOLARIF
+        content: `# Veelgestelde vragen over COCREATORS
 
 **Ik ben mijn wachtwoord vergeten. Wat nu?**
 Neem contact op met de beheerder. Die kan een nieuw wachtwoord voor je instellen via "Beheer > Gebruikers".
@@ -322,7 +322,7 @@ Open het project, ga naar "Leden" en klik op "Lid toevoegen". Zoek op naam en kl
 **Wat is een AI Agent?**
 Een AI Agent is een slimme assistent die zelfstandig taken uitvoert. Zie het als een digitale medewerker die altijd beschikbaar is en snel werkt.
 
-**Hoeveel kost het gebruik van AI in SOLARIF?**
+**Hoeveel kost het gebruik van AI in COCREATORS?**
 Kosten worden bijgehouden per gebruiker en per maand. De beheerder kan een budget instellen. Je ziet je eigen gebruik in "Instellingen > Gebruik".
 
 **Kan ik een chat exporteren?**
@@ -338,13 +338,13 @@ De beheerder bepaalt welke modellen beschikbaar zijn. Zie je een model niet? Vra
 Ja. Open een taak in het Kanban-bord en klik op "Agent uitvoeren". Kies een agent en hij gaat direct aan de slag.
 
 **Hoe werkt de website-scraper?**
-De beheerder kan een website-adres invoeren en SOLARIF haalt automatisch de inhoud op. Die informatie wordt opgeslagen in de Kennisbank.
+De beheerder kan een website-adres invoeren en COCREATORS haalt automatisch de inhoud op. Die informatie wordt opgeslagen in de Kennisbank.
 
 **Wat gebeurt er als ik een document verwijder?**
 Het document wordt verwijderd uit de Kennisbank. Dit kan niet ongedaan worden gemaakt. Zorg dat je zeker weet dat je het wilt verwijderen.
 
-**Kan ik SOLARIF gebruiken op mijn telefoon?**
-SOLARIF werkt in de browser van je telefoon. De interface past zich aan op kleinere schermen.
+**Kan ik COCREATORS gebruiken op mijn telefoon?**
+COCREATORS werkt in de browser van je telefoon. De interface past zich aan op kleinere schermen.
 
 **Hoe zet ik meldingen aan?**
 Meldingen worden automatisch getoond via het belpictogram rechtsboven. Je ziet een rood getal als er nieuwe meldingen zijn.
@@ -360,7 +360,7 @@ Klik op je naam rechtsboven en kies "Uitloggen". Je wordt teruggestuurd naar de 
 ];
 
 async function main() {
-  console.log('Seeding SOLARIF platform documentation...\n');
+  console.log('Seeding COCREATORS platform documentation...\n');
 
   // Create root folder
   const rootPath = '/Platform Documentatie';
@@ -376,7 +376,7 @@ async function main() {
         type: 'FOLDER',
         category: 'platform-docs',
         language: 'nl',
-        keywords: 'platform,documentatie,handleiding,solarif',
+        keywords: 'platform,documentatie,handleiding,cocreators',
         tags: 'platform-docs,handleiding',
       },
     });

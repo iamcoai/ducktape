@@ -1,4 +1,4 @@
-# AUTHENTICATION PRD — SOLARIF AI Native Workspace
+# AUTHENTICATION PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
 Authentication is handled by NextAuth.js v5 (Auth.js) with credentials-based login. Designed for self-hosted Docker deployments where the admin creates user accounts.

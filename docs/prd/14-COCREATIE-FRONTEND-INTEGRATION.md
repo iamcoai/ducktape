@@ -13,7 +13,7 @@
 - Extended thinking toggle
 
 ## Doel
-De admin kan vanuit de SOLARIF chat interface de CoCreatie CLI besturen. Dezelfde tools, dezelfde capabilities, maar dan via de browser. Het design volgt het Cowork patroon met onze eigen branding.
+De admin kan vanuit de COCREATORS chat interface de CoCreatie CLI besturen. Dezelfde tools, dezelfde capabilities, maar dan via de browser. Het design volgt het Cowork patroon met onze eigen branding.
 
 ## Architectuur
 

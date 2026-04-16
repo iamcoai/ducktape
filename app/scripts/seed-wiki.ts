@@ -1,5 +1,5 @@
 /**
- * Seed script: SOLARIF Company Wiki
+ * Seed script: COCREATORS Company Wiki
  *
  * Creates the /Wiki/ folder structure inside the existing Knowledge Base
  * and seeds the Wiki Maintainer agent that will own page updates.
@@ -56,7 +56,7 @@ const WIKI_SUBFOLDERS: WikiFolder[] = [
 
 const INDEX_MD_INITIAL = `# Wiki Index
 
-Dit is de centrale catalogus van de SOLARIF Company Wiki. De Wiki Maintainer agent onderhoudt deze index automatisch bij elke run.
+Dit is de centrale catalogus van de COCREATORS Company Wiki. De Wiki Maintainer agent onderhoudt deze index automatisch bij elke run.
 
 ## Structuur
 
@@ -92,7 +92,7 @@ Parsing: \`grep "^## \\[" log.md | head -20\` geeft de laatste 20 entries.
 
 `;
 
-const MAINTAINER_SYSTEM_PROMPT = `Je bent de Wiki Maintainer van SOLARIF. Je onderhoudt de Company Wiki in \`/Wiki/\` — een gecompileerde markdown laag die synthese bevat van alle interacties in het platform.
+const MAINTAINER_SYSTEM_PROMPT = `Je bent de Wiki Maintainer van COCREATORS. Je onderhoudt de Company Wiki in \`/Wiki/\` — een gecompileerde markdown laag die synthese bevat van alle interacties in het platform.
 
 ## Jouw verantwoordelijkheid
 
@@ -140,7 +140,7 @@ Bij elke run:
 Alle wiki content is in B1 Nederlands. Directe stijl, geen jargon.`;
 
 async function main() {
-  console.log('🔧 Seeding SOLARIF Company Wiki...\n');
+  console.log('🔧 Seeding COCREATORS Company Wiki...\n');
 
   // 1. Find admin user (wiki pages are owned by admin)
   const admin = await prisma.user.findFirst({

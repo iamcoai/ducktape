@@ -4,7 +4,7 @@
 
 ## Doel
 
-De volledige command/tool/plugin/MCP architectuur uit claw-code integreren in SOLARIF zodat:
+De volledige command/tool/plugin/MCP architectuur uit claw-code integreren in COCREATORS zodat:
 1. De Admin Chat daemon (CoCreatie CLI) een volledig besturingssysteem wordt met 141+ commands
 2. Paperclip agents dezelfde tools en commands kunnen gebruiken
 3. MKB klanten via een plugin marketplace zelf uitbreidingen kunnen installeren
@@ -52,11 +52,11 @@ Claw-Code Harness
 
 ---
 
-## ARCHITECTUUR — Hoe het in SOLARIF past
+## ARCHITECTUUR — Hoe het in COCREATORS past
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                        SOLARIF PLATFORM                                      │
+│                        COCREATORS PLATFORM                                      │
 │                                                                              │
 │  LAAG 1: FRONTEND (Next.js :3000)                                           │
 │  ┌─────────────────────────────────────────────────────────────────────────┐│
@@ -117,7 +117,7 @@ Claw-Code Harness
 │  │                                                                       │  │
 │  │  Plugin Marketplace                                                   │  │
 │  │  ├── Builtin plugins (meegeleverd)                                   │  │
-│  │  ├── Bundled plugins (via SOLARIF updates)                           │  │
+│  │  ├── Bundled plugins (via COCREATORS updates)                           │  │
 │  │  ├── External plugins (MKB installeert zelf)                         │  │
 │  │  │                                                                    │  │
 │  │  Plugin manifest: naam, versie, tools, hooks, permissions             │  │
@@ -181,7 +181,7 @@ Claw-Code Harness
 | `/config` | Config | Platform configuratie | Backend |
 | `/init` | Setup | Project initialisatie | DevOps |
 | `/clear` | Session | Wis conversatie | Integration |
-| `/version` | Info | SOLARIF versie | Integration |
+| `/version` | Info | COCREATORS versie | Integration |
 | `/onboarding` | Setup | Start onboarding wizard | Frontend |
 
 - Integreer in `cocreatie-cli/server.js`: detecteer `/` prefix → route naar command registry
@@ -309,8 +309,8 @@ Reference: `claw-code-main/rust/crates/runtime/src/mcp.rs`, `mcp_stdio.rs`, `mcp
   - `plugin-validator.ts` — valideer manifest + permissions
 - Prisma model: `Plugin` (id, name, version, manifest JSON, enabled, installedAt)
 - Drie plugin types:
-  - **Builtin**: meegeleverd met SOLARIF (cost tracking, audit, permissions)
-  - **Bundled**: beschikbaar via SOLARIF updates
+  - **Builtin**: meegeleverd met COCREATORS (cost tracking, audit, permissions)
+  - **Bundled**: beschikbaar via COCREATORS updates
   - **External**: MKB installeert zelf via URL of marketplace
 
 Reference: `claw-code-main/rust/crates/plugins/src/lib.rs`
@@ -338,7 +338,7 @@ Reference: `claw-code-main/rust/crates/plugins/src/lib.rs`
 - B1 Nederlands overal. Tooltips met uitleg.
 
 #### 4.5 Builtin Plugins (Backend Engineer)
-Megeleverd met SOLARIF:
+Megeleverd met COCREATORS:
 - **cost-tracker**: Log kosten per tool call, per agent, per dag. Dashboard widget.
 - **audit-logger**: Log alle tool calls naar audit trail. Admin kan bekijken.
 - **permission-guard**: Blokkeer gevaarlijke tools voor non-admin users.
@@ -508,7 +508,7 @@ AI: Externe koppelingen:
 
 **Totaal geschat: 3-5 dagen met volledig agent team**
 
-BELANGRIJK: De code staat KLAAR in `claw-code-main/`. Agents moeten de EXACTE code kopiëren en aanpassen voor onze TypeScript/Next.js omgeving. NIET zelf van scratch schrijven. Dit is de hele methode van SOLARIF: reference code overnemen, niet improviseren. De Rust code vertalen naar TypeScript, de Python patterns overnemen, de JSON snapshots als configuratie gebruiken.
+BELANGRIJK: De code staat KLAAR in `claw-code-main/`. Agents moeten de EXACTE code kopiëren en aanpassen voor onze TypeScript/Next.js omgeving. NIET zelf van scratch schrijven. Dit is de hele methode van COCREATORS: reference code overnemen, niet improviseren. De Rust code vertalen naar TypeScript, de Python patterns overnemen, de JSON snapshots als configuratie gebruiken.
 
 ---
 

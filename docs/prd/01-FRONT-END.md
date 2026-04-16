@@ -1,7 +1,7 @@
-# FRONT-END PRD — SOLARIF AI Native Workspace
+# FRONT-END PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
-SOLARIF is a Next.js-based AI Native Workspace dashboard that combines the best UI patterns from Open-WebUI (chat interface, model management), OpenClaw (gateway dashboard, real-time sessions), Context-Hub (knowledge management), and OpenViking (agent context organization) into a unified, modern web application.
+COCREATORS is a Next.js-based AI Native Workspace dashboard that combines the best UI patterns from Open-WebUI (chat interface, model management), OpenClaw (gateway dashboard, real-time sessions), Context-Hub (knowledge management), and OpenViking (agent context organization) into a unified, modern web application.
 
 ## 2. Tech Stack
 | Layer | Technology |

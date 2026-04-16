@@ -1,4 +1,4 @@
-# PRD-010: Project Management & Kanban Upgrade — SOLARIF AI Native Workspace
+# PRD-010: Project Management & Kanban Upgrade — COCREATORS AI Native Workspace
 
 ## Status: Not Started
 

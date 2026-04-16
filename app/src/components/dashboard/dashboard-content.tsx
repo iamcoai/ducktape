@@ -6,8 +6,9 @@ import {
   Bot, MessageSquare, ShieldCheck, FolderKanban, Zap,
   BookOpen, Users, ArrowRight, Inbox, BarChart3, Loader2,
 } from 'lucide-react';
-import { FOUNDERS, SPECIALISTS, DEV_TEAM } from '@/lib/onboard/team';
+import { FOUNDERS, SPECIALISTS, DEV_TEAM, getFounder } from '@/lib/onboard/team';
 import { getCharacterById, getCharacterMeta } from '@/lib/chat/character-routing';
+import { WikiSynthesisCard } from '@/components/onboarding/WikiSynthesisCard';
 
 interface DashboardData {
   agents: number;
@@ -25,18 +26,24 @@ const ALL_CHARACTERS = [...FOUNDERS, ...SPECIALISTS, ...DEV_TEAM];
 export function DashboardContent() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedFounderId, setSelectedFounderId] = useState<string>('alex');
 
   useEffect(() => {
     async function fetchStats() {
       try {
-        const [agentsRes, projectsRes, inboxRes, knowledgeRes, contactsRes, sessionsRes] = await Promise.all([
+        const [agentsRes, projectsRes, inboxRes, knowledgeRes, contactsRes, sessionsRes, brandingRes] = await Promise.all([
           fetch('/api/agents').then((r) => r.json()).catch(() => []),
           fetch('/api/projects').then((r) => r.json()).catch(() => []),
           fetch('/api/inbox').then((r) => r.json()).catch(() => ({ counts: { pendingApprovals: 0, unreadNotifications: 0, activeTasks: 0 } })),
           fetch('/api/knowledge/files').then((r) => r.json()).catch(() => []),
           fetch('/api/contacts').then((r) => r.json()).catch(() => []),
           fetch('/api/chat').then((r) => r.json()).catch(() => []),
+          fetch('/api/admin/branding').then((r) => r.json()).catch(() => null),
         ]);
+
+        if (brandingRes?.selectedCoFounder) {
+          setSelectedFounderId(brandingRes.selectedCoFounder);
+        }
 
         setData({
           agents: Array.isArray(agentsRes) ? agentsRes.length : 0,
@@ -55,6 +62,8 @@ export function DashboardContent() {
     }
     fetchStats();
   }, []);
+
+  const founder = getFounder(selectedFounderId) ?? FOUNDERS[0];
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Goedemiddag' : 'Goedenavond';
@@ -79,40 +88,43 @@ export function DashboardContent() {
     <div className="h-[calc(100vh-3rem)] overflow-y-auto sf-canvas sf-ctx-default">
       <div className="px-[1.5rem] py-[1.5rem]">
 
-        {/* ════════════════ HERO — ALEX AVATARFRAME ════════════════ */}
+        {/* Wiki synthese achtergrond-status (zelf-verbergend als klaar / nooit gestart) */}
+        <WikiSynthesisCard />
+
+        {/* ════════════════ HERO — CO-FOUNDER AVATARFRAME ════════════════ */}
         <div
           className="group flex overflow-hidden transition-all duration-300 rounded-[0.75rem] mb-[1.5rem] sf-animate-in"
           style={{
             background: 'rgba(255,255,255,0.82)',
             backdropFilter: 'blur(24px)',
-            border: '2px solid rgba(59,167,224,0.25)',
+            border: `2px solid ${founder.color.dominant}40`,
             transform: 'skewX(-3deg)',
-            boxShadow: '0 0.5rem 2.5rem rgba(59,167,224,0.1)',
+            boxShadow: `0 0.5rem 2.5rem ${founder.color.dominant}1A`,
             minHeight: '14rem',
           }}
         >
-          {/* Alex portrait */}
+          {/* Co-Founder portrait */}
           <div
             className="w-[14rem] shrink-0 relative overflow-hidden"
-            style={{ background: 'linear-gradient(180deg, rgba(59,167,224,0.2), rgba(59,167,224,0.05))' }}
+            style={{ background: `linear-gradient(180deg, ${founder.color.dominant}33, ${founder.color.dominant}0D)` }}
           >
             <img
-              src="/team/alex.png"
-              alt="Alex"
+              src={`/api/team-image/${founder.id}`}
+              alt={founder.name}
               className="absolute inset-0 w-full h-full object-cover object-top"
             />
             <div
               className="absolute bottom-0 left-0 right-0 px-[0.75rem] py-[0.5rem] text-center"
-              style={{ background: 'linear-gradient(transparent, #3BA7E0DD)' }}
+              style={{ background: `linear-gradient(transparent, ${founder.color.dominant}DD)` }}
             >
               <span className="text-[0.625rem] font-black uppercase tracking-[0.1em] text-white/80">Co-Founder</span>
-              <div className="text-[1rem] font-black uppercase tracking-[0.04em] text-white">Alex</div>
+              <div className="text-[1rem] font-black uppercase tracking-[0.04em] text-white">{founder.name}</div>
             </div>
           </div>
 
           {/* Content — counter-skew */}
           <div className="flex-1 min-w-0 p-[2rem]" style={{ transform: 'skewX(3deg)' }}>
-            <p className="sf-label text-[#3BA7E0] mb-[0.25rem]">Co-Founder · De Strateeg</p>
+            <p className="sf-label mb-[0.25rem]" style={{ color: founder.color.dominant }}>Co-Founder · {founder.title}</p>
             <h1 className="sf-display text-[2.5rem] text-[#0F172A] leading-none mb-[0.5rem]">
               {greeting}
             </h1>
@@ -249,7 +261,7 @@ export function DashboardContent() {
                       }}
                     >
                       <img
-                        src={char.image}
+                        src={`/api/team-image/${char.id}`}
                         alt={char.name}
                         className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.08]"
                         style={{ transform: 'skewX(3deg) scale(1.06)' }}

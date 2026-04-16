@@ -15,7 +15,7 @@ Hoe de twee PM2 processen op de host draaien.
 │           ▼                                                          │
 │  ┌────────────────────────────┐    ┌────────────────────────────┐  │
 │  │  Process 1                  │    │  Process 2                  │  │
-│  │  Name: solarif-web          │    │  Name: cocreatie-daemon     │  │
+│  │  Name: cocreators-web          │    │  Name: cocreatie-daemon     │  │
 │  │                              │    │                              │  │
 │  │  Script:                     │    │  Script: server.js           │  │
 │  │    Docker: server.js         │    │  Cwd: cocreatie-cli/         │  │
@@ -31,7 +31,7 @@ Hoe de twee PM2 processen op de host draaien.
 │  │   (Next.js 15)               │    │                              │  │
 │  │                              │    │  Env:                        │  │
 │  │  Memory: max 1G              │    │    NEXTAUTH_SECRET           │  │
-│  │  Restart: auto               │    │    SOLARIF_ROOT=../app       │  │
+│  │  Restart: auto               │    │    COCREATORS_ROOT=../app       │  │
 │  │                              │    │    DATABASE_URL              │  │
 │  │  Env:                        │    │    ANTHROPIC_API_KEY         │  │
 │  │    NODE_ENV=production       │    │    OPENAI_API_KEY            │  │
@@ -74,11 +74,11 @@ Hoe de twee PM2 processen op de host draaien.
 
 ## Process metadata (uit ecosystem.config.js)
 
-### `solarif-web`
+### `cocreators-web`
 
 ```javascript
 {
-  name: 'solarif-web',
+  name: 'cocreators-web',
   script: hasStandaloneServer ? 'server.js' : 'node_modules/.bin/next',
   args: hasStandaloneServer ? '' : 'start',
   cwd: APP,
@@ -105,8 +105,8 @@ Hoe de twee PM2 processen op de host draaien.
   env: {
     NODE_ENV: 'production',
     DAEMON_PORT: 18800,
-    SOLARIF_ROOT: APP,
-    NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production',
+    COCREATORS_ROOT: APP,
+    NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production',
     DATABASE_URL: process.env.DATABASE_URL || '',
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
     OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
@@ -126,7 +126,7 @@ Hoe de twee PM2 processen op de host draaien.
 # Start beide
 pm2 start ecosystem.config.js
 # Start alleen een
-pm2 start ecosystem.config.js --only solarif-web
+pm2 start ecosystem.config.js --only cocreators-web
 pm2 start ecosystem.config.js --only cocreatie-daemon
 
 # Status
@@ -135,13 +135,13 @@ pm2 list
 
 # Logs
 pm2 logs                  # Alle processen
-pm2 logs solarif-web      # Alleen web
+pm2 logs cocreators-web      # Alleen web
 pm2 logs cocreatie-daemon # Alleen daemon
 pm2 logs --lines 100      # Laatste 100 regels
 
 # Restart
 pm2 restart all           # Beide (downtime!)
-pm2 reload solarif-web    # Zero-downtime
+pm2 reload cocreators-web    # Zero-downtime
 pm2 reload cocreatie-daemon --update-env  # Met env refresh
 
 # Stop
@@ -158,29 +158,29 @@ pm2 resurrect             # Manual restart saved processes
 
 ```bash
 pm2 monit                 # Real-time CPU/memory per proces
-pm2 show solarif-web      # Details van één proces
-pm2 info solarif-web      # Idem
+pm2 show cocreators-web      # Details van één proces
+pm2 info cocreators-web      # Idem
 ```
 
 ## Logs locaties
 
 Default PM2 log paden (macOS/Linux):
-- `~/.pm2/logs/solarif-web-out.log` — stdout
-- `~/.pm2/logs/solarif-web-error.log` — stderr
+- `~/.pm2/logs/cocreators-web-out.log` — stdout
+- `~/.pm2/logs/cocreators-web-error.log` — stderr
 - `~/.pm2/logs/cocreatie-daemon-out.log`
 - `~/.pm2/logs/cocreatie-daemon-error.log`
 - `~/.pm2/pm2.log` — PM2 daemon zelf
 
-Plus custom logs via `bin/cocreatie`: `solarif/logs/cocreatie-YYYYMMDD.log`.
+Plus custom logs via `bin/cocreatie`: `cocreators/logs/cocreatie-YYYYMMDD.log`.
 
 ## Kill timeout verschil
 
-- `solarif-web`: geen `kill_timeout` → default 1600ms. Next.js kan meestal snel stoppen.
+- `cocreators-web`: geen `kill_timeout` → default 1600ms. Next.js kan meestal snel stoppen.
 - `cocreatie-daemon`: `kill_timeout: 10000` (10 seconden). Omdat de daemon open Socket.IO connecties heeft die graceful afgerond moeten worden.
 
 ## Memory limits
 
-- `solarif-web`: 1 GB. Next.js is relatief lean in production.
+- `cocreators-web`: 1 GB. Next.js is relatief lean in production.
 - `cocreatie-daemon`: 2 GB. Hoger omdat tool loops grote context kunnen genereren.
 
 Bij overschrijding → PM2 restart het proces automatisch. Rudimentary memory leak protection.
@@ -196,11 +196,11 @@ user: cocreatie /restart
   ↓
 bash: pm2 restart all
   ↓
-PM2 sends SIGTERM to solarif-web
+PM2 sends SIGTERM to cocreators-web
   ↓ (max 1600ms wait)
 PM2 sends SIGKILL if not done
   ↓
-solarif-web restart via script
+cocreators-web restart via script
   ↓
 PM2 sends SIGTERM to cocreatie-daemon
   ↓ (max 10000ms wait)
@@ -216,7 +216,7 @@ cocreatie-daemon restart
 | Item | File:line |
 |---|---|
 | `ecosystem.config.js` | Hele file (53 regels) |
-| `solarif-web` definition | `:12-27` |
+| `cocreators-web` definition | `:12-27` |
 | `cocreatie-daemon` definition | `:29-51` |
 | Docker detection | `:8-9` |
 | `installer.sh` PM2 start | `installer.sh:205-230` |

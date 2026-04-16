@@ -1,9 +1,9 @@
 # PRD 09 — Open-WebUI Chat Features Integration
 
-## Gap Analysis: What Open-WebUI has that SOLARIF is missing
+## Gap Analysis: What Open-WebUI has that COCREATORS is missing
 
 ### CATEGORY 1: Chat Session Management
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Rename chat (inline edit) | Yes | No (title auto-generated only) | P0 |
 | Delete chat with confirmation | Yes | Basic (no confirm dialog) | P0 |
@@ -25,7 +25,7 @@
 | Delete all chats | Yes | No | P1 |
 
 ### CATEGORY 2: Chat Folders/Organization
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Chat folders (create, rename, delete) | Yes | No | P0 |
 | Move chat to folder | Yes | No | P0 |
@@ -34,7 +34,7 @@
 | Folder expand/collapse state persistence | Yes | No | P1 |
 
 ### CATEGORY 3: Chat Tags
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Add tags to chats | Yes | No | P0 |
 | Remove tags from chats | Yes | No | P0 |
@@ -43,7 +43,7 @@
 | Tag modal with autocomplete | Yes | No | P1 |
 
 ### CATEGORY 4: Message Features
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Edit sent message (re-submit) | Yes | No | P0 |
 | Delete individual message | Yes | No | P0 |
@@ -59,7 +59,7 @@
 | Follow-up suggestions | Yes | No | P1 |
 
 ### CATEGORY 5: Message Content Rendering
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Markdown rendering | Yes | Basic (plain text) | P0 |
 | Code syntax highlighting | Yes | No | P0 |
@@ -71,7 +71,7 @@
 | Artifacts/iframe rendering | Yes | No | P2 |
 
 ### CATEGORY 6: Chat Input Features
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Auto-resize textarea | Yes | Yes | Done |
 | File upload/attach | Yes | No | P1 |
@@ -84,7 +84,7 @@
 | Paste image from clipboard | Yes | No | P2 |
 
 ### CATEGORY 7: Model Management
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Model selector with search | Yes | Basic (hardcoded list) | P0 |
 | Fetch available models from API | Yes | No (static list) | P0 |
@@ -94,7 +94,7 @@
 | Multi-model simultaneous chat | Yes | No | P2 |
 
 ### CATEGORY 8: Sidebar UX
-| Feature | Open-WebUI | SOLARIF Current | Priority |
+| Feature | Open-WebUI | COCREATORS Current | Priority |
 |---------|-----------|-----------------|----------|
 | Chat context menu (right-click / "...") | Yes | No | P0 |
 | Inline rename (double-click) | Yes | No | P0 |

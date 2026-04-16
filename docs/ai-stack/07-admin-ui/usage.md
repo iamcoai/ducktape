@@ -137,7 +137,7 @@ export async function GET(req) {
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv',
-      'Content-Disposition': `attachment; filename="solarif-usage-${Date.now()}.csv"`
+      'Content-Disposition': `attachment; filename="cocreators-usage-${Date.now()}.csv"`
     }
   })
 }

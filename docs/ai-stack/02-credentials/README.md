@@ -1,6 +1,6 @@
 # Credential Management
 
-Hoe SOLARIF provider credentials (API keys + OAuth tokens) opslaat, encrypt, roteert en refresht. Dit is de beveiligingslaag onder de provider routing.
+Hoe COCREATORS provider credentials (API keys + OAuth tokens) opslaat, encrypt, roteert en refresht. Dit is de beveiligingslaag onder de provider routing.
 
 ## Files in deze laag
 
@@ -72,7 +72,7 @@ Hoe SOLARIF provider credentials (API keys + OAuth tokens) opslaat, encrypt, rot
 
 **Web app**: `app/src/lib/encryption.ts` — gebruikt door Next.js API routes, Prisma acties, auth-profiles.
 
-**Daemon**: `cocreatie-cli/server.js:38-51` — eigen inline implementatie. Zelfde algoritme, zelfde key derivation (`NEXTAUTH_SECRET` + `solarif-static-salt-v1`), maar **verdubbelde code**. Als er een bug wordt gefixt in één moet de andere mee — wat regelmatig fout gaat.
+**Daemon**: `cocreatie-cli/server.js:38-51` — eigen inline implementatie. Zelfde algoritme, zelfde key derivation (`NEXTAUTH_SECRET` + `cocreators-static-salt-v1`), maar **verdubbelde code**. Als er een bug wordt gefixt in één moet de andere mee — wat regelmatig fout gaat.
 
 Zie `encryption.md` voor de precieze implementatie details en de vergelijking tussen beide.
 
@@ -81,7 +81,7 @@ Zie `encryption.md` voor de precieze implementatie details en de vergelijking tu
 ```
 NEXTAUTH_SECRET
   ↓
-scryptSync(secret, "solarif-static-salt-v1", 32)
+scryptSync(secret, "cocreators-static-salt-v1", 32)
   ↓
 AES-256-GCM key (32 bytes)
   ↓
@@ -96,12 +96,12 @@ Ook: als de daemon op een andere machine draait dan de web app (bv. Docker sidec
 
 ```javascript
 env: {
-  NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production',
+  NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production',
   ...
 }
 ```
 
-Default value is `'solarif-dev-secret-change-in-production'` wat in prod altijd overschreven moet worden.
+Default value is `'cocreators-dev-secret-change-in-production'` wat in prod altijd overschreven moet worden.
 
 ## Waar het schema van de `ProviderConnection` rij leeft
 

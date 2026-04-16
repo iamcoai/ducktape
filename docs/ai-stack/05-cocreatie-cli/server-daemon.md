@@ -43,7 +43,7 @@ import { execSync } from 'child_process'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const PORT = process.env.DAEMON_PORT || 18800
-const SOLARIF_ROOT = process.env.SOLARIF_ROOT || path.join(__dirname, '..', 'app')
+const COCREATORS_ROOT = process.env.COCREATORS_ROOT || path.join(__dirname, '..', 'app')
 
 const app = express()
 const server = http.createServer(app)
@@ -55,7 +55,7 @@ app.use(express.json())
 **Observaties**:
 
 1. **ES modules** (`import`) — package.json heeft `"type": "module"`
-2. **`SOLARIF_ROOT`** — pad naar `solarif/app/` waar de SQLite DB zit
+2. **`COCREATORS_ROOT`** — pad naar `cocreators/app/` waar de SQLite DB zit
 3. **`PORT = 18800`** — hardcoded default, overridable via `DAEMON_PORT` env var
 4. **`cors: { origin: '*' }`** — accepteert verbindingen van elke origin. Dit is veilig voor een localhost-only daemon, maar zou niet moeten in production exposed op het internet
 5. **`pingTimeout: 120000`** — Socket.IO ping timeout 2 minuten. Voor lange tool loops die slow running kunnen zijn
@@ -88,12 +88,12 @@ De `TOOL_ALIASES` zijn omdat pi-ai soms verschillende namen gebruikt voor dezelf
 
 De master system prompt is in Nederlands en geeft de AI context over:
 
-- Identiteit: "You are Admin Chat, de AI workspace assistent van het SOLARIF platform"
+- Identiteit: "You are Admin Chat, de AI workspace assistent van het COCREATORS platform"
 - Filesystem access: projectroot path
 - Framework: Next.js 15 + TypeScript + Tailwind + Prisma SQLite
 - Web server: http://localhost:3000
 
-Plus **concrete SOLARIF acties met SQL templates**:
+Plus **concrete COCREATORS acties met SQL templates**:
 
 ```markdown
 ### Agents beheren
@@ -108,9 +108,9 @@ Plus **concrete SOLARIF acties met SQL templates**:
 - **Taken per project**: dbQuery → ...
 ```
 
-Dit is een **crucial detail**: de system prompt leert de AI hoe hij SOLARIF-specifieke acties moet uitvoeren. Zonder deze prompt zou de AI niet weten dat hij via `bash curl` agents kan executen of via `dbQuery UPDATE` statussen kan wijzigen.
+Dit is een **crucial detail**: de system prompt leert de AI hoe hij COCREATORS-specifieke acties moet uitvoeren. Zonder deze prompt zou de AI niet weten dat hij via `bash curl` agents kan executen of via `dbQuery UPDATE` statussen kan wijzigen.
 
-**Gevolg**: de daemon is effectief **SOLARIF‑specifieke Admin Chat**, niet een generieke AI tool. De prompt hardcodet domeinkennis.
+**Gevolg**: de daemon is effectief **COCREATORS‑specifieke Admin Chat**, niet een generieke AI tool. De prompt hardcodet domeinkennis.
 
 ## Graceful shutdown
 
@@ -167,7 +167,7 @@ app.get('/api/cocreatie/commands', (_req, res) => {
 
 ```javascript
 case 'dbQuery': {
-  const dbPath = path.join(SOLARIF_ROOT, 'prisma', 'dev.db')
+  const dbPath = path.join(COCREATORS_ROOT, 'prisma', 'dev.db')
   return execSync(`sqlite3 -json "${dbPath}" "${input.query.replace(/"/g, '\\"')}"`, 
     { encoding: 'utf8', timeout: 10000 }) || '[]'
 }
@@ -256,7 +256,7 @@ Deze mapping gebeurt in de message handler in `io.on('connection')` (regel 576-7
 
 ## Waarom deze file bestaat
 
-Historische context: de daemon is een **snelle port uit OpenClaw's pattern** van "een apart proces dat pi-ai runt met tools en een WebSocket expose". Dit pattern werkt goed voor standalone CLI apps (zoals OpenClaw zelf). Voor SOLARIF als geïntegreerde web app is het minder logisch — de web app kan dezelfde tools in Next.js API routes uitvoeren met veel minder complexiteit.
+Historische context: de daemon is een **snelle port uit OpenClaw's pattern** van "een apart proces dat pi-ai runt met tools en een WebSocket expose". Dit pattern werkt goed voor standalone CLI apps (zoals OpenClaw zelf). Voor COCREATORS als geïntegreerde web app is het minder logisch — de web app kan dezelfde tools in Next.js API routes uitvoeren met veel minder complexiteit.
 
 Zie `../11-vision/target-architecture.md` voor hoe dit zou moeten eindigen (verplaatsen naar Next.js API routes).
 

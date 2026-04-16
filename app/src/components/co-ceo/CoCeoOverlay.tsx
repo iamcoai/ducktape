@@ -14,8 +14,8 @@ import { parseSlashCommand, isHelpCommand, getHelpText } from '@/lib/co-ceo/comm
  * Expanded: chat panel with contextual tips + spotlight tour.
  */
 const FOUNDER_CONFIG = {
-  alex: { name: 'Alex', subtitle: 'Co-Founder · De Strateeg', color: '#3BA7E0', image: '/team/alex.png' },
-  linn: { name: 'Linn', subtitle: 'Co-Founder · De Visionair', color: '#7ED957', image: '/team/linn.png' },
+  alex: { name: 'Alex', subtitle: 'Co-Founder · De Strateeg', color: '#3BA7E0', image: '/api/team-image/alex' },
+  linn: { name: 'Linn', subtitle: 'Co-Founder · De Visionair', color: '#7ED957', image: '/api/team-image/linn' },
 } as const;
 
 export function CoCeoOverlay() {

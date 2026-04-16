@@ -171,7 +171,7 @@ export function InlineEditor({
           placeholder={placeholder}
           bordered={false}
           className="bg-transparent"
-          contentClassName={cn('solarif-edit-in-place-content', className)}
+          contentClassName={cn('cocreators-edit-in-place-content', className)}
           imageUploadHandler={imageUploadHandler}
           mentions={mentions}
           onSubmit={() => {

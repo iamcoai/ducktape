@@ -6,7 +6,7 @@
  * - Context-Hub frontmatter.js: structured metadata at document top
  * - Context-Hub bm25.js: tokenize + keyword extraction
  * - OpenViking context.py: L0 abstract generation
- * - SOLARIF categorizer.ts: URL/content-based categorization
+ * - COCREATORS categorizer.ts: URL/content-based categorization
  */
 
 export interface DocumentMetadata {

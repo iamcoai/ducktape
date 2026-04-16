@@ -1,10 +1,10 @@
 # Model Management
 
-Hoe SOLARIF model catalogi, model defaults, pricing, en access control (guardrails) beheert. Dit gebeurt op meerdere plekken verdeeld over code, DB en runtime fetches.
+Hoe COCREATORS model catalogi, model defaults, pricing, en access control (guardrails) beheert. Dit gebeurt op meerdere plekken verdeeld over code, DB en runtime fetches.
 
 ## Bronnen van modellen
 
-SOLARIF heeft **drie bronnen** voor "welke modellen bestaan":
+COCREATORS heeft **drie bronnen** voor "welke modellen bestaan":
 
 ```
 ┌─────────────────────────────────────────────────┐
@@ -70,7 +70,7 @@ SOLARIF heeft **drie bronnen** voor "welke modellen bestaan":
 | `defaults.md` | Hardcoded model defaults in `ChatSession.model` en `Agent.model` |
 | `guardrails.md` | `checkGuardrails()` flow: allowlist + budget + daily limit |
 
-## Hoe een model door SOLARIF stroomt
+## Hoe een model door COCREATORS stroomt
 
 ### Scenario 1: admin bekijkt beschikbare modellen
 
@@ -117,7 +117,7 @@ provider-routing.ts splits, routeert, streamt
 ```
 Anthropic released claude-opus-4.7
   ↓
-❌ SOLARIF weet dit NIET automatisch
+❌ COCREATORS weet dit NIET automatisch
   ↓
 Een developer moet registry.ts openen, ANTHROPIC_MODELS array updaten,
   code push doen, deploy...

@@ -1,20 +1,20 @@
 # Chris's Visie — zoals geformuleerd op 9 april 2026
 
-Directe quotes en verhaal van Chris over hoe SOLARIF er uit moet zien als product.
+Directe quotes en verhaal van Chris over hoe COCREATORS er uit moet zien als product.
 
 ## De evolutie van de visie in deze sessie
 
 ### Eerste formulering
 
-> "de cocreatie cli is de installer en CLI die resellers en eindklanten kunnen installeren via curl op hun VPS, Mac mini whatever.. en die draait 24/7 op hun machine op de achtergrond en is de 'gateway' voor het solarif platform. De 'beheerder/admin' praat via de ADMIN chat, eigelijk via de front-end, direct met de cocreatie cli, zonder dat in de terminal te hoeven doen, want MKB ondernemers zijn bang voor de CLI in een terminal. Dat is de hele visie."
+> "de cocreatie cli is de installer en CLI die resellers en eindklanten kunnen installeren via curl op hun VPS, Mac mini whatever.. en die draait 24/7 op hun machine op de achtergrond en is de 'gateway' voor het cocreators platform. De 'beheerder/admin' praat via de ADMIN chat, eigelijk via de front-end, direct met de cocreatie cli, zonder dat in de terminal te hoeven doen, want MKB ondernemers zijn bang voor de CLI in een terminal. Dat is de hele visie."
 
 ### Uitbreiding
 
-> "De cocreatiecli moet dus volledig van ons zijn, ons eigen CLI, AI model agnostic, net zoals openclaw heeft in zijn onboarding + alle functionaliteiten zoals 'doctor' zoals openclaw dat heeft, maar dan voor het SOlarif platform"
+> "De cocreatiecli moet dus volledig van ons zijn, ons eigen CLI, AI model agnostic, net zoals openclaw heeft in zijn onboarding + alle functionaliteiten zoals 'doctor' zoals openclaw dat heeft, maar dan voor het cocreators platform"
 
 ### Definitieve samenvatting
 
-> "ik snap het zelf bijna niet meer, ik wil gewoon een cocreatie cli die draait, de solarif werkplek die erop leunt en de alle functies van openwebui en openclaw voor de mkb ondernemer met ALLE functionaliteiten die we nu hebben in het solarif platform terwijl de 'eindklant/mkb ondernemer' niks hoeft te doen erna in de terminal / CLI"
+> "ik snap het zelf bijna niet meer, ik wil gewoon een cocreatie cli die draait, de cocreators werkplek die erop leunt en de alle functies van openwebui en openclaw voor de mkb ondernemer met ALLE functionaliteiten die we nu hebben in het cocreators platform terwijl de 'eindklant/mkb ondernemer' niks hoeft te doen erna in de terminal / CLI"
 
 ## Decomposed visie
 
@@ -22,13 +22,13 @@ Directe quotes en verhaal van Chris over hoe SOLARIF er uit moet zien als produc
 
 **Target**:
 ```bash
-$ curl -fsSL https://install.solarif.ai | bash
+$ curl -fsSL https://install.cocreators.ai | bash
 ```
 
 **Wat dit command zou moeten doen**:
 1. Detecteer OS (macOS / Linux / Windows WSL)
 2. Check of Node.js 22+ aanwezig is; installeer via Homebrew / apt / etc. als niet
-3. Clone de SOLARIF repo (of download tarball)
+3. Clone de COCREATORS repo (of download tarball)
 4. Run `npm install` in `app/` en `cocreatie-cli/`
 5. Run `npx prisma db push` + `prisma generate`
 6. Genereer `.env` met random `NEXTAUTH_SECRET`
@@ -38,7 +38,7 @@ $ curl -fsSL https://install.solarif.ai | bash
 10. Wacht tot poort 3000 responsive
 11. Open browser (of print URL voor headless VPS)
 
-**Eindresultaat**: Mac Mini (of VPS) runt SOLARIF 24/7. Reboot = auto restart. User heeft nooit meer een terminal nodig na deze ene command.
+**Eindresultaat**: Mac Mini (of VPS) runt COCREATORS 24/7. Reboot = auto restart. User heeft nooit meer een terminal nodig na deze ene command.
 
 ### Element 2: cocreatie als gateway
 
@@ -82,7 +82,7 @@ cocreatie gateway (port 3000 + 18800 samengevoegd of alleen 3000)
 
 - "Bob, voeg Anthropic toe" → triggert OAuth flow in nieuwe browser tab
 - "Bob, check of alles werkt" → runt `doctor` en toont resultaat
-- "Bob, update SOLARIF" → runt `/update` (git pull + build + reload)
+- "Bob, update COCREATORS" → runt `/update` (git pull + build + reload)
 - "Bob, hoeveel hebben we deze maand besteed?" → query `UsageLog` en formatteer
 - "Bob, zet een budget van €50 per user" → update `openrouter_guardrails` setting
 - "Bob, disable OpenAI voor Jan" → update `User.aiEnabled` of allowlist
@@ -107,7 +107,7 @@ Chris noemt deze als referenties. De features die hij expliciet noemt:
 
 ### Element 5: "ALLE functionaliteiten die we nu hebben"
 
-Kritiek: **niets mag verloren gaan**. SOLARIF heeft nu al:
+Kritiek: **niets mag verloren gaan**. COCREATORS heeft nu al:
 - 14 providers in registry
 - Multi-credential rotation
 - 1891-regel admin UI met 7 secties
@@ -122,9 +122,9 @@ In de target state blijft dit allemaal bestaan. De verandering is **hoe het same
 
 ## Wat is expliciet NIET in de visie
 
-- **Niet multi-tenant** — SOLARIF is self-hosted, één installatie per klant
+- **Niet multi-tenant** — COCREATORS is self-hosted, één installatie per klant
 - **Niet SaaS** — geen shared cloud, klant host zelf
-- **Niet open source** (in de visie) — SOLARIF is een product, niet een tool
+- **Niet open source** (in de visie) — COCREATORS is een product, niet een tool
 - **Niet cross-platform Linux / Windows / Mac equally** — Mac Mini is de eerste klas target, Linux VPS secondair, Windows geen focus
 - **Niet met claude-engine.js bundle** — de 13 MB bundled Claude Code fork is een historisch artifact, niet een kern asset
 - **Niet met externe `claude` CLI dependency** — de delegate in `bin/cocreatie` is een workaround, niet een feature

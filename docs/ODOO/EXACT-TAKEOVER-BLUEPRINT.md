@@ -4,7 +4,7 @@ Laatste update: 6 april 2026
 
 ## Doel
 
-Dit document definieert wat per Odoo-laag en per Odoo-app EXACT moet worden overgenomen in SOLARIF, in welke volgorde, en wat als dragende afhankelijkheid geldt voor de volgende laag.
+Dit document definieert wat per Odoo-laag en per Odoo-app EXACT moet worden overgenomen in COCREATORS, in welke volgorde, en wat als dragende afhankelijkheid geldt voor de volgende laag.
 
 Dit document is geen inspiratiebron.
 
@@ -29,7 +29,7 @@ Dit document is een execution blueprint:
   - cron/scheduled behavior
   - cross-app bruggen
 - Een app is NIET overgenomen als alleen schema, API en UI bestaan.
-- Een app is pas geïntegreerd als het Odoo-gedrag end-to-end in SOLARIF werkt voor:
+- Een app is pas geïntegreerd als het Odoo-gedrag end-to-end in COCREATORS werkt voor:
   - admin
   - medewerkers
   - AI agents/assistenten
@@ -37,20 +37,20 @@ Dit document is een execution blueprint:
 ## Bronnen
 
 Belangrijkste geverifieerde Odoo-manifests en referenties:
-- [crm/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/__manifest__.py)
-- [sale_management/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/sale_management/__manifest__.py)
-- [account/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/account/__manifest__.py)
-- [stock/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/stock/__manifest__.py)
-- [calendar/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/calendar/__manifest__.py)
-- [hr/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/hr/__manifest__.py)
-- [website_sale/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/website_sale/__manifest__.py)
-- [mrp/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/mrp/__manifest__.py)
-- [point_of_sale/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/point_of_sale/__manifest__.py)
-- [fleet/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/fleet/__manifest__.py)
+- [crm/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/__manifest__.py)
+- [sale_management/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/sale_management/__manifest__.py)
+- [account/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/account/__manifest__.py)
+- [stock/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/stock/__manifest__.py)
+- [calendar/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/calendar/__manifest__.py)
+- [hr/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/hr/__manifest__.py)
+- [website_sale/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/website_sale/__manifest__.py)
+- [mrp/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/mrp/__manifest__.py)
+- [point_of_sale/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/point_of_sale/__manifest__.py)
+- [fleet/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/fleet/__manifest__.py)
 
 ## Odoo Lagenstructuur
 
-De juiste opbouw van Odoo, vertaald naar SOLARIF:
+De juiste opbouw van Odoo, vertaald naar COCREATORS:
 
 1. Core platform
 2. Mail, activity, chatter, scheduling
@@ -86,9 +86,9 @@ Vanuit `base` en aanverwante core concepten:
 - computed/related/constrained field-denken
 - menu/action/view visibility op basis van rechten
 
-### SOLARIF takeovers
+### COCREATORS takeovers
 
-Moet hard worden gemaakt in SOLARIF:
+Moet hard worden gemaakt in COCREATORS:
 - user/employee/contact/agent actor mapping
 - uniforme rights- en policy-laag
 - record-level security over business apps
@@ -101,10 +101,10 @@ Moet hard worden gemaakt in SOLARIF:
 - elk business record heeft consistente ownership en actorcontext
 - admins, medewerkers en agents opereren via dezelfde permissielaag
 - geen app implementeert haar eigen security-/sequence-/archive-logica los
-- SOLARIF gebruikt hierbij een merge-architectuur:
+- COCREATORS gebruikt hierbij een merge-architectuur:
   - `User` blijft de primaire platformactor uit auth/team/permissions/Open-WebUI-lijn
   - `Employee` wordt de HR-projectie van die actor
-  - Odoo HR wordt dus onder de SOLARIF userlaag gehangen, niet ernaast
+  - Odoo HR wordt dus onder de COCREATORS userlaag gehangen, niet ernaast
 
 ## Laag 2: Mail, Activity, Chatter
 
@@ -120,7 +120,7 @@ Vanuit `mail` en app-integraties:
 - tracked field changes
 - document timeline denken
 
-### SOLARIF takeovers
+### COCREATORS takeovers
 
 Voor ALLE business apps:
 - gedeelde activity engine
@@ -151,7 +151,7 @@ Vanuit `contacts` en `res.partner`-patronen:
 - tags/categorieën
 - taal/communicatievoorkeuren
 
-#### SOLARIF takeovers
+#### COCREATORS takeovers
 
 - `Contact` als echte `res.partner` equivalent
 - elke business app verwijst primair naar `Contact`
@@ -177,7 +177,7 @@ Nodig als fundament voor Sales, Stock, Accounting, Website, POS, MRP:
 - incoterms waar relevant
 - tags, categories, templates
 
-#### SOLARIF takeovers
+#### COCREATORS takeovers
 
 - product master data als gedeelde laag
 - pricing/tax/payment term services gedeeld door Sales, Account, Website, POS
@@ -191,12 +191,12 @@ Nodig als fundament voor Sales, Stock, Accounting, Website, POS, MRP:
 
 ### Primaire Odoo bronnen
 
-- [crm/models/crm_lead.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/models/crm_lead.py)
-- [crm/wizard/crm_lead_to_opportunity.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity.py)
-- [crm/wizard/crm_lead_to_opportunity_mass.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity_mass.py)
-- [crm/wizard/crm_merge_opportunities.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_merge_opportunities.py)
-- [crm/wizard/crm_lead_lost.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/wizard/crm_lead_lost.py)
-- [crm/tests/test_crm_lead_assignment.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/crm/tests/test_crm_lead_assignment.py)
+- [crm/models/crm_lead.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/models/crm_lead.py)
+- [crm/wizard/crm_lead_to_opportunity.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity.py)
+- [crm/wizard/crm_lead_to_opportunity_mass.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_lead_to_opportunity_mass.py)
+- [crm/wizard/crm_merge_opportunities.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_merge_opportunities.py)
+- [crm/wizard/crm_lead_lost.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/wizard/crm_lead_lost.py)
+- [crm/tests/test_crm_lead_assignment.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/crm/tests/test_crm_lead_assignment.py)
 
 ### Exact overnemen
 
@@ -249,7 +249,7 @@ Nodig als fundament voor Sales, Stock, Accounting, Website, POS, MRP:
 
 ### Primaire Odoo basis
 
-Vanuit `sale` en [sale_management/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/sale_management/__manifest__.py):
+Vanuit `sale` en [sale_management/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/sale_management/__manifest__.py):
 
 ### Exact overnemen
 
@@ -287,7 +287,7 @@ Vanuit `sale` en [sale_management/__manifest__.py](/Users/christianbleeker/Deskt
 
 ### Primaire Odoo basis
 
-Vanuit [account/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/account/__manifest__.py):
+Vanuit [account/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/account/__manifest__.py):
 
 ### Exact overnemen
 
@@ -322,7 +322,7 @@ Vanuit [account/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-re
 
 ### Primaire Odoo basis
 
-Vanuit [stock/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/stock/__manifest__.py):
+Vanuit [stock/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/stock/__manifest__.py):
 
 ### Exact overnemen
 
@@ -357,7 +357,7 @@ Vanuit [stock/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-refe
 
 ### Calendar exact overnemen
 
-Vanuit [calendar/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/calendar/__manifest__.py):
+Vanuit [calendar/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/calendar/__manifest__.py):
 - events
 - attendees
 - recurrence
@@ -366,7 +366,7 @@ Vanuit [calendar/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-r
 
 ### HR exact overnemen
 
-Vanuit [hr/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/hr/__manifest__.py):
+Vanuit [hr/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/hr/__manifest__.py):
 - employee master
 - departments
 - jobs
@@ -382,8 +382,8 @@ Vanuit [hr/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-referen
 ### Definition of integrated
 
 - mensen, meetings en capaciteitsinformatie zijn gedeelde services in het platform
-- `Employee` is in SOLARIF geen concurrerend identiteitsmodel naast `User`
-- harde SOLARIF regel:
+- `Employee` is in COCREATORS geen concurrerend identiteitsmodel naast `User`
+- harde COCREATORS regel:
   - nieuwe users moeten zichtbaar zijn in medewerkers
   - medewerkers met platformtoegang moeten zichtbaar zijn als users
   - HR-data verrijkt de user, vervangt hem niet
@@ -392,7 +392,7 @@ Vanuit [hr/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-referen
 
 ### Primaire Odoo basis
 
-Vanuit [website_sale/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/website_sale/__manifest__.py):
+Vanuit [website_sale/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/website_sale/__manifest__.py):
 
 ### Exact overnemen
 
@@ -414,7 +414,7 @@ Vanuit [website_sale/__manifest__.py](/Users/christianbleeker/Desktop/solarif/od
 
 ### Primaire Odoo basis
 
-Vanuit [point_of_sale/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/point_of_sale/__manifest__.py):
+Vanuit [point_of_sale/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/point_of_sale/__manifest__.py):
 
 ### Exact overnemen
 
@@ -435,7 +435,7 @@ Vanuit [point_of_sale/__manifest__.py](/Users/christianbleeker/Desktop/solarif/o
 
 ### Primaire Odoo basis
 
-Vanuit [mrp/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/mrp/__manifest__.py):
+Vanuit [mrp/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/mrp/__manifest__.py):
 
 ### Exact overnemen
 
@@ -457,7 +457,7 @@ Vanuit [mrp/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-refere
 
 ### Primaire Odoo basis
 
-Vanuit [fleet/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-reference/addons/fleet/__manifest__.py):
+Vanuit [fleet/__manifest__.py](/Users/christianbleeker/Desktop/cocreators/odoo-reference/addons/fleet/__manifest__.py):
 
 ### Exact overnemen
 
@@ -473,7 +473,7 @@ Vanuit [fleet/__manifest__.py](/Users/christianbleeker/Desktop/solarif/odoo-refe
 
 - Fleet gebruikt dezelfde contact/activity/employee/audit fundamenten als de rest
 
-## Harde Buildvolgorde Voor SOLARIF
+## Harde Buildvolgorde Voor COCREATORS
 
 ### P0 Foundations
 - core security

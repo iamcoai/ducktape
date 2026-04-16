@@ -2,8 +2,8 @@
 set -e
 
 # ============================================================
-#  CoCreatie CLI — SOLARIF Platform Installer
-#  Full logging to $SOLARIF_ROOT/logs/install-YYYYMMDD-HHMMSS.log
+#  CoCreatie CLI — COCREATORS Platform Installer
+#  Full logging to $COCREATORS_ROOT/logs/install-YYYYMMDD-HHMMSS.log
 # ============================================================
 
 BOLD='\033[1m'
@@ -16,13 +16,13 @@ NC='\033[0m'
 # Resolve paths
 SOURCE="${BASH_SOURCE[0]}"
 SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
-SOLARIF_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-APP_DIR="$SOLARIF_ROOT/app"
+COCREATORS_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_DIR="$COCREATORS_ROOT/app"
 PORT="${PORT:-3000}"
 DAEMON_PORT="${DAEMON_PORT:-18800}"
 
 # Setup logging
-LOG_DIR="$SOLARIF_ROOT/logs"
+LOG_DIR="$COCREATORS_ROOT/logs"
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/install-$(date +%Y%m%d-%H%M%S).log"
 
@@ -75,7 +75,7 @@ echo ""
 echo -e "${BLUE}${BOLD}"
 echo "   ╔═══════════════════════════════════════════╗"
 echo "   ║                                           ║"
-echo "   ║     ⚡ CoCreatie CLI — SOLARIF Installer  ║"
+echo "   ║     ⚡ CoCreatie CLI — COCREATORS Installer  ║"
 echo "   ║                                           ║"
 echo "   ╚═══════════════════════════════════════════╝"
 echo -e "${NC}"
@@ -83,7 +83,7 @@ echo -e "  Log: ${LOG_FILE}"
 echo ""
 
 log "=== CoCreatie Installer gestart ==="
-log "SOLARIF_ROOT=$SOLARIF_ROOT"
+log "COCREATORS_ROOT=$COCREATORS_ROOT"
 log "APP_DIR=$APP_DIR"
 log "PORT=$PORT"
 log "Node=$(node --version 2>/dev/null || echo 'NOT FOUND')"
@@ -204,15 +204,15 @@ echo ""
 
 # ---- 7. PM2 Start ----
 step "pm2" "${BOLD}[7/8] Services starten met PM2...${NC}"
-cd "$SOLARIF_ROOT"
+cd "$COCREATORS_ROOT"
 
 log "Stopping existing PM2 processes"
-pm2 delete solarif-web 2>/dev/null || true
+pm2 delete cocreators-web 2>/dev/null || true
 pm2 delete cocreatie-daemon 2>/dev/null || true
 
-log "Starting solarif-web via PM2"
-if pm2 start ecosystem.config.js --only solarif-web >> "$LOG_FILE" 2>&1; then
-  ok "solarif-web gestart via PM2"
+log "Starting cocreators-web via PM2"
+if pm2 start ecosystem.config.js --only cocreators-web >> "$LOG_FILE" 2>&1; then
+  ok "cocreators-web gestart via PM2"
 else
   fail "PM2 start gefaald"
   exit 1
@@ -245,7 +245,7 @@ until curl -s http://localhost:$PORT/login > /dev/null 2>&1; do
     fail "Server niet bereikbaar na 60 seconden"
     echo ""
     echo -e "  ${BOLD}PM2 logs:${NC}"
-    pm2 logs solarif-web --nostream --lines 20 2>/dev/null | sed 's/^/    /'
+    pm2 logs cocreators-web --nostream --lines 20 2>/dev/null | sed 's/^/    /'
     echo ""
     echo -e "  ${BOLD}Volledige log:${NC} $LOG_FILE"
     log "Server startup FAILED after 60s"
@@ -264,7 +264,7 @@ log "Browser opened to http://localhost:$PORT/setup"
 echo ""
 echo -e "${GREEN}${BOLD}═══════════════════════════════════════════════${NC}"
 echo ""
-echo -e "  ${GREEN}${BOLD}✅ SOLARIF is live!${NC}"
+echo -e "  ${GREEN}${BOLD}✅ COCREATORS is live!${NC}"
 echo ""
 echo -e "  ${BOLD}Dashboard:${NC}   http://localhost:$PORT"
 echo -e "  ${BOLD}Onboarding:${NC}  http://localhost:$PORT/setup"

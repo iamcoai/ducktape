@@ -1,6 +1,6 @@
 # Target Architecture
 
-De technische uitwerking van Chris's visie. Hoe zou SOLARIF er **concreet** uit zien als de target state werd bereikt?
+De technische uitwerking van Chris's visie. Hoe zou COCREATORS er **concreet** uit zien als de target state werd bereikt?
 
 ## High-level architectuur
 
@@ -111,9 +111,9 @@ De technische uitwerking van Chris's visie. Hoe zou SOLARIF er **concreet** uit 
 
 ### 1. Eén proces (niet twee)
 
-**Nu**: `solarif-web` + `cocreatie-daemon` als aparte PM2 processen.
+**Nu**: `cocreators-web` + `cocreatie-daemon` als aparte PM2 processen.
 
-**Target**: één proces, `cocreatie` (hernoemd van solarif-web), draait op port 3000. Daemon verdwijnt.
+**Target**: één proces, `cocreatie` (hernoemd van cocreators-web), draait op port 3000. Daemon verdwijnt.
 
 **Implicaties**:
 - Delete `cocreatie-cli/server.js`
@@ -195,7 +195,7 @@ Alle bestaande `/api/admin/*` routes blijven (voor de huidige admin UI). De nieu
 const adminTools = [
   {
     name: 'call_doctor',
-    description: 'Run health checks on the SOLARIF installation',
+    description: 'Run health checks on the COCREATORS installation',
     parameters: {},
     handler: async () => fetch('/api/cocreatie/doctor').then(r => r.json())
   },
@@ -363,13 +363,13 @@ Alle callers (heartbeat-service, agent execute, wiki maintainer, chat stream) ge
 
 **Target**:
 ```bash
-curl -fsSL https://install.solarif.ai | bash
+curl -fsSL https://install.cocreators.ai | bash
 ```
 
 Dit script:
 1. Detecteer OS + architectuur
 2. Install Node.js als niet aanwezig (via Homebrew of apt)
-3. Clone / download SOLARIF naar `~/solarif/` (of `/opt/solarif/`)
+3. Clone / download COCREATORS naar `~/cocreators/` (of `/opt/cocreators/`)
 4. Run full `installer.sh` flow
 5. Register launchd (Mac) of systemd (Linux) service
 6. Start service
@@ -383,10 +383,10 @@ Dit script:
 
 **Target**: installer maakt een launchd plist (Mac) of systemd unit (Linux) die PM2 opstart bij boot + restart bij crash.
 
-**Mac plist**: `~/Library/LaunchAgents/ai.solarif.cocreatie.plist`
+**Mac plist**: `~/Library/LaunchAgents/ai.cocreators.cocreatie.plist`
 **Linux unit**: `/etc/systemd/system/cocreatie.service`
 
-Na installatie draait SOLARIF **altijd**, ook na reboot.
+Na installatie draait COCREATORS **altijd**, ook na reboot.
 
 ## Kern files die wijzigen
 

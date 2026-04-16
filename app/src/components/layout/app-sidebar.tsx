@@ -156,7 +156,7 @@ export function AppSidebar() {
         <div className="flex h-[3.5rem] items-center gap-[0.5rem] px-[1rem]">
           <Zap className="h-[1.5rem] w-[1.5rem] sf-sidebar-zap shrink-0" />
           {isOpen && (
-            <span className="sf-sidebar-logo">{companyName || 'SOLARIF'}</span>
+            <span className="sf-sidebar-logo">{companyName || 'COCREATORS'}</span>
           )}
           <Button
             variant="ghost"

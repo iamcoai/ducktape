@@ -105,7 +105,7 @@ async function main() {
     { name: 'Vercel',     description: 'Frontend cloud for frameworks and static sites.',      foundationDate: new Date('2015-12-01'), twitter: 'vercel',      twitterFollowerCount: 312000, linkedin: 'vercel',      domains: ['vercel.com'],       country: 'USA',         estimatedArr: 150_000_000 },
     { name: 'Anthropic',  description: 'AI safety research company building Claude.',          foundationDate: new Date('2021-01-01'), twitter: 'anthropicai', twitterFollowerCount: 240000, linkedin: 'anthropic',   domains: ['anthropic.com'],    country: 'USA',         estimatedArr: 850_000_000 },
     { name: 'Supabase',   description: 'Open-source Firebase alternative.',                    foundationDate: new Date('2020-01-01'), twitter: 'supabase',    twitterFollowerCount: 159800, linkedin: 'supabase',    domains: ['supabase.com'],     country: 'Singapore',   estimatedArr: 40_000_000 },
-    { name: 'SOLARIF BV', description: 'Onafhankelijke verzekeringsmakelaar voor de zonne-energiesector.', foundationDate: new Date('1991-06-15'), twitter: 'solarifbv', twitterFollowerCount: 1240, linkedin: 'solarif', domains: ['solarif.com', 'solarif.nl'], country: 'Nederland', estimatedArr: 12_000_000 },
+    { name: 'COCREATORS BV', description: 'Onafhankelijke verzekeringsmakelaar voor de zonne-energiesector.', foundationDate: new Date('1991-06-15'), twitter: 'cocreatorsbv', twitterFollowerCount: 1240, linkedin: 'cocreators', domains: ['cocreators.com', 'cocreators.nl'], country: 'Nederland', estimatedArr: 12_000_000 },
   ]
   for (const d of DEMO) {
     const existing = await p.contact.findFirst({ where: { name: d.name, isCompany: true } })

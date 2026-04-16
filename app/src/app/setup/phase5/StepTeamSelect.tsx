@@ -101,7 +101,7 @@ export function StepTeamSelect({ onNext }: { onNext: () => void }) {
                 style={{ border: `2px solid ${agent.color.dominant}` }}
               >
                 <Image
-                  src={agent.image}
+                  src={`/api/team-image/${agent.id}`}
                   alt={agent.name}
                   fill
                   sizes="3rem"

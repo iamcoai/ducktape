@@ -1,6 +1,6 @@
 # Streaming Layer — `lib/providers/streaming.ts`
 
-193 regels code. De rijke wrapper bovenop `provider-routing.ts`. Waar `getModelForUser` een one‑shot credential lookup is, biedt `streamWithRetry` retry logic, cross‑model fallback chains en usage tracking. **Op dit moment in SOLARIF weinig actief gebruikt** — de meeste chat routes gebruiken `getModelForUser` + inline `streamText`, niet deze wrapper.
+193 regels code. De rijke wrapper bovenop `provider-routing.ts`. Waar `getModelForUser` een one‑shot credential lookup is, biedt `streamWithRetry` retry logic, cross‑model fallback chains en usage tracking. **Op dit moment in COCREATORS weinig actief gebruikt** — de meeste chat routes gebruiken `getModelForUser` + inline `streamText`, niet deze wrapper.
 
 ## File overzicht
 
@@ -288,7 +288,7 @@ Op 9 april 2026 zijn de call sites **minimaal**. De meeste chat functionaliteit 
 
 **Gevolg**: voor rijke retry wil je `streamWithRetry`, maar dan heb je geen control over de `streamText` call zelf (systemPrompt, tools, onFinish, etc. zijn hardcoded in de wrapper). Voor fijne control gebruik je `getModelForUser` maar dan mis je de retry layer.
 
-Dit is een **ontwerp spanning** die nog niet is opgelost. In de praktijk gebruikt SOLARIF de lichte variant omdat de chat flow toch via Vercel AI SDK's `streamText` direct gebeurt voor streaming response.
+Dit is een **ontwerp spanning** die nog niet is opgelost. In de praktijk gebruikt COCREATORS de lichte variant omdat de chat flow toch via Vercel AI SDK's `streamText` direct gebeurt voor streaming response.
 
 ## File:line reference
 

@@ -1,6 +1,6 @@
 # `ecosystem.config.js` — PM2 Process Configuration
 
-53 regels JavaScript. Defines de twee PM2 processen die SOLARIF draait: `solarif-web` (Next.js) en `cocreatie-daemon` (Admin Chat server.js).
+53 regels JavaScript. Defines de twee PM2 processen die COCREATORS draait: `cocreators-web` (Next.js) en `cocreatie-daemon` (Admin Chat server.js).
 
 ## Volledige file
 
@@ -18,7 +18,7 @@ const hasStandaloneServer = fs.existsSync(path.join(APP, 'server.js'))
 module.exports = {
   apps: [
     {
-      name: 'solarif-web',
+      name: 'cocreators-web',
       script: hasStandaloneServer ? 'server.js' : 'node_modules/.bin/next',
       args: hasStandaloneServer ? '' : 'start',
       cwd: APP,
@@ -40,8 +40,8 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         DAEMON_PORT: 18800,
-        SOLARIF_ROOT: APP,
-        NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production',
+        COCREATORS_ROOT: APP,
+        NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production',
         DATABASE_URL: process.env.DATABASE_URL || '',
         ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
         OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
@@ -66,9 +66,9 @@ const CLI = path.join(ROOT, 'cocreatie-cli')
 ```
 
 Relatief aan de locatie van `ecosystem.config.js` zelf, dat in de repo root staat. Dus:
-- `ROOT` = `/Users/christianbleeker/Desktop/solarif/`
-- `APP` = `/Users/christianbleeker/Desktop/solarif/app/`
-- `CLI` = `/Users/christianbleeker/Desktop/solarif/cocreatie-cli/`
+- `ROOT` = `/Users/christianbleeker/Desktop/cocreators/`
+- `APP` = `/Users/christianbleeker/Desktop/cocreators/app/`
+- `CLI` = `/Users/christianbleeker/Desktop/cocreators/cocreatie-cli/`
 
 ## Docker vs local dev detection (regel 8-9)
 
@@ -78,18 +78,18 @@ const hasStandaloneServer = fs.existsSync(path.join(APP, 'server.js'))
 
 **Docker build** produceert een `app/server.js` file (Next.js standalone output). **Local dev** heeft dit niet — Next.js wordt gedraaid via `next start` van de cli.
 
-Afhankelijk van welke situatie, wordt `script` en `args` voor `solarif-web` anders gezet:
+Afhankelijk van welke situatie, wordt `script` en `args` voor `cocreators-web` anders gezet:
 
 - Docker: `script: 'server.js'`, `args: ''` — run de standalone server direct
 - Local: `script: 'node_modules/.bin/next'`, `args: 'start'` — run `next start`
 
 Beide starten effectief de Next.js server op port 3000, maar via andere paden.
 
-## App 1: `solarif-web`
+## App 1: `cocreators-web`
 
 ```javascript
 {
-  name: 'solarif-web',
+  name: 'cocreators-web',
   script: hasStandaloneServer ? 'server.js' : 'node_modules/.bin/next',
   args: hasStandaloneServer ? '' : 'start',
   cwd: APP,
@@ -108,9 +108,9 @@ Beide starten effectief de Next.js server op port 3000, maar via andere paden.
 
 **Velden**:
 
-- **`name`**: `'solarif-web'` — wordt gebruikt in `pm2 restart solarif-web`, `pm2 logs solarif-web`, etc.
+- **`name`**: `'cocreators-web'` — wordt gebruikt in `pm2 restart cocreators-web`, `pm2 logs cocreators-web`, etc.
 - **`script`**: wisselt per Docker/local (zie boven)
-- **`cwd`**: `solarif/app/` — Next.js draait uit deze directory
+- **`cwd`**: `cocreators/app/` — Next.js draait uit deze directory
 - **`env.NODE_ENV`**: `production` — belangrijk voor Next.js build detection
 - **`env.PORT`**: `3000` — hardcoded. Geen env var fallback
 - **`env.HOSTNAME`**: `0.0.0.0` — luistert op alle interfaces (niet alleen localhost). **Dit maakt de server bereikbaar van andere machines in het LAN**. Voor lokaal dev ok, voor self-hosted op een VPS is dit **gevaarlijk** als er geen firewall is
@@ -134,8 +134,8 @@ Beide starten effectief de Next.js server op port 3000, maar via andere paden.
   env: {
     NODE_ENV: 'production',
     DAEMON_PORT: 18800,
-    SOLARIF_ROOT: APP,
-    NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production',
+    COCREATORS_ROOT: APP,
+    NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production',
     DATABASE_URL: process.env.DATABASE_URL || '',
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
     OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
@@ -149,12 +149,12 @@ Beide starten effectief de Next.js server op port 3000, maar via andere paden.
 }
 ```
 
-**Verschillen met `solarif-web`**:
+**Verschillen met `cocreators-web`**:
 
 - **`script: 'server.js'`** — directe script naam (in cwd)
 - **`cwd: CLI`** — draait uit `cocreatie-cli/` directory
 - **`env.DAEMON_PORT: 18800`** — voor `server.js` te lezen via `process.env.DAEMON_PORT`
-- **`env.SOLARIF_ROOT: APP`** — absoluut pad naar `solarif/app/`, voor de daemon's DB access + file tools
+- **`env.COCREATORS_ROOT: APP`** — absoluut pad naar `cocreators/app/`, voor de daemon's DB access + file tools
 - **`env.NEXTAUTH_SECRET`** — cruciaal: moet match met de web app voor encryption compatibility
 - **`env.DATABASE_URL`** — voor Docker Postgres mode (fallback "")
 - **`env.ANTHROPIC_API_KEY`** en **`env.OPENAI_API_KEY`** — fallback voor Docker mode waar de sqlite3 shell-exec niet werkt. In local dev worden deze niet gebruikt (daemon leest uit DB)
@@ -167,27 +167,27 @@ Beide starten effectief de Next.js server op port 3000, maar via andere paden.
 ## Env var cascade voor NEXTAUTH_SECRET
 
 ```javascript
-NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'solarif-dev-secret-change-in-production',
+NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET || 'cocreators-dev-secret-change-in-production',
 ```
 
 **Lees volgorde**:
 1. `process.env.NEXTAUTH_SECRET` — als gezet in shell voor `pm2 start`
-2. Fallback: `'solarif-dev-secret-change-in-production'`
+2. Fallback: `'cocreators-dev-secret-change-in-production'`
 
 **Belangrijke gotcha**: PM2 moet gestart worden met de env var gezet. `installer.sh` doet dit niet expliciet — het writes de env var naar `app/.env` (regel 154) maar die file wordt door de daemon **niet** gelezen (de daemon heeft geen dotenv load).
 
-**Gevolg**: in local dev, `installer.sh` genereert een random `NEXTAUTH_SECRET` in `app/.env`. De web app leest dit via Next.js `.env` loading. Maar de daemon start via PM2 met de fallback `'solarif-dev-secret-change-in-production'`. Dit betekent **twee verschillende secrets** tussen web en daemon, wat decryption zou breken.
+**Gevolg**: in local dev, `installer.sh` genereert een random `NEXTAUTH_SECRET` in `app/.env`. De web app leest dit via Next.js `.env` loading. Maar de daemon start via PM2 met de fallback `'cocreators-dev-secret-change-in-production'`. Dit betekent **twee verschillende secrets** tussen web en daemon, wat decryption zou breken.
 
 **Dit werkt in de praktijk** omdat:
 1. PM2 wordt gestart vanuit de shell waar de user eerst `source .env` of dergelijke doet
 2. Of Next.js set de env var voor de PM2 child (niet de realiteit)
 3. Of de installer doet iets extra wat ik niet heb gezien
 
-**Niet geverifieerd** — dit is een latent bug risico. Als je SOLARIF deployed en de web werkt maar de daemon faalt om credentials te decrypten, is dit de meest waarschijnlijke oorzaak.
+**Niet geverifieerd** — dit is een latent bug risico. Als je COCREATORS deployed en de web werkt maar de daemon faalt om credentials te decrypten, is dit de meest waarschijnlijke oorzaak.
 
 ## `instances: 1` — geen cluster mode
 
-PM2 kan cluster mode aanzetten met `instances: 'max'` (alle CPU cores). SOLARIF doet dit **niet** — één proces per app.
+PM2 kan cluster mode aanzetten met `instances: 'max'` (alle CPU cores). COCREATORS doet dit **niet** — één proces per app.
 
 **Redenen**:
 - Next.js with clustering requires extra configuratie (sticky sessions, Redis for shared state)
@@ -224,7 +224,7 @@ Als de vision (zie `../11-vision/`) wordt gerealiseerd en de daemon wordt geïnt
 
 ```javascript
 apps: [{
-  name: 'cocreatie',  // hernoemd van solarif-web
+  name: 'cocreatie',  // hernoemd van cocreators-web
   script: 'server.js',  // Next.js standalone
   cwd: APP,
   env: { NODE_ENV: 'production', PORT: 3000 },
@@ -252,7 +252,7 @@ Op een Mac Mini op het LAN is port 3000 bereikbaar vanaf andere devices (Chris's
 | Hele file | `ecosystem.config.js:1-53` |
 | Path constants | `:1-6` |
 | Docker detection | `:8-9` |
-| `solarif-web` app definition | `:12-27` |
+| `cocreators-web` app definition | `:12-27` |
 | `cocreatie-daemon` app definition | `:29-51` |
 | NEXTAUTH_SECRET fallback | `:37` |
 | DATABASE_URL pass-through | `:40` |

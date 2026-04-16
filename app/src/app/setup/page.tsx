@@ -1,37 +1,63 @@
 'use client';
 
 /**
- * /setup — Unified Onboarding Flow
+ * /setup — Unified Onboarding Flow (V2 — Deterministic Pipeline)
  *
- * Five-phase state machine that routes to the correct step component
- * based on the unified setup store (zustand + localStorage persist).
+ * Five-phase state machine that routes to the correct step component.
  *
- * Phase 1: Account + Provider + URL (clean forms, no characters)
- * Phase 2: Choose Co-CEO + Team Intro (cinematic, uses own TopHud)
- * Phase 3: Scrape + Specialist Analysis (8 characters sequentially)
- * Phase 4: Validation Dashboard ("X% compleet")
- * Phase 5: Workspace Generation + First Action
+ * Phase 1: Account + Provider + URL (clean forms)
+ * Phase 2: Choose Co-CEO + Team Intro (cinematic)
+ * Phase 3: Scrape + Review (deterministic — no per-specialist forms)
+ * Phase 4: Team Selection
+ * Phase 5: Workspace Generation + Wiki Synthesis + First Action
  *
- * Spec: docs/superpowers/specs/2026-04-13-unified-onboarding-design.md
+ * No more per-specialist field filling. The scraper writes 12 fixed source
+ * docs to /Kennisbank/Website/, then the specialists write 8 analysis docs
+ * to /Wiki/Company/ using ONLY those sources. Deterministic, bounded.
  */
 
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { SetupProgress } from './SetupProgress';
+import { SkipStepButton } from './SkipStepButton';
 import { StepAccount } from './phase1/StepAccount';
 import { StepProvider } from './phase1/StepProvider';
 import { StepUrl } from './phase1/StepUrl';
 import { StepOnboard } from './phase2/StepOnboard';
 import { StepScrape } from './phase3/StepScrape';
-import { SpecialistStep } from './phase3/SpecialistStep';
-import { ValidationDashboard } from './phase4/ValidationDashboard';
+import { ReviewStep } from './phase3/ReviewStep';
 import { StepTeamSelect } from './phase5/StepTeamSelect';
 import { StepGenerate } from './phase5/StepGenerate';
 import { StepFirstAction } from './phase5/StepFirstAction';
-import { useSetupStore, SPECIALIST_ORDER, type SpecialistId } from '@/lib/stores/setup-store';
-import { getSpecialistConfig } from '@/lib/onboarding/specialist-prompts';
+import { useSetupStore } from '@/lib/stores/setup-store';
 
 function SetupRouter() {
   const s = useSetupStore();
+  const [checked, setChecked] = useState(false);
+
+  // Auto-reset persisted store when DB has 0 users (fresh install / account deleted)
+  // This prevents stale localStorage state from showing "workspace is opgezet" after a DB wipe.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/check-setup')
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.needsSetup) {
+          s.reset();
+        }
+        setChecked(true);
+      })
+      .catch(() => setChecked(true));
+    return () => { cancelled = true; };
+  }, []);
+
+  if (!checked) {
+    return (
+      <div className="sf-canvas flex min-h-screen items-center justify-center">
+        <div className="sf-skeleton h-[2rem] w-[12rem] rounded-full" />
+      </div>
+    );
+  }
 
   // ── Phase 1 — Technical setup (no characters) ──
   if (s.step === 'account') {
@@ -91,93 +117,39 @@ function SetupRouter() {
     );
   }
 
-  // ── Phase 3 — Specialist analysis ──
+  // ── Phase 3 — Scrape + Review (deterministic, no per-specialist forms) ──
   if (s.step === 'scrape') {
     return (
       <WithProgress phase={3}>
         <StepScrape
           onNext={() => {
-            const firstSpecialist = s.selectedCoCeo ?? 'alex';
-            s.setStep(`specialist:${firstSpecialist}` as `specialist:${SpecialistId}`);
-            s.setCurrentSpecialist(firstSpecialist as SpecialistId);
-            syncStep(`phase3:specialist:${firstSpecialist}`);
+            s.setStep('review');
+            syncStep('phase3:review');
           }}
         />
       </WithProgress>
     );
   }
 
-  if (s.step.startsWith('specialist:')) {
-    const charId = s.step.replace('specialist:', '') as SpecialistId;
-
-    // For the identity section, use selected Co-CEO
-    const resolvedId = charId === 'alex' && s.selectedCoCeo === 'linn' ? 'linn' : charId;
-    const config = getSpecialistConfig(resolvedId);
-    if (!config) {
-      // Unknown specialist — skip to next or validate
-      const next = s.getNextSpecialist();
-      if (next) {
-        s.setStep(`specialist:${next}`);
-        s.setCurrentSpecialist(next);
-      } else {
-        s.setPhase(4);
-        s.setStep('validate');
-      }
-      return null;
-    }
-
+  if (s.step === 'review') {
     return (
       <WithProgress phase={3}>
-        <SpecialistStep
-          key={charId}
-          config={config}
-          onComplete={(result) => {
-            s.completeSpecialist(charId, result);
-            // Calculate next INLINE — don't rely on store.get() which may not have the update yet
-            const doneSet = new Set([...s.specialistCompleted, ...s.specialistSkipped, charId]);
-            const next = SPECIALIST_ORDER.find((id) => !doneSet.has(id)) ?? null;
-            if (next) {
-              s.setStep(`specialist:${next}`);
-              s.setCurrentSpecialist(next);
-              syncStep(`phase3:specialist:${next}`);
-            } else {
-              s.setPhase(4);
-              s.setStep('validate');
-              syncStep('phase4:validate');
-            }
-          }}
-          onSkip={() => {
-            s.skipSpecialist(charId);
-            const doneSet = new Set([...s.specialistCompleted, ...s.specialistSkipped, charId]);
-            const next = SPECIALIST_ORDER.find((id) => !doneSet.has(id)) ?? null;
-            if (next) {
-              s.setStep(`specialist:${next}`);
-              s.setCurrentSpecialist(next);
-              syncStep(`phase3:specialist:${next}`);
-            } else {
-              s.setPhase(4);
-              s.setStep('validate');
-              syncStep('phase4:validate');
-            }
+        <ReviewStep
+          onNext={() => {
+            s.setPhase(4);
+            s.setStep('team-select');
+            syncStep('phase4:team-select');
           }}
         />
       </WithProgress>
     );
   }
 
-  // ── Phase 4 — Validation ──
-  if (s.step === 'validate') {
-    return (
-      <WithProgress phase={4}>
-        <ValidationDashboard
-          onNext={() => {
-            s.setPhase(5);
-            s.setStep('team-select');
-            syncStep('phase5:team-select');
-          }}
-        />
-      </WithProgress>
-    );
+  // ── Legacy: old per-specialist steps redirect to review ──
+  if (s.step.startsWith('specialist:') || s.step === 'validate') {
+    // Auto-migrate stale persisted state to new flow
+    s.setStep('review');
+    return null;
   }
 
   // ── Phase 5 — Workspace generation ──
@@ -242,10 +214,40 @@ function syncStep(_step: string) {
   }).catch(() => {});
 }
 
+/** Map current store step → next step (voor SkipStepButton nav) */
+function getNextStep(current: string): { nextStep: string; nextPhase?: 1 | 2 | 3 | 4 | 5; stepLabel: string } | null {
+  switch (current) {
+    case 'account':    return { nextStep: 'provider', stepLabel: 'phase1:account' };
+    case 'provider':   return { nextStep: 'url', stepLabel: 'phase1:provider' };
+    case 'url':        return { nextStep: 'choose-ceo', nextPhase: 2, stepLabel: 'phase1:url' };
+    case 'scrape':     return { nextStep: 'review', stepLabel: 'phase3:scrape' };
+    case 'review':     return { nextStep: 'team-select', nextPhase: 4, stepLabel: 'phase3:review' };
+    case 'team-select':return { nextStep: 'generate', stepLabel: 'phase4:team-select' };
+    case 'generate':   return { nextStep: 'first-action', stepLabel: 'phase5:generate' };
+    default:           return null;
+  }
+}
+
 function WithProgress({ phase, children }: { phase: number; children: React.ReactNode }) {
+  const s = useSetupStore();
+  const next = getNextStep(s.step);
+
   return (
     <div className="sf-canvas min-h-screen">
-      <SetupProgress activePhase={phase} />
+      <div className="relative">
+        <SetupProgress activePhase={phase} />
+        {next && (
+          <div className="absolute right-[1.5rem] top-[1.25rem]">
+            <SkipStepButton
+              step={next.stepLabel}
+              onSkipped={() => {
+                if (next.nextPhase) s.setPhase(next.nextPhase);
+                s.setStep(next.nextStep as typeof s.step);
+              }}
+            />
+          </div>
+        )}
+      </div>
       <div className="mx-auto max-w-[64rem] px-[1.5rem] py-[1rem]">
         {children}
       </div>

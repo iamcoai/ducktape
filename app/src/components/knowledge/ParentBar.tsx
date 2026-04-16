@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ParentBar — SOLARIF Fortnite Design System
+ * ParentBar — COCREATORS Fortnite Design System
  *
  * Glass morphism breadcrumb trail with brand accents,
  * angled back button, chevron separators.

@@ -8,7 +8,7 @@
  * 2. Assigned Agents — which characters are linked to this project, with dispatch
  *
  * Pattern: Multica agent-live-card.tsx (fetch-then-stream, timeline, elapsed timer)
- * integrated with SOLARIF's Soul System character branding.
+ * integrated with COCREATORS's Soul System character branding.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -273,7 +273,7 @@ export default function ProjectAgentsPage() {
                         className="relative w-[1.5rem] h-[1.5rem] rounded-[0.375rem] overflow-hidden shrink-0"
                         style={{ border: `1.5px solid ${color}30` }}
                       >
-                        <Image src={char.image} alt={char.name} fill className="object-cover object-[center_15%]" />
+                        <Image src={`/api/team-image/${char.id}`} alt={char.name} fill className="object-cover object-[center_15%]" />
                       </div>
                     ) : (
                       <Bot className="h-[1rem] w-[1rem] text-[#94A3B8]" />
@@ -362,7 +362,7 @@ export default function ProjectAgentsPage() {
                             }}
                           >
                             <Image
-                              src={char.image}
+                              src={`/api/team-image/${char.id}`}
                               alt={char.name}
                               fill
                               className="object-cover object-[center_15%]"
@@ -459,7 +459,7 @@ export default function ProjectAgentsPage() {
                               className="relative inline-block w-[1.25rem] h-[1.25rem] rounded-[0.3125rem] overflow-hidden shrink-0"
                             >
                               <Image
-                                src={char.image}
+                                src={`/api/team-image/${char.id}`}
                                 alt={char.name}
                                 fill
                                 className="object-cover object-[center_15%]"

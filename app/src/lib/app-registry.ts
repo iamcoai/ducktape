@@ -48,6 +48,7 @@ const APP_DEFINITIONS: AppDefinition[] = [
   { appId: 'skills', name: 'Skills', icon: 'BookOpen', href: '/skills', category: 'apps', enabled: false, sortOrder: 32 },
   { appId: 'execution-workspaces', name: 'Workspaces', icon: 'Terminal', href: '/execution-workspaces', category: 'apps', enabled: false, sortOrder: 33 },
   { appId: 'torus', name: 'Torus', icon: 'Sparkles', href: '/torus', category: 'apps', enabled: false, sortOrder: 34 },
+  { appId: 'portrait-studio', name: 'Portret Studio', icon: 'Image', href: '/portrait-studio', category: 'apps', enabled: false, sortOrder: 35 },
 ];
 
 /**

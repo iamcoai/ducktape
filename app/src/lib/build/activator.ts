@@ -4,7 +4,7 @@
  * Called when a build approval is APPROVED. Takes the agent's worktree
  * branch and merges it into main (or the target branch).
  *
- * This is where SOLARIF goes beyond Multica — they don't have post-review
+ * This is where COCREATORS goes beyond Multica — they don't have post-review
  * activation. We do: approve → merge → live.
  */
 import { exec as execCb } from 'child_process';

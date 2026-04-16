@@ -1,6 +1,6 @@
 # Open-WebUI
 
-Self-hosted AI chat UI gebouwd als Python (FastAPI) + SvelteKit monolith. **Het meest vergelijkbare project** met SOLARIF's architectuur, omdat beide **web-native** zijn (geen aparte CLI/daemon).
+Self-hosted AI chat UI gebouwd als Python (FastAPI) + SvelteKit monolith. **Het meest vergelijkbare project** met COCREATORS's architectuur, omdat beide **web-native** zijn (geen aparte CLI/daemon).
 
 ## Feitelijke info
 
@@ -94,7 +94,7 @@ OPENAI_API_CONFIGS = {
 }
 ```
 
-**Verschil met SOLARIF**: SOLARIF gebruikt `ProviderConnection[]` (DB rijen) voor multi-credential. Open-WebUI gebruikt arrays in PersistentConfig. Beide werken, de OWU aanpak is simpeler (geen aparte table), maar minder queryable.
+**Verschil met COCREATORS**: COCREATORS gebruikt `ProviderConnection[]` (DB rijen) voor multi-credential. Open-WebUI gebruikt arrays in PersistentConfig. Beide werken, de OWU aanpak is simpeler (geen aparte table), maar minder queryable.
 
 ## Request routing (regel 1026-1190 in `openai.py`)
 
@@ -170,7 +170,7 @@ async def get_all_models(request: Request, user: UserModel):
 
 **Dit is runtime discovery voor alle providers**, niet alleen OpenRouter. Elke provider met een `/models` endpoint wordt automatisch gesyncd.
 
-**SOLARIF heeft dit alleen voor OpenRouter**. Breuklijn #6.
+**COCREATORS heeft dit alleen voor OpenRouter**. Breuklijn #6.
 
 ## Base model wrapping
 
@@ -211,7 +211,7 @@ if model_info and model_info.base_model_id:
 - Geen code duplication per variant
 - Easy to add new variants via UI (no code push)
 
-**SOLARIF equivalent**: Agent met systemPrompt + temperature + model — vergelijkbaar pattern, maar alleen voor agents, niet voor chat models. Admin kan geen custom chat model wrappen zonder een Agent aan te maken.
+**COCREATORS equivalent**: Agent met systemPrompt + temperature + model — vergelijkbaar pattern, maar alleen voor agents, niet voor chat models. Admin kan geen custom chat model wrappen zonder een Agent aan te maken.
 
 ## Access control (`routers/models.py:88-109`)
 
@@ -235,7 +235,7 @@ def get_models(user):
 
 **Pattern**: batch fetch grants, in-memory filter. O(n) niet O(n²).
 
-**SOLARIF heeft AccessGrant model** maar gebruikt het niet op deze manier voor model access. Meer granulariteit mogelijk.
+**COCREATORS heeft AccessGrant model** maar gebruikt het niet op deze manier voor model access. Meer granulariteit mogelijk.
 
 ## PersistentConfig pattern
 
@@ -289,7 +289,7 @@ OPENAI_API_BASE_URLS = PersistentConfig(
 # Gebruik: request.app.state.config.OPENAI_API_BASE_URLS.value
 ```
 
-**SOLARIF equivalent**: AppSettings Prisma table heeft een soortgelijk pattern maar minder generic. Elke key moet expliciet worden gelezen via `prisma.appSettings.findUnique({ where: { key } })`. Geen automatic env var fallback.
+**COCREATORS equivalent**: AppSettings Prisma table heeft een soortgelijk pattern maar minder generic. Elke key moet expliciet worden gelezen via `prisma.appSettings.findUnique({ where: { key } })`. Geen automatic env var fallback.
 
 ## Pipelines systeem (`routers/pipelines.py`)
 
@@ -315,7 +315,7 @@ async def call_pipeline(pipeline_url, messages, user):
 
 **Nadeel**: HTTP-based, meer overhead dan native integration. Debug lastiger.
 
-**SOLARIF equivalent**: MCP servers (Model Context Protocol). Vergelijkbare extensibility pattern maar via stdio/websocket in plaats van pure HTTP.
+**COCREATORS equivalent**: MCP servers (Model Context Protocol). Vergelijkbare extensibility pattern maar via stdio/websocket in plaats van pure HTTP.
 
 ## Add provider workflow
 
@@ -338,9 +338,9 @@ POST `/models/create` met `{ id: 'mistral-custom', base_model_id: 'mistral-large
 
 **Geen plugin SDK** (zoals OpenClaw), maar de parallel arrays pattern + custom model wrapping zijn flexibel genoeg voor de meeste use cases.
 
-## Vergelijking met SOLARIF
+## Vergelijking met COCREATORS
 
-| Pattern | Open-WebUI | SOLARIF |
+| Pattern | Open-WebUI | COCREATORS |
 |---|---|---|
 | **Architectuur** | Monolith (FastAPI + Svelte) | Web + aparte daemon |
 | **Provider data** | Parallel arrays in PersistentConfig | Prisma `ProviderConnection` table |
@@ -353,7 +353,7 @@ POST `/models/create` met `{ id: 'mistral-custom', base_model_id: 'mistral-large
 | **Encryption** | ⚠️ Plain in DB | ✅ AES-256-GCM |
 | **Audit trail** | ❌ | ⚠️ Beperkt |
 
-**Wat SOLARIF beter heeft**: encryption, per-user budget, richere guardrails.
+**Wat COCREATORS beter heeft**: encryption, per-user budget, richere guardrails.
 **Wat Open-WebUI beter heeft**: runtime discovery, base_model_id, parallel arrays, local models first-class.
 
 ## Wat we kunnen stelen
@@ -431,9 +431,9 @@ const accessible = await prisma.accessGrant.findMany({
 - `/tmp/open-webui-research/backend/open_webui/utils/models.py` (462 regels)
 - `/tmp/open-webui-research/backend/open_webui/config.py` (relevant sections)
 
-## Conclusie voor SOLARIF
+## Conclusie voor COCREATORS
 
-Open-WebUI is **de beste architecturale match** voor SOLARIF omdat beide web-native zijn. Veel patterns kunnen 1:1 naar TypeScript geport worden. Vooral:
+Open-WebUI is **de beste architecturale match** voor COCREATORS omdat beide web-native zijn. Veel patterns kunnen 1:1 naar TypeScript geport worden. Vooral:
 
 1. **Runtime discovery voor alle providers** (niet alleen OpenRouter)
 2. **Base model wrapping** in de chat selector UI

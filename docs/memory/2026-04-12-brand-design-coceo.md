@@ -7,7 +7,7 @@ Chris en Bob hebben in 1 mega-sessie het volledige brand design system + Co-CEO 
 
 ### 1. Brand Design System (Fortnite-style)
 - **Typography**: Space Grotesk (headers) + JetBrains Mono (data) via `next/font/google` in `layout.tsx`
-- **Primary color**: `#3BA7E0` (Alex's SaaS blue) als vaste SOLARIF brand kleur
+- **Primary color**: `#3BA7E0` (Alex's SaaS blue) als vaste COCREATORS brand kleur
 - **Gradient mesh canvas**: subtiele radial gradients per pagina (CRM=teal, Projects=groen, etc.) in `client-layout.tsx` via `CTX_MAP`
 - **Glass cards**: `sf-card` class — `rgba(255,255,255,0.72)` + `backdrop-filter: blur(16px)` + hover lift
 - **Fortnite sidebar**: gekleurde mini-cards per nav item, elke app heeft eigen kleur (`data-app` attribute), active = volle kleur fill met glow shadow + clip-path diagonal cut

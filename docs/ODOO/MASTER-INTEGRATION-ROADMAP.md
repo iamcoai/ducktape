@@ -4,14 +4,14 @@ Laatste update: 6 april 2026
 
 ## Missie
 
-SOLARIF integreert Odoo niet als losse inspiratiebron, maar als volledig functioneel referentiekader voor de business stack.
+COCREATORS integreert Odoo niet als losse inspiratiebron, maar als volledig functioneel referentiekader voor de business stack.
 
 Doel:
 - niet 2% van Odoo
 - niet alleen models, routes en pagina's
 - maar de volledige functionele diepte van de relevante Odoo-domeinen
 
-Daarbovenop bouwt SOLARIF de AI-native laag:
+Daarbovenop bouwt COCREATORS de AI-native laag:
 - AI Chat
 - Admin Chat daemon
 - Knowledge Base
@@ -22,11 +22,11 @@ Daarbovenop bouwt SOLARIF de AI-native laag:
 
 Kort:
 - Odoo = business operating system
-- SOLARIF = Odoo plus AI-native workspace, agents en orchestration
+- COCREATORS = Odoo plus AI-native workspace, agents en orchestration
 
 ## Kernprincipe
 
-Elke Odoo-app in SOLARIF moet uiteindelijk voldoen aan deze standaard:
+Elke Odoo-app in COCREATORS moet uiteindelijk voldoen aan deze standaard:
 
 1. Volledig domeinmodel
 2. Volledige workflowdiepte
@@ -50,14 +50,14 @@ Een app is pas klaar als de app ook:
 ## Source Of Truth
 
 Deze roadmap moet altijd worden gelezen samen met:
-- [CLAUDE.md](/Users/christianbleeker/Desktop/solarif/CLAUDE.md)
-- [gapanalyse.md](/Users/christianbleeker/Desktop/solarif/docs/ODOO/gapanalyse.md)
+- [CLAUDE.md](/Users/christianbleeker/Desktop/cocreators/CLAUDE.md)
+- [gapanalyse.md](/Users/christianbleeker/Desktop/cocreators/docs/ODOO/gapanalyse.md)
 
 Als de codebase verandert, moeten deze documenten mee veranderen.
 
 ## Huidige Repo-Realiteit
 
-Feitelijk aanwezig in SOLARIF:
+Feitelijk aanwezig in COCREATORS:
 - brede Prisma business schema-laag
 - pages en routes voor de belangrijkste Odoo-domeinen
 - modulair app-toggle systeem
@@ -105,7 +105,7 @@ Gedeelde kern over alle apps:
 
 ### Laag 3: AI Native Layer
 
-SOLARIF-specifiek:
+COCREATORS-specifiek:
 - AI Chat
 - Admin Chat daemon
 - Knowledge Base
@@ -400,7 +400,7 @@ Moet bevatten:
 ### 12. Modules Volledig Doortrekken
 
 Target:
-- Odoo-waardig module/customization model voor SOLARIF
+- Odoo-waardig module/customization model voor COCREATORS
 
 Moet bevatten:
 - dependency management
@@ -507,7 +507,7 @@ Reden:
 De fundering ligt er.
 Wat ontbreekt is geen richting, maar volledigheid.
 
-SOLARIF moet vanaf nu niet meer denken in:
+COCREATORS moet vanaf nu niet meer denken in:
 - “we hebben die app ook”
 
 Maar in:

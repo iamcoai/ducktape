@@ -177,7 +177,7 @@ export async function GET(req, { params }) {
 
 **Kritieke punten**:
 
-1. **PKCE** — SOLARIF gebruikt public clients met PKCE (Proof Key for Code Exchange). Geen `client_secret` wordt opgeslagen. Dit is de standaard voor client-side/mobile apps maar wordt ook door SOLARIF's self-hosted deployment gebruikt voor veiligheid.
+1. **PKCE** — COCREATORS gebruikt public clients met PKCE (Proof Key for Code Exchange). Geen `client_secret` wordt opgeslagen. Dit is de standaard voor client-side/mobile apps maar wordt ook door COCREATORS's self-hosted deployment gebruikt voor veiligheid.
 
 2. **State verification** — voorkomt CSRF aanvallen. State wordt in een cookie gezet bij authorize en ge-verified bij callback.
 

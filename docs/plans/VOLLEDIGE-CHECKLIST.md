@@ -1,4 +1,4 @@
-# SOLARIF — Volledige Checklist: Wat Ontbreekt
+# COCREATORS — Volledige Checklist: Wat Ontbreekt
 
 **Datum:** 2 april 2026
 **Bron:** Volledige audit van 4 parallelle agents + handmatige API tests + browser walkthrough
@@ -170,7 +170,7 @@
 
 ### C3. Logo in sidebar moet bedrijfsnaam tonen
 - [ ] Haal `companyName` op uit BrandConfig API
-- [ ] Toon bedrijfsnaam i.p.v. hardcoded "SOLARIF"
+- [ ] Toon bedrijfsnaam i.p.v. hardcoded "COCREATORS"
 - [ ] Gebruik branding `primaryColor` voor accent
 - **Bestand:** `src/components/layout/app-sidebar.tsx` line 63
 

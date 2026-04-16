@@ -11,7 +11,7 @@ Admin configureert hoe OpenRouter requests intern routeren:
 - Data collection policy (privacy)
 - Max price per token
 
-**Let op**: dit is specifiek voor **OpenRouter** — het routeren binnen OpenRouter's infrastructuur. Voor directe providers heeft SOLARIF eigen routing (`provider-routing.ts`).
+**Let op**: dit is specifiek voor **OpenRouter** — het routeren binnen OpenRouter's infrastructuur. Voor directe providers heeft COCREATORS eigen routing (`provider-routing.ts`).
 
 ## Data source
 
@@ -175,11 +175,11 @@ const removeFallback = (model: string) => {
 
 Functions op regel 816-832.
 
-**Let op**: deze fallback chain is specifiek voor **OpenRouter's eigen fallback systeem**. OpenRouter accepteert een `models` array in de request body en probeert ze op volgorde. Dit is **anders** dan SOLARIF's eigen `streamWithRetry` fallback (die cross-model fallback door SOLARIF zelf doet).
+**Let op**: deze fallback chain is specifiek voor **OpenRouter's eigen fallback systeem**. OpenRouter accepteert een `models` array in de request body en probeert ze op volgorde. Dit is **anders** dan COCREATORS's eigen `streamWithRetry` fallback (die cross-model fallback door COCREATORS zelf doet).
 
-**Gevolg**: SOLARIF heeft dus **twee fallback chains**:
+**Gevolg**: COCREATORS heeft dus **twee fallback chains**:
 1. **OpenRouter internal**: alleen werkt als je via OpenRouter gaat
-2. **SOLARIF internal (streamWithRetry)**: werkt voor directe providers, niet veel gebruikt
+2. **COCREATORS internal (streamWithRetry)**: werkt voor directe providers, niet veel gebruikt
 
 Deze twee zijn **niet synced**. Admin kan per ongeluk verschillende fallbacks configureren.
 
@@ -229,7 +229,7 @@ POST naar backend → update `AppSettings["openrouter_routing_config"]` JSON.
 ❌ **Geen validation** — admin kan typos maken die stilzwijgend falen
 ❌ **Geen autocomplete** — user moet provider namen uit hun hoofd weten
 ❌ **OpenRouter-specific** — admin begrijpt mogelijk niet dat deze routing alleen voor OpenRouter-gerouteerde calls telt
-❌ **Dubbele fallback chains** — SOLARIF internal en OpenRouter internal zijn niet synced
+❌ **Dubbele fallback chains** — COCREATORS internal en OpenRouter internal zijn niet synced
 ❌ **Geen preview van effect** — admin ziet niet hoe een call gerouteerd zou worden met deze config
 
 ## Gebruikers

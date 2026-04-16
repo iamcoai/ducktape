@@ -1,4 +1,4 @@
-# AUTHORISATION PRD — SOLARIF AI Native Workspace
+# AUTHORISATION PRD — COCREATORS AI Native Workspace
 
 ## 1. Overview
 Role-based access control (RBAC) determining what authenticated users can see and do within the workspace.

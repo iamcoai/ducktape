@@ -1,6 +1,6 @@
 # Hardcoded Model Defaults
 
-Waar SOLARIF `openai/gpt-4o` hardcoded als default heeft en wat de implicaties zijn.
+Waar COCREATORS `openai/gpt-4o` hardcoded als default heeft en wat de implicaties zijn.
 
 ## Prisma schema defaults
 

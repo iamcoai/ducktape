@@ -1,7 +1,7 @@
 {
   "name": "cocreatie-cli",
   "version": "1.0.0",
-  "description": "CoCreatie CLI — AI-Powered Admin Daemon voor SOLARIF",
+  "description": "CoCreatie CLI — AI-Powered Admin Daemon voor COCREATORS",
   "bin": {
     "cocreatie": "bin/cocreatie"
   },
